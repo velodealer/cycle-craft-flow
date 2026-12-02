@@ -14,12 +14,13 @@ export default function AwaitingPhotosPage() {
   const [done, setDone] = useState<Record<string, number>>({});
 
   const [readyNoPhotos, setReadyNoPhotos] = useState<any[]>([]);
+  const [early, setEarly] = useState<any[]>([]);
 
   useEffect(() => {
     (async () => {
       const { data } = await supabase.from('bikes')
-        .select('id, reference, make, model, year, colour, size, status, updated_at')
-        .in('status', ['photos', 'repair', 'ready'] as any).order('updated_at', { ascending: true });
+        .select('id, reference, make, model, year, colour, size, status, updated_at, listing_photos')
+        .in('status', ['photos', 'inspection', 'pending_approval', 'repair', 'ready'] as any).order('updated_at', { ascending: true });
       const all = data ?? [];
       const ids = all.map((b: any) => b.id);
       const [{ data: jobs }, { data: rows }] = ids.length ? await Promise.all([
@@ -36,6 +37,9 @@ export default function AwaitingPhotosPage() {
       for (const r of (rows as any[]) ?? []) if (r.shot_number <= GUIDED_TOTAL) counts[r.bike_id] = (counts[r.bike_id] || 0) + 1;
       setDone(counts);
       setBikes(all.filter((b: any) => b.status === 'photos' || (b.status === 'repair' && repairDeferred(b))));
+      const inList = (b: any) => b.status === 'photos' || (b.status === 'repair' && repairDeferred(b));
+      // Clean bikes still in the workshop can be photographed early.
+      setEarly(all.filter((b: any) => ['inspection', 'pending_approval', 'repair'].includes(b.status) && !inList(b) && !(b.listing_photos?.length)));
       setReadyNoPhotos(all.filter((b: any) => b.status === 'ready' && !counts[b.id]));
     })();
   }, []);
@@ -47,7 +51,7 @@ export default function AwaitingPhotosPage() {
         <CardContent className="flex flex-wrap items-center gap-3 p-3">
           <Link to={`/bikes/${b.id}`} className="min-w-0 flex-1">
             <div className="truncate font-medium">{[b.year, b.make, b.model].filter(Boolean).join(' ') || 'Bike'}</div>
-            <div className="text-xs text-muted-foreground">{bikeRef(b)}{b.size ? ` · ${b.size}` : ''}{b.colour ? ` · ${b.colour}` : ''}{b.status === 'repair' ? ' · repairs deferred' : ''}</div>
+            <div className="text-xs text-muted-foreground">{bikeRef(b)}{b.size ? ` · ${b.size}` : ''}{b.colour ? ` · ${b.colour}` : ''}{early.some((e) => e.id === b.id) ? ' · in workshop' : b.status === 'repair' ? ' · repairs deferred' : ''}</div>
             <div className="mt-1.5 flex items-center gap-2">
               <Progress value={(n / GUIDED_TOTAL) * 100} className="h-1.5 max-w-40" />
               <span className="text-xs tabular-nums text-muted-foreground">{n}/{GUIDED_TOTAL}</span>
@@ -73,6 +77,12 @@ export default function AwaitingPhotosPage() {
         <>
           {bikes.length ? <div className="space-y-2">{bikes.map(row)}</div>
             : <Card><CardContent className="p-8 text-center text-sm text-muted-foreground">No bikes are waiting for photos.</CardContent></Card>}
+          {early.length > 0 && (
+            <section className="space-y-2 pt-4">
+              <h2 className="label-text">Clean, still in workshop — can be photographed now ({early.length})</h2>
+              <div className="space-y-2">{early.map(row)}</div>
+            </section>
+          )}
           {readyNoPhotos.length > 0 && (
             <section className="space-y-2 pt-4">
               <h2 className="label-text">Awaiting listing, no guided photos yet ({readyNoPhotos.length})</h2>

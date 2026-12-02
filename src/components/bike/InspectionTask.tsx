@@ -173,7 +173,7 @@ export default function InspectionTask({ bike, onUpdate }: InspectionTaskProps) 
     }
     setSaving(true);
     try {
-      const nextStatus = hasIssues ? 'pending_approval' : 'photos';
+      const nextStatus = hasIssues ? 'pending_approval' : (Array.isArray(bike.listing_photos) && bike.listing_photos.length > 0) ? 'ready' : 'photos';
 
       const { data, error } = await supabase
         .from('inspections')

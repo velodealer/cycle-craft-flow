@@ -347,7 +347,12 @@ export default function BikeDetailView({
     return labels[stage] || stage;
   };
 
-  const nextStage = getNextStage(bike.status);
+  // Bikes that already have listing photos skip the Photos stage.
+  const hasListingPhotos = Array.isArray(bike.listing_photos) && bike.listing_photos.length > 0;
+  const rawNext = getNextStage(bike.status);
+  const nextStage = rawNext === 'photos' && hasListingPhotos ? 'ready' : rawNext;
+  // Photos can be taken once the bike is clean (past the cleaning stage).
+  const canTakePhotos = ['inspection', 'pending_approval', 'repair', 'ready', 'listed'].includes(bike.status);
   const previousStage = getPreviousStage(bike.status);
 
   const formatCurrency = (amount: number | null) => {
@@ -459,12 +464,12 @@ export default function BikeDetailView({
                 <Link to={`/bikes/${bike.id}/photos`}><Camera className="h-4 w-4 mr-2" />Take guided photos</Link>
               </Button>
             )}
-            {['ready', 'listed'].includes(bike.status) && (
+            {canTakePhotos && (
               <Button asChild variant="outline" className="w-full sm:w-auto">
                 <Link to={`/bikes/${bike.id}/photos`}><Camera className="h-4 w-4 mr-2" />Guided photos</Link>
               </Button>
             )}
-            {nextStage && bike.status !== 'photos' && (
+            {nextStage && (bike.status !== 'photos' || hasListingPhotos) && (
               <Button onClick={() => setDialogDirection('forward')} className="w-full sm:w-auto">
                 <ArrowRight className="h-4 w-4 mr-2" />
                 Move to {getStageLabel(nextStage)}

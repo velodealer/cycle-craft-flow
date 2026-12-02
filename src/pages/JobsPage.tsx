@@ -128,14 +128,14 @@ export default function JobsPage() {
     return Array.from(map.values()).sort((a, b) => urgent(a) - urgent(b));
   }, [visible]);
 
-  type ReadyBike = { id: string; reference: string | null; make: string; model: string; deferredCount: number };
+  type ReadyBike = { id: string; reference: string | null; make: string; model: string; hasPhotos?: boolean; deferredCount: number };
 
   // Bikes in repair whose only open workshop jobs are deferred — they can go
   // straight to Ready for Sale while the workshop catches up.
   const queryReadyBikes = async (): Promise<ReadyBike[] | null> => {
     const { data: bikes, error } = await supabase
       .from('bikes')
-      .select('id, reference, make, model')
+      .select('id, reference, make, model, listing_photos')
       .eq('status', 'repair');
     if (error) { toast.error('Could not check bikes.'); return null; }
     const ids = ((bikes as any[]) ?? []).map((b) => b.id);
@@ -155,20 +155,26 @@ export default function JobsPage() {
     }
     return ((bikes as any[]) ?? [])
       .filter((b) => { const c = byBike.get(b.id); return c && c.blocking === 0 && c.deferred > 0; })
-      .map((b) => ({ id: b.id, reference: b.reference, make: b.make, model: b.model, deferredCount: byBike.get(b.id)!.deferred }));
+      .map((b) => ({ id: b.id, reference: b.reference, make: b.make, model: b.model, hasPhotos: Array.isArray(b.listing_photos) && b.listing_photos.length > 0, deferredCount: byBike.get(b.id)!.deferred }));
   };
 
   const moveBikesToReady = async (list: ReadyBike[]) => {
     if (!list.length) return 0;
     const ids = list.map((b) => b.id);
-    const { error } = await supabase.from('bikes').update({ status: 'photos' } as any).in('id', ids);
-    if (error) { toast.error(`Could not move the bikes: ${error.message}`); return -1; }
-    for (const b of list) {
-      logActivity(b.id, {
-        kind: 'status_change', action: 'photos',
-        summary: `Moved to Photos with ${b.deferredCount} deferred job${b.deferredCount === 1 ? '' : 's'} (bulk move from Jobs page)`,
-        detail: { from: 'repair', to: 'photos', deferred_jobs: b.deferredCount, bulk: true },
-      });
+    // Bikes that already have listing photos skip straight to Awaiting listing.
+    for (const to of ['photos', 'ready'] as const) {
+      const group = list.filter((b) => (to === 'ready') === !!b.hasPhotos);
+      if (!group.length) continue;
+      const { error } = await supabase.from('bikes').update({ status: to } as any).in('id', group.map((b) => b.id));
+      if (error) { toast.error(`Could not move the bikes: ${error.message}`); return -1; }
+      const label = to === 'ready' ? 'Awaiting listing' : 'Photos';
+      for (const b of group) {
+        logActivity(b.id, {
+          kind: 'status_change', action: to,
+          summary: `Moved to ${label} with ${b.deferredCount} deferred job${b.deferredCount === 1 ? '' : 's'} (bulk move from Jobs page)`,
+          detail: { from: 'repair', to, deferred_jobs: b.deferredCount, bulk: true },
+        });
+      }
     }
     return ids.length;
   };
