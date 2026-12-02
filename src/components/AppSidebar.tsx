@@ -120,7 +120,7 @@ const investorItems: NavItem[] = [
 export function AppSidebar() {
   const { state, setOpen, setOpenMobile, isMobile } = useSidebar();
   const location = useLocation();
-  const { profile } = useAuth();
+  const { profile, hasRole } = useAuth();
   const currentPath = location.pathname;
 
   const isInvestor = profile?.role === 'investor';
@@ -129,7 +129,7 @@ export function AppSidebar() {
     .map((group) => ({
       ...group,
       items: group.items.filter(item =>
-        !profile?.role || !item.roles || item.roles.includes(profile.role)
+        !profile?.role || !item.roles || hasRole(...item.roles)
       ),
     }))
     .filter(group => group.items.length > 0);
@@ -195,7 +195,7 @@ export function AppSidebar() {
           </SidebarGroup>
         ))}
 
-        {!isInvestor && (!profile?.role || socialRoles.includes(profile.role)) && (
+        {!isInvestor && (!profile?.role || hasRole(...socialRoles)) && (
           <SidebarGroup>
             <SidebarGroupLabel className="px-4 py-2 label-text text-sidebar-foreground/60">
               Social Planner

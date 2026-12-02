@@ -20,6 +20,9 @@ interface AuthContextType {
   businessId: string | null;
   businessStatus: BusinessStatus | null;
   isSuperAdmin: boolean;
+  /** Every role this person holds (primary role included). */
+  roles: string[];
+  hasRole: (...wanted: string[]) => boolean;
   loading: boolean;
   signUp: (email: string, password: string, name: string, businessName?: string) => Promise<{ error: any }>;
   signIn: (email: string, password: string) => Promise<{ error: any }>;
@@ -34,6 +37,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [businessStatus, setBusinessStatus] = useState<BusinessStatus | null>(null);
   const [isSuperAdmin, setIsSuperAdmin] = useState(false);
+  const [extraRoles, setExtraRoles] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
 
   const fetchProfile = async (userId: string) => {
@@ -46,6 +50,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
       if (error) throw error;
       setProfile(data);
+
+      const { data: roleRows } = await supabase
+        .from('staff_roles')
+        .select('role')
+        .eq('profile_id', data.id);
+      setExtraRoles((roleRows ?? []).map((r) => r.role as string));
 
       if (data?.business_id) {
         const { data: biz } = await supabase
@@ -67,6 +77,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } catch (error) {
       console.error('Error fetching profile:', error);
       setProfile(null);
+      setExtraRoles([]);
       setBusinessStatus(null);
       setIsSuperAdmin(false);
     }
@@ -133,6 +144,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return { error };
   };
 
+  const roles = profile ? Array.from(new Set([profile.role, ...extraRoles])) : [];
+  const hasRole = (...wanted: string[]) => roles.some((r) => wanted.includes(r));
+
   const value = {
     user,
     session,
@@ -140,6 +154,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     businessId: profile?.business_id ?? null,
     businessStatus,
     isSuperAdmin,
+    roles,
+    hasRole,
     loading,
     signUp,
     signIn,

@@ -1,7 +1,7 @@
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
 
-const ALLOWED_ROLES = ['admin', 'mechanic', 'detailer', 'accountant', 'owner', 'investor', 'social_manager', 'customer_service'];
+const ALLOWED_ROLES = ['owner', 'admin', 'mechanic', 'detailer', 'accountant', 'investor', 'social_manager', 'customer_service'];
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') {
@@ -36,10 +36,15 @@ Deno.serve(async (req) => {
     const admin = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
     const { data: callerProfile, error: profErr } = await admin
       .from('profiles')
-      .select('role, business_id')
+      .select('id, role, business_id')
       .eq('user_id', userData.user.id)
       .maybeSingle();
-    if (profErr || !callerProfile || callerProfile.role !== 'admin') {
+    const { data: callerRoleRows } = callerProfile
+      ? await admin.from('staff_roles').select('role').eq('profile_id', callerProfile.id)
+      : { data: [] };
+    const callerIsManager = !!callerProfile && [callerProfile.role, ...((callerRoleRows ?? []) as { role: string }[]).map((r) => r.role)]
+      .some((r) => r === 'admin' || r === 'owner');
+    if (profErr || !callerProfile || !callerIsManager) {
       return new Response(JSON.stringify({ error: 'Forbidden: admin only' }), {
         status: 403,
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
@@ -50,8 +55,10 @@ Deno.serve(async (req) => {
     const name = typeof body?.name === 'string' ? body.name.trim() : '';
     const email = typeof body?.email === 'string' ? body.email.trim() : '';
     const password = typeof body?.password === 'string' ? body.password : '';
-    const role = typeof body?.role === 'string' ? body.role : '';
-    if (!name || !email || !password || password.length < 6 || !ALLOWED_ROLES.includes(role)) {
+    const rawRoles: unknown[] = Array.isArray(body?.roles) ? body.roles : [body?.role];
+    const roles = [...new Set(rawRoles.filter((r): r is string => typeof r === 'string' && ALLOWED_ROLES.includes(r)))];
+    const role = ALLOWED_ROLES.find((r) => roles.includes(r)) ?? '';
+    if (!name || !email || !password || password.length < 6 || roles.length === 0 || roles.length !== rawRoles.length) {
       return new Response(
         JSON.stringify({ error: 'name, email, password (min 6 chars) and a valid role are required' }),
         { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } },
@@ -92,12 +99,20 @@ Deno.serve(async (req) => {
       });
     }
 
+    if (newProfile?.id) {
+      await admin.from('staff_roles').delete().eq('profile_id', newProfile.id).not('role', 'in', `(${roles.join(',')})`);
+      await admin.from('staff_roles').upsert(
+        roles.map((r) => ({ business_id: callerProfile.business_id, profile_id: newProfile.id, role: r })),
+        { onConflict: 'profile_id,role', ignoreDuplicates: true },
+      );
+    }
+
     if (strayBusinessId && strayBusinessId !== callerProfile.business_id) {
       await admin.from('businesses').delete().eq('id', strayBusinessId);
     }
 
     return new Response(
-      JSON.stringify({ user_id: created.user.id, name, email, role }),
+      JSON.stringify({ user_id: created.user.id, name, email, roles }),
       { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } },
     );
   } catch (e: any) {

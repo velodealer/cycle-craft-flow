@@ -10,8 +10,8 @@ import { supabase } from '@/integrations/supabase/client';
 import { DEFAULT_BOOK_MINUTES, TASK_LABELS, TASK_TYPES, type TaskType } from '@/lib/staffHours';
 
 export default function BookTimeSettings() {
-  const { businessId, profile } = useAuth();
-  const canEdit = profile?.role === 'admin' || profile?.role === 'owner';
+  const { businessId, profile, hasRole } = useAuth();
+  const canEdit = hasRole('admin', 'owner');
   const key = `book_times:${businessId}`;
   const [values, setValues] = useState<Record<TaskType, string>>(
     Object.fromEntries(TASK_TYPES.map((t) => [t, String(DEFAULT_BOOK_MINUTES[t])])) as Record<TaskType, string>,

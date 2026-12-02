@@ -27,8 +27,8 @@ export default function ComponentList() {
   const [creating, setCreating] = useState(false);
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const [rescanning, setRescanning] = useState(false);
-  const { profile } = useAuth();
-  const canRescan = profile?.role === 'admin' || profile?.role === 'owner';
+  const { profile, hasRole } = useAuth();
+  const canRescan = hasRole('admin', 'owner');
 
   const rescanDetails = async () => {
     setRescanning(true);

@@ -23,6 +23,7 @@ interface StaffMember {
   email: string;
   role: string;
   shift_minutes: number | null;
+  deleted_at?: string | null;
 }
 
 interface Entry {
@@ -56,9 +57,9 @@ function rangeFor(date: string, view: 'day' | 'week') {
 }
 
 export default function StaffActivityPage() {
-  const { profile } = useAuth();
+  const { profile, hasRole } = useAuth();
   const navigate = useNavigate();
-  const canSeeEveryone = profile?.role === 'admin' || profile?.role === 'owner';
+  const canSeeEveryone = hasRole('admin', 'owner');
 
   const [staff, setStaff] = useState<StaffMember[]>([]);
   const [personId, setPersonId] = useState<string>('');
@@ -76,7 +77,7 @@ export default function StaffActivityPage() {
   useEffect(() => {
     if (!profile) return;
     (async () => {
-      let query = supabase.from('profiles').select('id, name, email, role, shift_minutes').order('name');
+      let query = supabase.from('profiles').select('id, name, email, role, shift_minutes, deleted_at').order('name');
       if (!canSeeEveryone) query = query.eq('id', profile.id);
       const { data } = await query;
       const list = (data as StaffMember[]) ?? [];
@@ -182,7 +183,7 @@ export default function StaffActivityPage() {
                 <SelectContent>
                   {staff.map((member) => (
                     <SelectItem key={member.id} value={member.id}>
-                      {member.name} — {member.role}
+                      {member.name} — {member.deleted_at ? 'former staff' : member.role}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -295,7 +296,7 @@ export default function StaffActivityPage() {
               <Select value={editPerson} onValueChange={setEditPerson}>
                 <SelectTrigger aria-label="Credited to"><SelectValue /></SelectTrigger>
                 <SelectContent>
-                  {staff.map((m) => <SelectItem key={m.id} value={m.id}>{m.name}</SelectItem>)}
+                  {staff.map((m) => <SelectItem key={m.id} value={m.id}>{m.name}{m.deleted_at ? ' (former staff)' : ''}</SelectItem>)}
                 </SelectContent>
               </Select>
             </div>

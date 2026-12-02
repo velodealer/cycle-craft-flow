@@ -33,8 +33,8 @@ const STATUS_VARIANT: Record<string, 'default' | 'secondary' | 'destructive' | '
 };
 
 export default function RepairsPage() {
-  const { profile } = useAuth();
-  const canDecide = !!profile && ['admin', 'owner'].includes(profile.role);
+  const { profile, hasRole } = useAuth();
+  const canDecide = hasRole('admin', 'owner');
   const { bays } = useStorageBays();
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);

@@ -20,8 +20,8 @@ interface IntakeTaskProps {
 }
 
 export default function IntakeTask({ bike, onUpdate }: IntakeTaskProps) {
-  const { profile } = useAuth();
-  const isAdmin = profile?.role === 'admin';
+  const { profile, hasRole } = useAuth();
+  const isAdmin = hasRole('admin');
   const pending = ['pending_intake', 'intake'].includes(bike.status);
 
   const [editing, setEditing] = useState(false);

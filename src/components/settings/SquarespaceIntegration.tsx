@@ -13,8 +13,8 @@ import {
 } from '@/services/squarespace';
 
 export default function SquarespaceIntegration() {
-  const { profile } = useAuth();
-  const canManage = profile?.role === 'admin' || profile?.role === 'owner';
+  const { profile, hasRole } = useAuth();
+  const canManage = hasRole('admin', 'owner');
   const [status, setStatus] = useState<SquarespaceStatus | null>(null);
   const [pages, setPages] = useState<{ id: string; title: string }[]>([]);
   const [loading, setLoading] = useState(true);

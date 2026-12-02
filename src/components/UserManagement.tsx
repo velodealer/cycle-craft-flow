@@ -1,219 +1,125 @@
-import { useState, useEffect } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { useToast } from '@/hooks/use-toast';
-import { supabase } from '@/integrations/supabase/client';
-import { Search, Users, UserCheck, UserX, Crown, Wrench, Sparkles, Calculator, User } from 'lucide-react';
+import { Search, Users, Pencil, Loader2 } from 'lucide-react';
 import AddUserDialog from './AddUserDialog';
 import EditUserDialog from './EditUserDialog';
+import { STAFF_ROLES, roleLabel } from '@/lib/staffRoles';
+import { staffRequest, type StaffPerson } from '@/lib/staffAdmin';
 
-interface UserProfile {
-  id: string;
-  user_id: string;
-  name: string;
-  email: string;
-  role: string;
-  created_at: string;
-}
-
-const roleIcons = {
-  admin: Crown,
-  mechanic: Wrench,
-  detailer: Sparkles, 
-  accountant: Calculator,
-  owner: User
+const lastSeen = (iso: string | null) => {
+  if (!iso) return 'Never signed in';
+  const days = Math.floor((Date.now() - new Date(iso).getTime()) / 86400000);
+  if (days <= 0) return 'Signed in today';
+  if (days === 1) return 'Signed in yesterday';
+  return `Signed in ${days} days ago`;
 };
 
-const roleColors = {
-  admin: 'destructive',
-  mechanic: 'default',
-  detailer: 'secondary',
-  accountant: 'outline',
-  owner: 'default'
-} as const;
-
 export default function UserManagement() {
-  const [users, setUsers] = useState<UserProfile[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [searchQuery, setSearchQuery] = useState('');
   const { toast } = useToast();
+  const [people, setPeople] = useState<StaffPerson[]>([]);
+  const [me, setMe] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [search, setSearch] = useState('');
+  const [roleFilter, setRoleFilter] = useState('all');
+  const [editing, setEditing] = useState<StaffPerson | null>(null);
 
-  const fetchUsers = async () => {
+  const load = async () => {
     try {
-      const { data, error } = await supabase
-        .from('profiles')
-        .select('*')
-        .order('created_at', { ascending: false });
-
-      if (error) throw error;
-      setUsers(data || []);
-    } catch (error: any) {
-      toast({
-        title: "Error loading users",
-        description: error.message,
-        variant: "destructive",
-      });
-    } finally {
-      setLoading(false);
-    }
+      const res = await staffRequest<{ people: StaffPerson[]; me: string }>({ action: 'list' });
+      setPeople(res.people.sort((a, b) => a.name.localeCompare(b.name)));
+      setMe(res.me);
+    } catch (e) {
+      toast({ title: "Couldn't load staff", description: e instanceof Error ? e.message : 'Please try again.', variant: 'destructive' });
+    } finally { setLoading(false); }
   };
+  useEffect(() => { load(); }, []);
 
-  useEffect(() => {
-    fetchUsers();
-  }, []);
+  const shown = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return people.filter((p) =>
+      (roleFilter === 'all' || p.roles.includes(roleFilter)) &&
+      (!q || p.name.toLowerCase().includes(q) || p.email.toLowerCase().includes(q) || p.roles.some((r) => roleLabel(r).toLowerCase().includes(q))));
+  }, [people, search, roleFilter]);
 
-  const filteredUsers = users.filter(user =>
-    user.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    user.email.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    user.role.toLowerCase().includes(searchQuery.toLowerCase())
-  );
-
-  const getRoleStats = () => {
-    const stats = users.reduce((acc, user) => {
-      acc[user.role] = (acc[user.role] || 0) + 1;
-      return acc;
-    }, {} as Record<string, number>);
-    return stats;
-  };
-
-  const roleStats = getRoleStats();
-
-  if (loading) {
-    return (
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Users className="h-5 w-5" />
-            User Management
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="flex items-center justify-center py-8">
-            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
-          </div>
-        </CardContent>
-      </Card>
-    );
-  }
+  const counts = useMemo(() => {
+    const c: Record<string, number> = {};
+    people.forEach((p) => p.roles.forEach((r) => { c[r] = (c[r] ?? 0) + 1; }));
+    return c;
+  }, [people]);
 
   return (
-    <div className="space-y-6">
-      <Card>
-        <CardHeader>
-          <div className="flex items-center justify-between">
-            <div>
-              <CardTitle className="flex items-center gap-2">
-                <Users className="h-5 w-5" />
-                User Management
-              </CardTitle>
-              <CardDescription>
-                Manage user accounts, roles, and permissions
-              </CardDescription>
-            </div>
-            <AddUserDialog onUserAdded={fetchUsers} />
+    <Card>
+      <CardHeader>
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <CardTitle className="flex items-center gap-2"><Users className="h-5 w-5" />User Management</CardTitle>
+            <CardDescription>Add staff, change their email, give them one or more roles, or remove them.</CardDescription>
           </div>
-        </CardHeader>
-        <CardContent>
-          {/* Stats Cards */}
-          <div className="grid grid-cols-2 md:grid-cols-5 gap-4 mb-6">
-            <div className="bg-muted/50 rounded-lg p-3 text-center">
-              <div className="text-2xl font-bold">{users.length}</div>
-              <div className="text-sm text-muted-foreground">Total Users</div>
-            </div>
-            {Object.entries(roleStats).map(([role, count]) => {
-              const Icon = roleIcons[role as keyof typeof roleIcons];
-              return (
-                <div key={role} className="bg-muted/50 rounded-lg p-3 text-center">
-                  <div className="flex items-center justify-center mb-1">
-                    {Icon && <Icon className="h-4 w-4 mr-1" />}
-                    <span className="text-2xl font-bold">{count}</span>
+          <AddUserDialog onUserAdded={load} />
+        </div>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <div className="flex flex-wrap gap-2 text-sm">
+          <Badge variant="secondary">{people.length} staff</Badge>
+          {STAFF_ROLES.filter((r) => counts[r.value]).map((r) => (
+            <Badge key={r.value} variant="outline">{r.label}: {counts[r.value]}</Badge>
+          ))}
+          {people.some((p) => !p.active) && <Badge variant="destructive">{people.filter((p) => !p.active).length} disabled</Badge>}
+        </div>
+
+        <div className="flex flex-col sm:flex-row gap-2">
+          <div className="relative flex-1">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+            <Input aria-label="Search staff" placeholder="Search by name, email or role" value={search} onChange={(e) => setSearch(e.target.value)} className="pl-10" />
+          </div>
+          <Select value={roleFilter} onValueChange={setRoleFilter}>
+            <SelectTrigger className="sm:w-48" aria-label="Filter by role"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All roles</SelectItem>
+              {STAFF_ROLES.map((r) => <SelectItem key={r.value} value={r.value}>{r.label}</SelectItem>)}
+            </SelectContent>
+          </Select>
+        </div>
+
+        {loading ? (
+          <div className="flex justify-center py-8"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" /></div>
+        ) : (
+          <ul className="divide-y rounded-lg border">
+            {shown.map((p) => (
+              <li key={p.id} className="flex flex-col sm:flex-row sm:items-center gap-3 p-3">
+                <div className="flex items-center gap-3 min-w-0 flex-1">
+                  <Avatar className="h-9 w-9 shrink-0">
+                    <AvatarFallback className="text-xs">{p.name.split(' ').map((n) => n[0]).join('').slice(0, 2).toUpperCase()}</AvatarFallback>
+                  </Avatar>
+                  <div className="min-w-0">
+                    <div className="font-medium flex items-center gap-2 flex-wrap">
+                      {p.name}
+                      {p.id === me && <span className="text-xs text-muted-foreground">(you)</span>}
+                      {!p.active && <Badge variant="destructive" className="text-[10px]">Disabled</Badge>}
+                    </div>
+                    <div className="text-sm text-muted-foreground truncate">{p.email}</div>
+                    <div className="text-xs text-muted-foreground">{lastSeen(p.last_sign_in_at)}</div>
                   </div>
-                  <div className="text-sm text-muted-foreground capitalize">{role}s</div>
                 </div>
-              );
-            })}
-          </div>
-
-          {/* Search */}
-          <div className="relative mb-4">
-            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-            <Input
-              placeholder="Search users by name, email, or role..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="pl-10"
-            />
-          </div>
-
-          {/* Users Table */}
-          <div className="border rounded-lg">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>User</TableHead>
-                  <TableHead>Role</TableHead>
-                  <TableHead>Email</TableHead>
-                  <TableHead>Created</TableHead>
-                  <TableHead className="text-right">Actions</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {filteredUsers.map((user) => {
-                  const RoleIcon = roleIcons[user.role as keyof typeof roleIcons];
-                  return (
-                    <TableRow key={user.id}>
-                      <TableCell>
-                        <div className="flex items-center gap-3">
-                          <Avatar className="h-8 w-8">
-                            <AvatarFallback className="text-xs">
-                              {user.name.split(' ').map(n => n[0]).join('').toUpperCase()}
-                            </AvatarFallback>
-                          </Avatar>
-                          <div>
-                            <div className="font-medium">{user.name}</div>
-                            <div className="text-sm text-muted-foreground">
-                              ID: {user.user_id.slice(0, 8)}...
-                            </div>
-                          </div>
-                        </div>
-                      </TableCell>
-                      <TableCell>
-                        <Badge 
-                          variant={roleColors[user.role as keyof typeof roleColors]} 
-                          className="flex items-center gap-1 w-fit"
-                        >
-                          {RoleIcon && <RoleIcon className="h-3 w-3" />}
-                          {user.role}
-                        </Badge>
-                      </TableCell>
-                      <TableCell>{user.email}</TableCell>
-                      <TableCell>
-                        {new Date(user.created_at).toLocaleDateString()}
-                      </TableCell>
-                      <TableCell className="text-right">
-                        <EditUserDialog 
-                          user={user} 
-                          onUserUpdated={fetchUsers}
-                        />
-                      </TableCell>
-                    </TableRow>
-                  );
-                })}
-              </TableBody>
-            </Table>
-
-            {filteredUsers.length === 0 && (
-              <div className="text-center py-8 text-muted-foreground">
-                {searchQuery ? 'No users found matching your search.' : 'No users found.'}
-              </div>
-            )}
-          </div>
-        </CardContent>
-      </Card>
-    </div>
+                <div className="flex flex-wrap gap-1 sm:justify-end sm:max-w-[45%]">
+                  {p.roles.map((r) => <Badge key={r} variant={r === 'owner' || r === 'admin' ? 'default' : 'secondary'}>{roleLabel(r)}</Badge>)}
+                </div>
+                <Button variant="outline" size="sm" onClick={() => setEditing(p)} aria-label={`Edit ${p.name}`}>
+                  <Pencil className="h-4 w-4 mr-1" />Edit
+                </Button>
+              </li>
+            ))}
+            {shown.length === 0 && <li className="p-6 text-center text-muted-foreground">No staff match.</li>}
+          </ul>
+        )}
+      </CardContent>
+      <EditUserDialog user={editing} isMe={editing?.id === me} onClose={() => setEditing(null)} onUserUpdated={load} />
+    </Card>
   );
 }

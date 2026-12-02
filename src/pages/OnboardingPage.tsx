@@ -29,7 +29,7 @@ const STEPS = [
 export const onboardingKey = (businessId: string) => `onboarding:${businessId}`;
 
 export default function OnboardingPage() {
-  const { user, profile, loading } = useAuth();
+  const { user, profile, loading, hasRole } = useAuth();
   const navigate = useNavigate();
   const [step, setStep] = useState(0);
   const [done, setDone] = useState<Record<string, boolean>>({});
@@ -50,7 +50,7 @@ export default function OnboardingPage() {
 
   if (loading) return null;
   if (!user) return <Navigate to="/auth" replace />;
-  if (profile && !['admin', 'owner'].includes(profile.role)) return <Navigate to="/dashboard" replace />;
+  if (profile && !hasRole('admin', 'owner')) return <Navigate to="/dashboard" replace />;
 
   const persist = async (steps: Record<string, boolean>, completed = false) => {
     if (!profile?.business_id) return false;

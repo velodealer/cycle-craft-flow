@@ -64,8 +64,8 @@ function SyncBadge({ status }: { status: string }) {
 
 export default function InvoicesPage() {
   const { vatRegistered } = useVatRegistered();
-  const { profile } = useAuth();
-  const isAdmin = profile?.role === 'admin';
+  const { profile, hasRole } = useAuth();
+  const isAdmin = hasRole('admin');
   const [invoices, setInvoices] = useState<InvoiceRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');

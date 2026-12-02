@@ -19,14 +19,14 @@ interface Props {
 
 /** Final after-sale step: mark a sold bike as collected by the customer or delivered. */
 export default function HandoverButton({ bike, onUpdate }: Props) {
-  const { profile } = useAuth();
+  const { profile, hasRole } = useAuth();
   const target = bike.delivery_method === 'delivery' ? 'delivered' : 'collected';
   const label = target === 'delivered' ? 'Delivered' : 'Collected';
   const [open, setOpen] = useState(false);
   const [jobs, setJobs] = useState<OpenJob[] | null>(null);
   const [reason, setReason] = useState('');
   const [saving, setSaving] = useState(false);
-  const canOverride = profile?.role === 'admin' || profile?.role === 'owner';
+  const canOverride = hasRole('admin', 'owner');
 
   useEffect(() => {
     if (!open) return;

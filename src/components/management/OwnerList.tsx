@@ -28,8 +28,8 @@ interface OwnerListProps {
 }
 
 export default function OwnerList({ onEdit, onAdd }: OwnerListProps) {
-  const { profile } = useAuth();
-  const canManagePortal = ['admin', 'accountant'].includes(profile?.role ?? '');
+  const { profile, hasRole } = useAuth();
+  const canManagePortal = hasRole('admin', 'accountant');
   const [portalOwner, setPortalOwner] = useState<Owner | null>(null);
   const [owners, setOwners] = useState<Owner[]>([]);
   const [loading, setLoading] = useState(true);

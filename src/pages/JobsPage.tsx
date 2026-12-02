@@ -54,13 +54,13 @@ const formatDate = (value: string | null) =>
   value ? new Date(value).toLocaleDateString('en-GB', { day: '2-digit', month: 'short' }) : '—';
 
 export default function JobsPage() {
-  const { profile } = useAuth();
+  const { profile, hasRole } = useAuth();
   const [jobs, setJobs] = useState<JobRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState('open');
   const [busyId, setBusyId] = useState<string | null>(null);
   const { bays } = useStorageBays();
-  const canDefer = !!profile && ['admin', 'owner'].includes(profile.role);
+  const canDefer = hasRole('admin', 'owner');
   const [keywords, setKeywords] = useState<string[]>(DEFAULT_SAFETY_KEYWORDS);
   const [deferJob, setDeferJob] = useState<JobRow | null>(null);
   const [deferReason, setDeferReason] = useState('');
@@ -314,7 +314,7 @@ export default function JobsPage() {
     await load();
   };
 
-  if (profile && !['admin', 'owner', 'mechanic'].includes(profile.role)) {
+  if (profile && !hasRole('admin', 'owner', 'mechanic')) {
     return <Panel><EmptyState fact="You do not have access to repair jobs." /></Panel>;
   }
 

@@ -23,7 +23,7 @@ const sources: { value: ImportSource; label: string }[] = [
 ];
 type Person = { id: string; name: string };
 export default function BikeExcelImportDialog({ open, onOpenChange, onImported }: { open: boolean; onOpenChange: (open: boolean) => void; onImported: () => void }) {
-  const { businessId, profile, isSuperAdmin } = useAuth();
+  const { businessId, profile, isSuperAdmin, hasRole } = useAuth();
   const picker = useRef<HTMLInputElement>(null);
   const [rows, setRows] = useState<ExcelBike[]>([]);
   const [owners, setOwners] = useState<Person[]>([]);
@@ -46,13 +46,13 @@ export default function BikeExcelImportDialog({ open, onOpenChange, onImported }
     }
     setConsignorTarget(null);
   };
-  const allowed = !isSuperAdmin && (profile?.role === 'admin' || profile?.role === 'accountant');
+  const allowed = !isSuperAdmin && hasRole('admin', 'accountant');
   useEffect(() => {
     if (!open || !businessId || !allowed) return;
     let active = true;
     Promise.all([
       fetchAllRows<Person>((from, to) => supabase.from('external_owners').select('id, name').eq('business_id', businessId).order('name').order('id').range(from, to)),
-      fetchAllRows<{ user_id: string; name: string }>((from, to) => supabase.from('profiles').select('user_id, name').eq('business_id', businessId).eq('role', 'investor').order('name').order('id').range(from, to)),
+      fetchAllRows<{ user_id: string; name: string }>((from, to) => supabase.from('profiles').select('user_id, name').eq('business_id', businessId).eq('role', 'investor').is('deleted_at', null).order('name').order('id').range(from, to)),
     ]).then(([o, i]) => { if (active) { setOwners(o); setInvestors(i.map(p => ({ id: p.user_id, name: p.name }))); } })
       .catch(() => { if (active) setError('Could not load owners and investors. Close and reopen to retry.'); });
     return () => { active = false; };

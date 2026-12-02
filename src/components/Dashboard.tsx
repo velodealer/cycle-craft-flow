@@ -76,7 +76,7 @@ const roleConfigs: Record<UserRole, RoleConfig> = {
 };
 
 export default function Dashboard() {
-  const { user, profile, signOut, loading } = useAuth();
+  const { user, profile, signOut, loading, hasRole } = useAuth();
   const { toast } = useToast();
   const { counts, loading: countsLoading } = useDashboardCounts();
 
@@ -175,7 +175,7 @@ export default function Dashboard() {
   ];
 
   const userAccessibleCards = dashboardCards.filter(card => 
-    !profile?.role || card.roles.includes(profile.role)
+    !profile?.role || hasRole(...card.roles)
   );
 
   return (

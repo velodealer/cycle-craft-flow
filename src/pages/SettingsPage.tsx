@@ -27,8 +27,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { PageHeader } from '@/components/velo/PageShell';
 
 export default function SettingsPage() {
-  const { profile } = useAuth();
-  const isAdmin = profile?.role === 'admin';
+  const { profile, hasRole } = useAuth();
+  const isAdmin = hasRole('admin', 'owner');
 
   if (!isAdmin) {
     const features = [

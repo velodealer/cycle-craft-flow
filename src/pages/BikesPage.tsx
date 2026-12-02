@@ -15,7 +15,7 @@ export default function BikesPage() {
   const [showForm, setShowForm] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
   const [showImport, setShowImport] = useState(false);
-  const { profile, isSuperAdmin } = useAuth();
+  const { profile, isSuperAdmin, hasRole } = useAuth();
 
   const handleView = (bike: any) => {
     navigate(`/bikes/${bike.id}`);
@@ -35,7 +35,7 @@ export default function BikesPage() {
       <PageHeader
         title="Bikes"
         description="Every bike in the book — stage, location, price and margin."
-        actions={!isSuperAdmin && (profile?.role === 'admin' || profile?.role === 'accountant') ? <Button variant="outline" onClick={() => setShowImport(true)}><FileSpreadsheet className="mr-2 h-4 w-4" />Import from Excel</Button> : undefined}
+        actions={!isSuperAdmin && hasRole('admin', 'accountant') ? <Button variant="outline" onClick={() => setShowImport(true)}><FileSpreadsheet className="mr-2 h-4 w-4" />Import from Excel</Button> : undefined}
       />
 
       <BikeList

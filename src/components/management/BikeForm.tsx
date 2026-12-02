@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { hidesFinancials } from '@/lib/staffRoles';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
@@ -133,8 +134,8 @@ export default function BikeForm({ bike, onSuccess, onCancel }: BikeFormProps) {
   const [showOwnerDialog, setShowOwnerDialog] = useState(false);
   const [showInvestorDialog, setShowInvestorDialog] = useState(false);
   const [spokesFill, setSpokesFill] = useState<{ raw: any; mapped: MappedBike; size: string | null } | null>(null);
-  const { profile } = useAuth();
-  const isMechanic = profile?.role === 'mechanic';
+  const { profile, hasRole, roles } = useAuth();
+  const isMechanic = hidesFinancials(roles);
 
 
   const loadOwners = async () => {
@@ -150,6 +151,7 @@ export default function BikeForm({ bike, onSuccess, onCancel }: BikeFormProps) {
       .from('profiles')
       .select('user_id, name, email')
       .eq('role', 'investor' as any)
+      .is('deleted_at', null)
       .order('name');
     if (!error && data) setInvestors(data as any);
   };

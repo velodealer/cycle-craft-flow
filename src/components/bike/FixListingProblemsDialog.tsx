@@ -47,8 +47,8 @@ function parseEbayError(msg: string | null | undefined, aspectNames: string[]) {
 }
 
 export default function FixListingProblemsDialog({ bikeId, open, onOpenChange, onDone, queueLabel, saveOnly }: Props) {
-  const { profile } = useAuth();
-  const canManageSettings = profile?.role === 'admin' || profile?.role === 'owner';
+  const { profile, hasRole } = useAuth();
+  const canManageSettings = hasRole('admin', 'owner');
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [bike, setBike] = useState<Record<string, any> | null>(null);

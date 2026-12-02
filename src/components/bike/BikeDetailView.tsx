@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { hidesFinancials } from '@/lib/staffRoles';
 import { bikeRef } from '@/lib/bikeReference';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -104,11 +105,11 @@ export default function BikeDetailView({
       setRegenBusy(false);
     }
   };
-  const { profile } = useAuth();
+  const { profile, hasRole, roles } = useAuth();
   const { vatRegistered } = useVatRegistered();
-  const isMechanic = profile?.role === 'mechanic';
-  const isAdmin = profile?.role === 'admin';
-  const isCustomerService = profile?.role === 'customer_service';
+  const isMechanic = hidesFinancials(roles);
+  const isAdmin = hasRole('admin');
+  const isCustomerService = hasRole('customer_service') && !hasRole('admin', 'owner', 'accountant');
   const canSeePricing = showPricing && !isMechanic;
   /** Purchase cost, profit and margin — hidden from customer service. */
   const canSeeCosts = canSeePricing && !isCustomerService;
@@ -574,7 +575,7 @@ export default function BikeDetailView({
           {/* Full bike specification */}
           {!inspectionMode && <BikeSpecificationSection bike={bike} onUpdate={onUpdate} />}
 
-          {!inspectionMode && bike.source === 'customer_consignment' && bike.external_owner_id && ['admin', 'accountant'].includes(profile?.role ?? '') && (
+          {!inspectionMode && bike.source === 'customer_consignment' && bike.external_owner_id && hasRole('admin', 'accountant') && (
             <ConsignmentPanel bikeId={bike.id} ownerId={bike.external_owner_id} />
           )}
 

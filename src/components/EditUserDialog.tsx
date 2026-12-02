@@ -1,228 +1,145 @@
-import { useState } from 'react';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { useEffect, useState } from 'react';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
 import { useToast } from '@/hooks/use-toast';
 import { supabase } from '@/integrations/supabase/client';
-import { Edit, Loader2 } from 'lucide-react';
-import { Badge } from '@/components/ui/badge';
+import { Loader2, KeyRound, Trash2 } from 'lucide-react';
+import RoleCheckboxes from './RoleCheckboxes';
+import { staffRequest, type StaffPerson } from '@/lib/staffAdmin';
 
-const roles = [
-  { value: 'admin', label: 'Administrator', color: 'destructive' },
-  { value: 'mechanic', label: 'Mechanic', color: 'default' },
-  { value: 'detailer', label: 'Detailer', color: 'secondary' },
-  { value: 'accountant', label: 'Accountant', color: 'outline' },
-  { value: 'owner', label: 'Dealership Owner', color: 'default' },
-  { value: 'investor', label: 'Investor', color: 'secondary' },
-  { value: 'social_manager', label: 'Social Manager', color: 'outline' },
-  { value: 'customer_service', label: 'Customer Service', color: 'secondary' }
-] as const;
-
-interface UserProfile {
-  id: string;
-  user_id: string;
-  name: string;
-  email: string;
-  role: string;
-  created_at: string;
-}
-
-interface EditUserDialogProps {
-  user: UserProfile;
+interface Props {
+  user: StaffPerson | null;
+  isMe: boolean;
+  onClose: () => void;
   onUserUpdated: () => void;
 }
 
-export default function EditUserDialog({ user, onUserUpdated }: EditUserDialogProps) {
-  const [open, setOpen] = useState(false);
-  const [loading, setLoading] = useState(false);
-  const [deactivating, setDeactivating] = useState(false);
-  const [formData, setFormData] = useState({
-    name: user.name,
-    email: user.email,
-    role: user.role,
-    active: true
-  });
+export default function EditUserDialog({ user, isMe, onClose, onUserUpdated }: Props) {
   const { toast } = useToast();
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
+  const [roles, setRoles] = useState<string[]>([]);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [confirmRemove, setConfirmRemove] = useState(false);
+  const [typedName, setTypedName] = useState('');
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  useEffect(() => {
+    if (user) { setName(user.name); setEmail(user.email); setRoles(user.roles); setTypedName(''); }
+  }, [user]);
+
+  if (!user) return null;
+  const emailChanged = email.trim().toLowerCase() !== user.email.toLowerCase();
+
+  const run = async (key: string, fn: () => Promise<void>) => {
+    setBusy(key);
+    try { await fn(); } catch (e) {
+      toast({ title: "Couldn't save", description: e instanceof Error ? e.message : 'Please try again.', variant: 'destructive' });
+    } finally { setBusy(null); }
+  };
+
+  const save = (e: React.FormEvent) => {
     e.preventDefault();
-    setLoading(true);
-
-    try {
-      // Update the profile
-      const { error: profileError } = await supabase
-        .from('profiles')
-        .update({ 
-          role: formData.role as any,
-          name: formData.name
-        })
-        .eq('user_id', user.user_id);
-
-      if (profileError) throw profileError;
-
-      // Update auth user email if changed
-      if (formData.email !== user.email) {
-        // Note: In production, this would require service role access
-        // For now, users would need to change their email through the profile settings
-        toast({
-          title: "Note",
-          description: "Email changes require user verification. The user should update their email in their profile.",
-        });
-      }
-
-      toast({
-        title: "User updated successfully",
-        description: `${formData.name}'s account has been updated.`,
-      });
-
-      setOpen(false);
-      onUserUpdated();
-    } catch (error: any) {
-      toast({
-        title: "Error updating user",
-        description: error.message,
-        variant: "destructive",
-      });
-    } finally {
-      setLoading(false);
-    }
+    if (roles.length === 0) { toast({ title: 'Pick at least one role', variant: 'destructive' }); return; }
+    run('save', async () => {
+      await staffRequest({ action: 'update', profile_id: user.id, name: name.trim(), email: email.trim(), roles });
+      toast({ title: 'Saved', description: emailChanged ? `${name} now signs in with ${email.trim()}.` : `${name}'s details were updated.` });
+      onUserUpdated(); onClose();
+    });
   };
 
-  const handleDeactivate = async () => {
-    setDeactivating(true);
+  const toggleActive = (active: boolean) => run('active', async () => {
+    await staffRequest({ action: 'set_active', profile_id: user.id, active });
+    toast({ title: active ? 'Account enabled' : 'Account disabled', description: active ? `${user.name} can sign in again.` : `${user.name} can no longer sign in.` });
+    onUserUpdated(); onClose();
+  });
 
-    try {
-      // Note: In production, you'd implement proper user deactivation
-      // This is a simplified version for demo purposes
-      toast({
-        title: "Feature Note",
-        description: "User deactivation requires additional backend setup. Contact system administrator.",
-      });
+  const sendReset = () => run('reset', async () => {
+    const origin = window.location.hostname === 'localhost' ? 'https://id-preview--ccc5c487-99e6-4e3f-8a56-0755e4113f30.lovable.app' : window.location.origin;
+    const { error } = await supabase.functions.invoke('send-password-reset', { body: { email: user.email, origin } });
+    if (error) throw error;
+    toast({ title: 'Password reset sent', description: `An email was sent to ${user.email}.` });
+  });
 
-      setOpen(false);
-    } catch (error: any) {
-      toast({
-        title: "Error deactivating user",
-        description: error.message,
-        variant: "destructive",
-      });
-    } finally {
-      setDeactivating(false);
-    }
-  };
-
-  const getRoleColor = (role: string) => {
-    const roleConfig = roles.find(r => r.value === role);
-    return roleConfig?.color || 'default';
-  };
+  const remove = () => run('remove', async () => {
+    await staffRequest({ action: 'remove', profile_id: user.id });
+    toast({ title: 'Staff member removed', description: `${user.name} can no longer sign in. Their past work is kept.` });
+    setConfirmRemove(false); onUserUpdated(); onClose();
+  });
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        <Button variant="ghost" size="sm">
-          <Edit className="h-4 w-4" />
-        </Button>
-      </DialogTrigger>
-      <DialogContent className="sm:max-w-[425px]">
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            Edit User
-            <Badge variant={getRoleColor(user.role) as any}>
-              {roles.find(r => r.value === user.role)?.label}
-            </Badge>
-          </DialogTitle>
-          <DialogDescription>
-            Update user information, role, or account status.
-          </DialogDescription>
-        </DialogHeader>
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div className="space-y-2">
-            <Label htmlFor="edit-name">Full Name</Label>
-            <Input
-              id="edit-name"
-              value={formData.name}
-              onChange={(e) => setFormData(prev => ({ ...prev, name: e.target.value }))}
-              placeholder="Enter full name"
-              required
-            />
-          </div>
-          
-          <div className="space-y-2">
-            <Label htmlFor="edit-email">Email Address</Label>
-            <Input
-              id="edit-email"
-              type="email"
-              value={formData.email}
-              onChange={(e) => setFormData(prev => ({ ...prev, email: e.target.value }))}
-              placeholder="Enter email address"
-              required
-            />
-          </div>
-
-          <div className="space-y-2">
-            <Label htmlFor="edit-role">Role</Label>
-            <Select value={formData.role} onValueChange={(value) => setFormData(prev => ({ ...prev, role: value }))}>
-              <SelectTrigger>
-                <SelectValue placeholder="Select role" />
-              </SelectTrigger>
-              <SelectContent>
-                {roles.map((role) => (
-                  <SelectItem key={role.value} value={role.value}>
-                    {role.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-
-          <div className="flex items-center justify-between p-4 border rounded-lg">
-            <div className="space-y-0.5">
-              <Label>Account Status</Label>
-              <p className="text-sm text-muted-foreground">
-                Active accounts can log in and access the system
-              </p>
+    <>
+      <Dialog open={!!user} onOpenChange={(o) => { if (!o) onClose(); }}>
+        <DialogContent className="sm:max-w-[520px] max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Edit {user.name}</DialogTitle>
+            <DialogDescription>Change their details, roles or access.</DialogDescription>
+          </DialogHeader>
+          <form onSubmit={save} className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="edit-name">Full name</Label>
+              <Input id="edit-name" value={name} onChange={(e) => setName(e.target.value)} required maxLength={120} />
             </div>
-            <Switch
-              checked={formData.active}
-              onCheckedChange={(checked) => setFormData(prev => ({ ...prev, active: checked }))}
-            />
-          </div>
-
-          <div className="flex items-center justify-between text-sm text-muted-foreground">
-            <span>Account created: {new Date(user.created_at).toLocaleDateString()}</span>
-            <span>ID: {user.user_id.slice(0, 8)}...</span>
-          </div>
-
-          <DialogFooter className="flex-col space-y-2">
-            <div className="flex justify-end gap-2 w-full">
-              <Button type="button" variant="outline" onClick={() => setOpen(false)}>
-                Cancel
-              </Button>
-              <Button type="submit" disabled={loading}>
-                {loading && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
-                Update User
-              </Button>
+            <div className="space-y-2">
+              <Label htmlFor="edit-email">Email address</Label>
+              <Input id="edit-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required maxLength={255} />
+              {emailChanged && <p className="text-xs text-muted-foreground">They'll sign in with the new email straight away. Their password stays the same.</p>}
             </div>
-            
-            <div className="w-full">
-              <Button 
-                type="button" 
-                variant="destructive" 
-                size="sm" 
-                className="w-full"
-                onClick={handleDeactivate}
-                disabled={deactivating}
-              >
-                {deactivating && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
-                Deactivate Account
-              </Button>
+            <div className="space-y-2">
+              <Label>Roles</Label>
+              <p className="text-xs text-muted-foreground">Tick every job they do. They get access for each role ticked.</p>
+              <RoleCheckboxes idPrefix="edit-role" value={roles} onChange={setRoles} />
             </div>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
+            <div className="flex items-center justify-between gap-4 rounded-lg border p-3">
+              <div>
+                <Label htmlFor="edit-active">Can sign in</Label>
+                <p className="text-xs text-muted-foreground">Turn off to pause their access without removing them.</p>
+              </div>
+              <Switch id="edit-active" checked={user.active} disabled={isMe || busy !== null} onCheckedChange={toggleActive} />
+            </div>
+            <DialogFooter className="flex-col-reverse gap-2 sm:flex-row sm:justify-between">
+              <div className="flex gap-2">
+                <Button type="button" variant="outline" size="sm" onClick={sendReset} disabled={busy !== null}>
+                  {busy === 'reset' ? <Loader2 className="h-4 w-4 mr-1 animate-spin" /> : <KeyRound className="h-4 w-4 mr-1" />}Send password reset
+                </Button>
+                {!isMe && (
+                  <Button type="button" variant="ghost" size="sm" className="text-destructive" onClick={() => setConfirmRemove(true)} disabled={busy !== null}>
+                    <Trash2 className="h-4 w-4 mr-1" />Remove
+                  </Button>
+                )}
+              </div>
+              <Button type="submit" disabled={busy !== null}>
+                {busy === 'save' && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}Save changes
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      <AlertDialog open={confirmRemove} onOpenChange={setConfirmRemove}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Remove {user.name}?</AlertDialogTitle>
+            <AlertDialogDescription>
+              They'll be signed out and can't sign in again. Their past work (bike history, staff hours, jobs) is kept. Type their name to confirm.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <Input aria-label="Type their name to confirm" value={typedName} onChange={(e) => setTypedName(e.target.value)} placeholder={user.name} />
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              disabled={typedName.trim().toLowerCase() !== user.name.trim().toLowerCase() || busy !== null}
+              onClick={(e) => { e.preventDefault(); remove(); }}
+            >
+              {busy === 'remove' && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}Remove staff member
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </>
   );
 }

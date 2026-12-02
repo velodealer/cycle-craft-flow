@@ -32,7 +32,7 @@ const isValidUrl = (value: string) => {
 };
 
 export default function InspectionTask({ bike, onUpdate }: InspectionTaskProps) {
-  const { profile } = useAuth();
+  const { profile, hasRole } = useAuth();
   const [inspection, setInspection] = useState<any>(null);
   const [reportUrl, setReportUrl] = useState('');
   const [notes, setNotes] = useState('');
@@ -43,8 +43,8 @@ export default function InspectionTask({ bike, onUpdate }: InspectionTaskProps) 
   const [editLinkOpen, setEditLinkOpen] = useState(false);
   const [fieldIssues, setFieldIssues] = useState<FieldIssue[] | null>(null);
 
-  const canEdit = !!profile && ['admin', 'mechanic'].includes(profile.role);
-  const canEditLink = !!profile && ['admin', 'owner'].includes(profile.role);
+  const canEdit = hasRole('admin', 'mechanic');
+  const canEditLink = hasRole('admin', 'owner');
 
   useEffect(() => {
     loadInspection();

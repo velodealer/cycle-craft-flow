@@ -32,12 +32,12 @@ const STATUS_VARIANT: Record<string, 'default' | 'secondary' | 'destructive' | '
 };
 
 export default function InspectionFaults({ bikeId, onUpdate }: Props) {
-  const { profile } = useAuth();
+  const { profile, hasRole } = useAuth();
   const [faults, setFaults] = useState<any[]>([]);
   const [notes, setNotes] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState<string | null>(null);
 
-  const canDecide = !!profile && ['admin', 'owner'].includes(profile.role);
+  const canDecide = hasRole('admin', 'owner');
 
   const load = useCallback(async () => {
     const { data } = await supabase

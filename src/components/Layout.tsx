@@ -16,7 +16,7 @@ interface LayoutProps {
 }
 
 export default function Layout({ children }: LayoutProps) {
-  const { user, profile, signOut, loading, businessStatus, isSuperAdmin } = useAuth();
+  const { user, profile, signOut, loading, businessStatus, isSuperAdmin, hasRole } = useAuth();
   const { toast } = useToast();
   const location = useLocation();
   const [onboarded, setOnboarded] = useState<boolean | null>(null);
@@ -29,7 +29,7 @@ export default function Layout({ children }: LayoutProps) {
 
   if (
     !loading && user && profile && businessStatus === 'active' && onboarded === false &&
-    ['admin', 'owner'].includes(profile.role)
+    hasRole('admin', 'owner')
   ) {
     return <Navigate to="/onboarding" replace />;
   }

@@ -16,8 +16,8 @@ import {
 } from '@/services/inspectabike';
 
 export default function InspectABikeIntegration() {
-  const { isSuperAdmin, profile } = useAuth();
-  const canManage = profile?.role === 'admin' || profile?.role === 'owner';
+  const { isSuperAdmin, profile, hasRole } = useAuth();
+  const canManage = hasRole('admin', 'owner');
   const [status, setStatus] = useState<InspectABikeStatus | null>(null);
   const [loading, setLoading] = useState(true);
   const [connecting, setConnecting] = useState(false);

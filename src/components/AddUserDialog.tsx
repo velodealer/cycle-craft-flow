@@ -3,21 +3,12 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import RoleCheckboxes from './RoleCheckboxes';
+import { roleLabel } from '@/lib/staffRoles';
 import { useToast } from '@/hooks/use-toast';
 import { supabase } from '@/integrations/supabase/client';
 import { UserPlus, Loader2 } from 'lucide-react';
 
-const roles = [
-  { value: 'admin', label: 'Administrator' },
-  { value: 'mechanic', label: 'Mechanic' },
-  { value: 'detailer', label: 'Detailer' },
-  { value: 'accountant', label: 'Accountant' },
-  { value: 'owner', label: 'Dealership Owner' },
-  { value: 'investor', label: 'Investor' },
-  { value: 'social_manager', label: 'Social Manager' },
-  { value: 'customer_service', label: 'Customer Service' }
-];
 
 interface AddUserDialogProps {
   onUserAdded: () => void;
@@ -29,13 +20,17 @@ export default function AddUserDialog({ onUserAdded }: AddUserDialogProps) {
   const [formData, setFormData] = useState({
     name: '',
     email: '',
-    role: 'mechanic',
+    roles: ['mechanic'] as string[],
     password: ''
   });
   const { toast } = useToast();
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (formData.roles.length === 0) {
+      toast({ title: 'Pick at least one role', variant: 'destructive' });
+      return;
+    }
     setLoading(true);
 
     try {
@@ -44,7 +39,7 @@ export default function AddUserDialog({ onUserAdded }: AddUserDialogProps) {
           name: formData.name,
           email: formData.email,
           password: formData.password,
-          role: formData.role,
+          roles: formData.roles,
         },
       });
 
@@ -53,10 +48,10 @@ export default function AddUserDialog({ onUserAdded }: AddUserDialogProps) {
 
       toast({
         title: "User created successfully",
-        description: `${formData.name} has been added to your business as a ${formData.role}.`,
+        description: `${formData.name} has been added to your business as ${formData.roles.map(roleLabel).join(' + ')}.`,
       });
 
-      setFormData({ name: '', email: '', role: 'mechanic', password: '' });
+      setFormData({ name: '', email: '', roles: ['mechanic'], password: '' });
       setOpen(false);
       onUserAdded();
     } catch (error: any) {
@@ -87,7 +82,7 @@ export default function AddUserDialog({ onUserAdded }: AddUserDialogProps) {
           Add User
         </Button>
       </DialogTrigger>
-      <DialogContent className="sm:max-w-[425px]">
+      <DialogContent className="sm:max-w-[520px] max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Add New User</DialogTitle>
           <DialogDescription>
@@ -119,19 +114,8 @@ export default function AddUserDialog({ onUserAdded }: AddUserDialogProps) {
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="role">Role</Label>
-            <Select value={formData.role} onValueChange={(value) => setFormData(prev => ({ ...prev, role: value }))}>
-              <SelectTrigger>
-                <SelectValue placeholder="Select role" />
-              </SelectTrigger>
-              <SelectContent>
-                {roles.map((role) => (
-                  <SelectItem key={role.value} value={role.value}>
-                    {role.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <Label>Roles</Label>
+            <RoleCheckboxes idPrefix="add-role" value={formData.roles} onChange={(roles) => setFormData(prev => ({ ...prev, roles }))} />
           </div>
 
           <div className="space-y-2">
