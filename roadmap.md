@@ -38,3 +38,8 @@
 - [x] Protect live/sold references and preserve existing eBay SKUs
 - [x] Pass rolled-back database regeneration tests and existing listing regression tests
 - [ ] Verify signed-in edit and button flows (external Supabase sessions are unavailable here)
+
+## Excel bike import
+- [x] Add spreadsheet upload and review on Bikes with ownership choices; new bikes start in Intake
+- [x] Test all ten supplied workbook sheets and phone/desktop retry handling without duplicate bikes (simulated responses)
+- [ ] Verify live signed-in import read-back (external Supabase cannot provide a testing session)
