@@ -36,4 +36,5 @@
 ## Bike ID regeneration
 - [x] Add automatic frame/serial-number regeneration and the quick Regenerate ID button
 - [x] Protect live/sold references and preserve existing eBay SKUs
+- [x] Pass rolled-back database regeneration tests and existing listing regression tests
 - [ ] Verify signed-in edit and button flows (external Supabase sessions are unavailable here)
