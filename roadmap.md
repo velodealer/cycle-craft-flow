@@ -52,7 +52,8 @@
 - [ ] Verify live consignor creation and import (external Supabase does not provide a signed-in testing session)
 
 ## Consignor portal
-- [ ] Add server-private sharing links and per-bike custom agreements with payout validation
-- [ ] Build mobile portal with progress, photos, marketplace links, specification and dealer contact
-- [ ] Add dealer sharing, customer updates and payout controls to bikes and Consignors
-- [ ] Test payout/privacy rules and live portal read-back; verify signed-in management if a session is available
+- [x] Add server-private sharing links and per-bike custom agreements with payout validation
+- [x] Build mobile portal with progress, photos, marketplace links, specification and dealer contact
+- [x] Add dealer sharing, customer updates and payout controls to bikes and Consignors
+- [x] Test payout/privacy rules and real saved portal read-back on phone/desktop, including gallery and recorded payout; remove temporary test records
+- [ ] Verify signed-in agreement saving, sharing/revocation and payout buttons (external Supabase cannot provide a testing session)
