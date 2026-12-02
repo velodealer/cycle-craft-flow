@@ -128,11 +128,11 @@ export default function CleaningTask({ bike, onUpdate, onComplete }: CleaningTas
     }
   };
 
-  const updateCleaningJob = async () => {
+  const updateCleaningJob = async (cameClean = false) => {
     if (!cleaningJob) return;
 
-    // Check if all checklist items are complete
-    const allComplete = CLEANING_CHECKLIST.every(item => checklist[item.key]);
+    // "Came clean" finishes the job without crediting cleaning time
+    const allComplete = cameClean || CLEANING_CHECKLIST.every(item => checklist[item.key]);
 
     setSaving(true);
     try {
@@ -142,6 +142,7 @@ export default function CleaningTask({ bike, onUpdate, onComplete }: CleaningTas
           description: notes,
           status: allComplete ? 'complete' : 'in_progress',
           checklist: checklist,
+          ...(cameClean ? { came_clean: true } : {}),
           completed_at: allComplete ? new Date().toISOString() : null
         })
         .eq('id', cleaningJob.id);
@@ -155,7 +156,7 @@ export default function CleaningTask({ bike, onUpdate, onComplete }: CleaningTas
 
       toast({
         title: 'Success',
-        description: allComplete ? 'Cleaning completed - bike moved to inspection' : 'Cleaning task updated'
+        description: cameClean ? 'Marked as came clean - bike moved to inspection' : allComplete ? 'Cleaning completed - bike moved to inspection' : 'Cleaning task updated'
       });
 
       onUpdate();
@@ -255,12 +256,24 @@ export default function CleaningTask({ bike, onUpdate, onComplete }: CleaningTas
             <Separator />
 
             <Button 
-              onClick={updateCleaningJob} 
+              onClick={() => updateCleaningJob()} 
               disabled={saving}
               className="w-full"
             >
               {saving ? 'Saving...' : 'Save Changes'}
             </Button>
+
+            <Button
+              variant="outline"
+              onClick={() => updateCleaningJob(true)}
+              disabled={saving}
+              className="w-full"
+            >
+              This bike came clean
+            </Button>
+            <p className="text-xs text-muted-foreground text-center">
+              Use this when no cleaning was needed. The bike moves to Inspection and no cleaning time is credited.
+            </p>
 
             {CLEANING_CHECKLIST.every(item => checklist[item.key]) && (
               <div className="text-sm text-muted-foreground text-center">

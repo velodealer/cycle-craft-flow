@@ -2296,6 +2296,7 @@ export type Database = {
           bike_id: string
           book_minutes: number | null
           business_id: string
+          came_clean: boolean
           checklist: Json | null
           completed_at: string | null
           created_at: string
@@ -2322,6 +2323,7 @@ export type Database = {
           bike_id: string
           book_minutes?: number | null
           business_id?: string
+          came_clean?: boolean
           checklist?: Json | null
           completed_at?: string | null
           created_at?: string
@@ -2347,6 +2349,7 @@ export type Database = {
           bike_id?: string
           book_minutes?: number | null
           business_id?: string
+          came_clean?: boolean
           checklist?: Json | null
           completed_at?: string | null
           created_at?: string

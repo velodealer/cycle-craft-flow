@@ -133,6 +133,9 @@ export default function StaffActivityPage() {
     setEditReason('');
   };
 
+  const [declining, setDeclining] = useState<Entry | null>(null);
+  const [declineReason, setDeclineReason] = useState('');
+
   const saveEdit = async () => {
     if (!editing) return;
     const minutes = hoursToMinutes(editHours);
@@ -153,8 +156,26 @@ export default function StaffActivityPage() {
     load();
   };
 
+  const declineEntry = async () => {
+    if (!declining) return;
+    if (!declineReason.trim()) { toast.error('Give a reason for declining'); return; }
+    setSaving(true);
+    const { error } = await supabase.from('task_time_entries').update({
+      book_minutes: 0,
+      adjust_reason: `Declined: ${declineReason.trim()}`,
+      adjusted_by: profile?.id ?? null,
+      source: 'adjusted',
+    }).eq('id', declining.id);
+    setSaving(false);
+    if (error) { toast.error(`Could not decline: ${error.message}`); return; }
+    toast.success('Task declined — no time credited');
+    setDeclining(null);
+    load();
+  };
+
   const entryText = (e: Entry) => {
     const bike = e.bikes ? bikeRef(e.bikes) : 'a bike';
+    if (e.task_type === 'cleaning' && e.label) return `${e.label} — ${bike}`;
     return e.task_type === 'repair'
       ? `${e.label ?? 'Repair'} — ${bike}`
       : `${TASK_VERBS[e.task_type] ?? TASK_LABELS[e.task_type]} ${bike}`;
@@ -267,11 +288,16 @@ export default function StaffActivityPage() {
                     {e.bike_id ? (
                       <button type="button" className="text-left hover:underline" onClick={() => navigate(`/bikes/${e.bike_id}`)}>{entryText(e)}</button>
                     ) : entryText(e)}
-                    {e.adjust_reason && <span className="block text-xs text-muted-foreground">Corrected: {e.adjust_reason}</span>}
+                    {e.adjust_reason && <span className="block text-xs text-muted-foreground">{e.adjust_reason.startsWith('Declined:') ? e.adjust_reason : `Corrected: ${e.adjust_reason}`}</span>}
                   </span>
                   <span className="shrink-0 text-sm font-medium text-foreground">{formatHours(e.book_minutes)}</span>
                   {canSeeEveryone && (
-                    <Button size="sm" variant="ghost" onClick={() => openEdit(e)}>Correct</Button>
+                    <div className="flex shrink-0 flex-wrap justify-end gap-1">
+                      <Button size="sm" variant="ghost" onClick={() => openEdit(e)}>Correct</Button>
+                      {!e.adjust_reason?.startsWith('Declined:') && (
+                        <Button size="sm" variant="ghost" className="text-destructive" onClick={() => { setDeclining(e); setDeclineReason(''); }}>Decline</Button>
+                      )}
+                    </div>
                   )}
                 </QueueRow>
               ))}
@@ -308,6 +334,23 @@ export default function StaffActivityPage() {
           <DialogFooter>
             <Button variant="outline" onClick={() => setEditing(null)}>Cancel</Button>
             <Button onClick={saveEdit} disabled={saving}>{saving ? 'Saving…' : 'Save correction'}</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={!!declining} onOpenChange={(o) => !o && setDeclining(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Decline task</DialogTitle>
+            <DialogDescription>No time will be credited for this task. It stays listed as declined.</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-2">
+            <label htmlFor="decline-reason" className="text-sm font-medium">Reason</label>
+            <Textarea id="decline-reason" value={declineReason} onChange={(e) => setDeclineReason(e.target.value)} placeholder="e.g. Bike came in clean, no cleaning done" />
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setDeclining(null)}>Cancel</Button>
+            <Button variant="destructive" onClick={declineEntry} disabled={saving}>Decline task</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
