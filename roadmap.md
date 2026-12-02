@@ -32,3 +32,8 @@
 - [x] Stage changes (advance, handover, admin override) through one server check
 - [x] Settings saves validated server-side
 - [ ] Live-test sale, part sale, fit/remove/strip, break bike and handover while signed in (couldn't sign in from here)
+
+## Bike ID regeneration
+- [x] Add automatic frame/serial-number regeneration and the quick Regenerate ID button
+- [x] Protect live/sold references and preserve existing eBay SKUs
+- [ ] Verify signed-in edit and button flows (external Supabase sessions are unavailable here)
