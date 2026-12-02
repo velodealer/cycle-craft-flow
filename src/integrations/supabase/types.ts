@@ -2294,6 +2294,7 @@ export type Database = {
           actual_cost: number | null
           assigned_to: string | null
           bike_id: string
+          book_minutes: number | null
           business_id: string
           checklist: Json | null
           completed_at: string | null
@@ -2319,6 +2320,7 @@ export type Database = {
           actual_cost?: number | null
           assigned_to?: string | null
           bike_id: string
+          book_minutes?: number | null
           business_id?: string
           checklist?: Json | null
           completed_at?: string | null
@@ -2343,6 +2345,7 @@ export type Database = {
           actual_cost?: number | null
           assigned_to?: string | null
           bike_id?: string
+          book_minutes?: number | null
           business_id?: string
           checklist?: Json | null
           completed_at?: string | null
@@ -2666,6 +2669,7 @@ export type Database = {
           id: string
           name: string
           role: Database["public"]["Enums"]["user_role"]
+          shift_minutes: number | null
           updated_at: string
           user_id: string
         }
@@ -2677,6 +2681,7 @@ export type Database = {
           id?: string
           name: string
           role?: Database["public"]["Enums"]["user_role"]
+          shift_minutes?: number | null
           updated_at?: string
           user_id: string
         }
@@ -2687,6 +2692,7 @@ export type Database = {
           id?: string
           name?: string
           role?: Database["public"]["Enums"]["user_role"]
+          shift_minutes?: number | null
           updated_at?: string
           user_id?: string
         }
@@ -3649,6 +3655,94 @@ export type Database = {
           },
         ]
       }
+      task_time_entries: {
+        Row: {
+          adjust_reason: string | null
+          adjusted_by: string | null
+          bike_id: string | null
+          book_minutes: number
+          business_id: string
+          completed_at: string
+          created_at: string
+          id: string
+          job_id: string | null
+          label: string | null
+          profile_id: string
+          source: string
+          task_type: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          adjust_reason?: string | null
+          adjusted_by?: string | null
+          bike_id?: string | null
+          book_minutes: number
+          business_id: string
+          completed_at?: string
+          created_at?: string
+          id?: string
+          job_id?: string | null
+          label?: string | null
+          profile_id: string
+          source?: string
+          task_type: string
+          updated_at?: string
+        }
+        Update: {
+          adjust_reason?: string | null
+          adjusted_by?: string | null
+          bike_id?: string | null
+          book_minutes?: number
+          business_id?: string
+          completed_at?: string
+          created_at?: string
+          id?: string
+          job_id?: string | null
+          label?: string | null
+          profile_id?: string
+          source?: string
+          task_type?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "task_time_entries_adjusted_by_fkey"
+            columns: ["adjusted_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "task_time_entries_bike_id_fkey"
+            columns: ["bike_id"]
+            isOneToOne: false
+            referencedRelation: "bikes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "task_time_entries_business_id_fkey"
+            columns: ["business_id"]
+            isOneToOne: false
+            referencedRelation: "businesses"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "task_time_entries_job_id_fkey"
+            columns: ["job_id"]
+            isOneToOne: false
+            referencedRelation: "jobs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "task_time_entries_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       typeform_forms: {
         Row: {
           business_id: string
@@ -3894,6 +3988,10 @@ export type Database = {
       bike_reference_lock_reason: {
         Args: { _bike_id: string; _manual: string; _status: string }
         Returns: string
+      }
+      book_minutes_for: {
+        Args: { _business: string; _task: string }
+        Returns: number
       }
       break_bike: { Args: { _bike_id: string; _items: Json }; Returns: Json }
       bump_catalog_use: { Args: { _id: string }; Returns: undefined }
