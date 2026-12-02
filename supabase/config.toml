@@ -81,3 +81,6 @@ verify_jwt = false
 
 [functions.platform-alerts]
 verify_jwt = false
+
+[functions.consignor-portal]
+verify_jwt = false

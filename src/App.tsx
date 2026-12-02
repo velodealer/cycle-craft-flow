@@ -28,6 +28,7 @@ const JobsPage = lazy(() => import("./pages/JobsPage"));
 const InvoicesPage = lazy(() => import("./pages/InvoicesPage"));
 const InvoiceDetailPage = lazy(() => import("./pages/InvoiceDetailPage"));
 const PublicInvoicePage = lazy(() => import("./pages/PublicInvoicePage"));
+const ConsignorPortalPage = lazy(() => import("./pages/ConsignorPortalPage"));
 const ReportsPage = lazy(() => import("./pages/ReportsPage"));
 const QuoteBuilderPage = lazy(() => import("./pages/QuoteBuilderPage"));
 const QuoteListPage = lazy(() => import("./pages/QuoteListPage"));
@@ -92,6 +93,7 @@ const App = () => (
             <Route path="/" element={guarded(<LandingPage />)} />
             <Route path="/auth" element={<Auth />} />
             <Route path="/i/:token" element={<PublicInvoicePage />} />
+            <Route path="/c/:token" element={<ConsignorPortalPage />} />
             <Route path="/reset-password" element={<ResetPassword />} />
             <Route path="/terms" element={<TermsPage />} />
             <Route path="/privacy" element={<PrivacyPage />} />

@@ -5,7 +5,9 @@ import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { Search, Plus, Edit, Mail, Phone } from 'lucide-react';
+import { Search, Plus, Edit, Mail, Phone, Link2 } from 'lucide-react';
+import { useAuth } from '@/hooks/useAuth';
+import ConsignorManagementDialog from './ConsignorManagementDialog';
 import { toast } from '@/hooks/use-toast';
 import { ListCard, ListCardRow, ListCardActions, ListEmpty } from '@/components/ui/list-card';
 
@@ -26,6 +28,9 @@ interface OwnerListProps {
 }
 
 export default function OwnerList({ onEdit, onAdd }: OwnerListProps) {
+  const { profile } = useAuth();
+  const canManagePortal = ['admin', 'accountant'].includes(profile?.role ?? '');
+  const [portalOwner, setPortalOwner] = useState<Owner | null>(null);
   const [owners, setOwners] = useState<Owner[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
@@ -131,6 +136,7 @@ export default function OwnerList({ onEdit, onAdd }: OwnerListProps) {
                 <ListCardRow label="Address" value={owner.address || '—'} />
                 <ListCardRow label="Added" value={new Date(owner.created_at).toLocaleDateString()} />
                 <ListCardActions>
+                  {canManagePortal && <Button variant="outline" className="w-full" onClick={() => setPortalOwner(owner)}><Link2 className="h-4 w-4 mr-2" />Portal & payouts</Button>}
                   <Button variant="outline" className="w-full" onClick={() => onEdit(owner)}>
                     <Edit className="h-4 w-4 mr-2" />
                     Edit consignor
@@ -194,6 +200,7 @@ export default function OwnerList({ onEdit, onAdd }: OwnerListProps) {
                       {new Date(owner.created_at).toLocaleDateString()}
                     </TableCell>
                     <TableCell>
+                      {canManagePortal && <Button className="mr-2" variant="outline" size="sm" onClick={() => setPortalOwner(owner)}><Link2 className="h-4 w-4 mr-2" />Portal & payouts</Button>}
                       <Button
                         variant="outline"
                         size="sm"
@@ -209,6 +216,7 @@ export default function OwnerList({ onEdit, onAdd }: OwnerListProps) {
           </Table>
         </div>
       </CardContent>
+      {portalOwner && <ConsignorManagementDialog owner={portalOwner} onClose={() => setPortalOwner(null)} />}
     </Card>
   );
 }

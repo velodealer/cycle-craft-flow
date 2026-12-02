@@ -43,6 +43,7 @@ import { supabase } from '@/integrations/supabase/client';
 import BikeCostsSection from './BikeCostsSection';
 import BikeCostBreakdown from './BikeCostBreakdown';
 import BikeSpecificationSection from './BikeSpecificationSection';
+import ConsignmentPanel from './ConsignmentPanel';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -567,6 +568,10 @@ export default function BikeDetailView({
 
           {/* Full bike specification */}
           {!inspectionMode && <BikeSpecificationSection bike={bike} onUpdate={onUpdate} />}
+
+          {!inspectionMode && bike.source === 'customer_consignment' && bike.external_owner_id && ['admin', 'accountant'].includes(profile?.role ?? '') && (
+            <ConsignmentPanel bikeId={bike.id} ownerId={bike.external_owner_id} />
+          )}
 
           {/* Parts & Labour */}
           {canSeeCosts && !inspectionMode && (

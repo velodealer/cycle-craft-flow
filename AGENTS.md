@@ -29,3 +29,4 @@
 - Excel bike imports use a pure sheet parser and lazy-loaded workbook reader, preserve original specification text on the bike, and reuse stable row UUIDs on Retry before linking parts through the existing transactional RPC — so unreadable brands are not invented and failed part saves cannot duplicate a bike.
 
 - Consignor quick-add reuses OwnerForm and returns the saved contact to the originating Excel selector; contacts remain external_owners, never staff roles, so imports and contact management share validation without granting logins.
+- Consignment tokens and agreements are service-role-only; consignor-portal checks manager identity and tenant for writes, and returns an explicit customer-safe projection for revocable owner tokens. Database validation freezes paid terms; shared consignment.ts computes displayed payouts without exposing internal costs or buyer data.

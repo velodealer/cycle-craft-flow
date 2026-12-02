@@ -50,3 +50,9 @@
 - [x] Relabel the staff Owner role as Dealership Owner
 - [x] Verify creation and selection on phone and desktop (simulated responses; four import tests passed)
 - [ ] Verify live consignor creation and import (external Supabase does not provide a signed-in testing session)
+
+## Consignor portal
+- [ ] Add server-private sharing links and per-bike custom agreements with payout validation
+- [ ] Build mobile portal with progress, photos, marketplace links, specification and dealer contact
+- [ ] Add dealer sharing, customer updates and payout controls to bikes and Consignors
+- [ ] Test payout/privacy rules and live portal read-back; verify signed-in management if a session is available
