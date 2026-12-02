@@ -2665,6 +2665,7 @@ export type Database = {
         Row: {
           business_id: string
           created_at: string
+          deleted_at: string | null
           email: string
           id: string
           name: string
@@ -2677,6 +2678,7 @@ export type Database = {
         Insert: {
           business_id?: string
           created_at?: string
+          deleted_at?: string | null
           email: string
           id?: string
           name: string
@@ -2688,6 +2690,7 @@ export type Database = {
         Update: {
           business_id?: string
           created_at?: string
+          deleted_at?: string | null
           email?: string
           id?: string
           name?: string
@@ -3436,6 +3439,46 @@ export type Database = {
             columns: ["business_id"]
             isOneToOne: false
             referencedRelation: "businesses"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      staff_roles: {
+        Row: {
+          business_id: string | null
+          created_at: string
+          id: string
+          profile_id: string
+          role: Database["public"]["Enums"]["user_role"]
+        }
+        ComputedFields: never
+        Insert: {
+          business_id?: string | null
+          created_at?: string
+          id?: string
+          profile_id: string
+          role: Database["public"]["Enums"]["user_role"]
+        }
+        Update: {
+          business_id?: string | null
+          created_at?: string
+          id?: string
+          profile_id?: string
+          role?: Database["public"]["Enums"]["user_role"]
+        }
+        Relationships: [
+          {
+            foreignKeyName: "staff_roles_business_id_fkey"
+            columns: ["business_id"]
+            isOneToOne: false
+            referencedRelation: "businesses"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "staff_roles_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
             referencedColumns: ["id"]
           },
         ]
