@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { FileSpreadsheet, Loader2 } from 'lucide-react';
+import { FileSpreadsheet, Loader2, Plus } from 'lucide-react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -16,6 +16,7 @@ import { upsertComponentsForBike } from '@/lib/spokes';
 import { tryPostPurchase } from '@/lib/quickbooks';
 import { tryPostXeroPurchase } from '@/lib/xero';
 import { logActivity } from '@/lib/activity';
+import OwnerForm from '@/components/management/OwnerForm';
 
 const sources: { value: ImportSource; label: string }[] = [
   { value: 'owned', label: 'Owned by us' }, { value: 'customer_consignment', label: 'Customer consignment' }, { value: 'investor', label: 'Investor' },
@@ -34,6 +35,17 @@ export default function BikeExcelImportDialog({ open, onOpenChange, onImported }
   const [batchOwner, setBatchOwner] = useState('');
   const [batchShare, setBatchShare] = useState('');
   const [ignored, setIgnored] = useState<string[]>([]);
+  const [consignorTarget, setConsignorTarget] = useState<'batch' | { rowId: string } | null>(null);
+  const consignorSaved = (person?: Person) => {
+    if (!person) return;
+    setOwners(current => [...current.filter(p => p.id !== person.id), person].sort((a, b) => a.name.localeCompare(b.name)));
+    if (consignorTarget === 'batch') setBatchOwner(person.id);
+    else if (consignorTarget) {
+      const rowId = consignorTarget.rowId;
+      setRows(current => current.map(row => row.id === rowId ? { ...row, ownerId: person.id } : row));
+    }
+    setConsignorTarget(null);
+  };
   const allowed = !isSuperAdmin && (profile?.role === 'admin' || profile?.role === 'accountant');
   useEffect(() => {
     if (!open || !businessId || !allowed) return;
@@ -109,7 +121,7 @@ export default function BikeExcelImportDialog({ open, onOpenChange, onImported }
     if (!value && rows.some(r => r.reference && !r.complete) && !window.confirm('Some bikes are saved but their parts need Retry. Close anyway? Their original specifications are saved on the bikes.')) return;
     onOpenChange(value);
   };
-  return <Dialog open={open} onOpenChange={close}>
+  return <><Dialog open={open} onOpenChange={close}>
     <DialogContent className="max-w-5xl max-h-[90dvh] overflow-y-auto">
       <DialogHeader><DialogTitle>Import bikes from Excel</DialogTitle><DialogDescription>{fileName || 'Excel .xlsx'} · Starting stage: Intake</DialogDescription></DialogHeader>
       <input ref={picker} type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" className="hidden" onChange={e => { const file = e.target.files?.[0]; if (file) void readFile(file); }} />
@@ -126,6 +138,7 @@ export default function BikeExcelImportDialog({ open, onOpenChange, onImported }
           <div className="flex flex-wrap gap-3 items-end">
             <div className="w-full sm:w-52"><Label>Ownership</Label><Select value={batchSource} disabled={busy} onValueChange={v => { setBatchSource(v as ImportSource); setBatchOwner(''); }}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{sources.map(s => <SelectItem key={s.value} value={s.value}>{s.label}</SelectItem>)}</SelectContent></Select></div>
             {batchSource !== 'owned' && <div className="w-full sm:w-52"><Label>{batchSource === 'investor' ? 'Investor' : 'Consignment owner'}</Label><Select value={batchOwner} disabled={busy} onValueChange={setBatchOwner}><SelectTrigger><SelectValue placeholder="Select person" /></SelectTrigger><SelectContent>{(batchSource === 'investor' ? investors : owners).map(p => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}</SelectContent></Select></div>}
+            {batchSource === 'customer_consignment' && <Button type="button" variant="outline" disabled={busy} onClick={() => setConsignorTarget('batch')}><Plus className="mr-2 h-4 w-4" />New consignor</Button>}
             {batchSource === 'investor' && <div className="w-32"><Label>Profit share (%)</Label><Input type="number" min="0" max="100" value={batchShare} disabled={busy} onChange={e => setBatchShare(e.target.value)} /></div>}
             <Button variant="outline" disabled={busy} onClick={applyBatch}>Apply to unsaved bikes</Button>
           </div>
@@ -137,6 +150,7 @@ export default function BikeExcelImportDialog({ open, onOpenChange, onImported }
               {(['make', 'model', 'size', 'colour', 'frame_number'] as const).map(field => <div key={field} className="min-w-0"><Label htmlFor={`${index}-${field}`}>{({ make: 'Make', model: 'Model', size: 'Size', colour: 'Colour', frame_number: 'Frame / serial number' })[field]}</Label><Input id={`${index}-${field}`} value={row[field]} onChange={e => update(index, { [field]: e.target.value })} /></div>)}
               <div><Label>Ownership</Label><Select disabled={busy || !!row.reference} value={row.source} onValueChange={v => update(index, { source: v as ImportSource, ownerId: '' })}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{sources.map(s => <SelectItem key={s.value} value={s.value}>{s.label}</SelectItem>)}</SelectContent></Select></div>
               {row.source !== 'owned' && <div><Label>{row.source === 'investor' ? 'Investor' : 'Consignment owner'}</Label><Select disabled={busy || !!row.reference} value={row.ownerId} onValueChange={v => update(index, { ownerId: v })}><SelectTrigger><SelectValue placeholder="Select person" /></SelectTrigger><SelectContent>{(row.source === 'investor' ? investors : owners).map(p => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}</SelectContent></Select></div>}
+              {row.source === 'customer_consignment' && <div className="flex items-end"><Button type="button" variant="outline" disabled={busy || !!row.reference} onClick={() => setConsignorTarget({ rowId: row.id })}><Plus className="mr-2 h-4 w-4" />New consignor</Button></div>}
               {row.source === 'investor' && <div><Label>Profit share (%)</Label><Input type="number" min="0" max="100" value={row.profitShare} onChange={e => update(index, { profitShare: e.target.value })} /></div>}
               {(['purchasePrice', 'askingPrice'] as const).map(field => <div key={field}><Label htmlFor={`${index}-${field}`}>{field === 'purchasePrice' ? 'Purchase price (£)' : 'Asking price (£)'}</Label><Input id={`${index}-${field}`} type="number" min="0" step="0.01" value={row[field]} onChange={e => update(index, { [field]: e.target.value })} /></div>)}
               <div><Label>VAT scheme</Label><Select disabled={busy || !!row.reference} value={row.financeScheme} onValueChange={v => update(index, { financeScheme: v as ExcelBike['financeScheme'] })}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="margin_scheme">Margin scheme</SelectItem><SelectItem value="vat_qualifying">VAT qualifying</SelectItem><SelectItem value="commercial_vat">Commercial VAT</SelectItem></SelectContent></Select></div>
@@ -148,5 +162,11 @@ export default function BikeExcelImportDialog({ open, onOpenChange, onImported }
       </>}
       <div className="flex flex-wrap justify-end gap-2 border-t border-border pt-4"><Button variant="outline" disabled={busy} onClick={() => close(false)}>Close</Button><Button disabled={busy || invalid || !selected.length || !allowed} onClick={() => void save()}>{busy ? 'Working…' : `Import / retry ${selected.length} bikes`}</Button></div>
     </DialogContent>
-  </Dialog>;
+  </Dialog>
+  <Dialog open={open && consignorTarget !== null} onOpenChange={value => { if (!value) setConsignorTarget(null); }}>
+    <DialogContent className="max-w-xl max-h-[90dvh] overflow-y-auto">
+      <DialogHeader><DialogTitle>New consignor</DialogTitle><DialogDescription>Consignment contact details</DialogDescription></DialogHeader>
+      <OwnerForm compact onSuccess={consignorSaved} onCancel={() => setConsignorTarget(null)} />
+    </DialogContent>
+  </Dialog></>;
 }

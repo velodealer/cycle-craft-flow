@@ -7,7 +7,7 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage, FormDescription } from '@/components/ui/form';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { useAuth } from '@/hooks/useAuth';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from '@/hooks/use-toast';
 
@@ -21,11 +21,13 @@ const ownerSchema = z.object({
 
 interface OwnerFormProps {
   owner?: any;
-  onSuccess: () => void;
+  onSuccess: (saved?: { id: string; name: string }) => void;
   onCancel: () => void;
+  compact?: boolean;
 }
 
-export default function OwnerForm({ owner, onSuccess, onCancel }: OwnerFormProps) {
+export default function OwnerForm({ owner, onSuccess, onCancel, compact = false }: OwnerFormProps) {
+  const { businessId } = useAuth();
   const [submitting, setSubmitting] = useState(false);
 
   const form = useForm<z.infer<typeof ownerSchema>>({
@@ -40,24 +42,31 @@ export default function OwnerForm({ owner, onSuccess, onCancel }: OwnerFormProps
   });
 
   const onSubmit = async (values: z.infer<typeof ownerSchema>) => {
+    if (!businessId) return;
     setSubmitting(true);
     try {
+      let saved: { id: string; name: string };
       if (owner) {
-        const { error } = await supabase
+        const { data, error } = await supabase
           .from('external_owners')
           .update(values)
-          .eq('id', owner.id);
+          .eq('id', owner.id)
+          .eq('business_id', businessId)
+          .select('id, name').single();
         if (error) throw error;
-        toast({ title: 'Owner updated successfully' });
+        saved = data;
+        toast({ title: 'Consignor updated successfully' });
       } else {
-        const { error } = await supabase
+        const { data, error } = await supabase
           .from('external_owners')
-          .insert(values as any);
+          .insert({ ...values, name: values.name, business_id: businessId })
+          .select('id, name').single();
         if (error) throw error;
-        toast({ title: 'Owner created successfully' });
+        saved = data;
+        toast({ title: 'Consignor created successfully' });
       }
       
-      onSuccess();
+      onSuccess(saved);
     } catch (error: any) {
       toast({
         title: 'Error',
@@ -73,11 +82,7 @@ export default function OwnerForm({ owner, onSuccess, onCancel }: OwnerFormProps
     <div className="space-y-6">
       <Form {...form}>
         <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
-          <Card>
-            <CardHeader>
-              <CardTitle>Owner Information</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
+          <div className={compact ? 'space-y-4' : 'space-y-4 border border-border rounded-md p-4'}>
               <FormField
                 control={form.control}
                 name="name"
@@ -161,15 +166,14 @@ export default function OwnerForm({ owner, onSuccess, onCancel }: OwnerFormProps
                   </FormItem>
                 )}
               />
-            </CardContent>
-          </Card>
+          </div>
 
           <div className="flex justify-end space-x-2">
             <Button type="button" variant="outline" onClick={onCancel}>
               Cancel
             </Button>
             <Button type="submit" disabled={submitting}>
-              {submitting ? 'Saving...' : owner ? 'Update Owner' : 'Create Owner'}
+              {submitting ? 'Saving...' : owner ? 'Update consignor' : 'Create consignor'}
             </Button>
           </div>
         </form>

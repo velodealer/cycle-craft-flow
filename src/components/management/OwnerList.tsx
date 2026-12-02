@@ -78,17 +78,17 @@ export default function OwnerList({ onEdit, onAdd }: OwnerListProps) {
   };
 
   if (loading) {
-    return <div className="flex justify-center p-8">Loading owners...</div>;
+    return <div className="flex justify-center p-8">Loading consignors...</div>;
   }
 
   return (
     <Card>
       <CardHeader>
-        <div className="flex justify-between items-center">
-          <CardTitle>Owners ({filteredOwners.length})</CardTitle>
+        <div className="flex flex-wrap gap-3 justify-between items-center">
+          <CardTitle>Consignors ({filteredOwners.length})</CardTitle>
           <Button onClick={onAdd}>
             <Plus className="h-4 w-4 mr-2" />
-            Add Owner
+            New consignor
           </Button>
         </div>
       </CardHeader>
@@ -97,7 +97,7 @@ export default function OwnerList({ onEdit, onAdd }: OwnerListProps) {
           <div className="relative flex-1">
             <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
             <Input
-              placeholder="Search owners..."
+              placeholder="Search consignors..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               className="pl-10"
@@ -108,7 +108,7 @@ export default function OwnerList({ onEdit, onAdd }: OwnerListProps) {
         {/* Mobile cards */}
         <div className="space-y-3 md:hidden">
           {filteredOwners.length === 0 ? (
-            <ListEmpty message="No owners found" />
+            <ListEmpty message="No consignors found" />
           ) : (
             filteredOwners.map((owner) => (
               <ListCard key={owner.id}>
@@ -133,7 +133,7 @@ export default function OwnerList({ onEdit, onAdd }: OwnerListProps) {
                 <ListCardActions>
                   <Button variant="outline" className="w-full" onClick={() => onEdit(owner)}>
                     <Edit className="h-4 w-4 mr-2" />
-                    Edit owner
+                    Edit consignor
                   </Button>
                 </ListCardActions>
               </ListCard>
@@ -157,7 +157,7 @@ export default function OwnerList({ onEdit, onAdd }: OwnerListProps) {
               {filteredOwners.length === 0 ? (
                 <TableRow>
                   <TableCell colSpan={6} className="text-center text-muted-foreground py-8">
-                    No owners found
+                    No consignors found
                   </TableCell>
                 </TableRow>
               ) : (

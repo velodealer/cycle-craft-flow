@@ -67,7 +67,7 @@ const roleConfigs: Record<UserRole, RoleConfig> = {
     permissions: ['Invoices (read/write)', 'Reports (read)', 'Bikes (read)', 'Parts (read)', 'Jobs (read)']
   },
   owner: {
-    label: 'Bike Owner',
+    label: 'Dealership Owner',
     icon: User,
     color: 'default',
     description: 'Customer portal for owned bikes',

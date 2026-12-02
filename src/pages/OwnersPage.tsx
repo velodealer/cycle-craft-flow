@@ -2,7 +2,7 @@ import { useState } from 'react';
 import OwnerList from '@/components/management/OwnerList';
 import OwnerForm from '@/components/management/OwnerForm';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { PageHeader, Panel } from '@/components/velo/PageShell';
+import { PageHeader } from '@/components/velo/PageShell';
 
 export default function OwnersPage() {
   const [selectedOwner, setSelectedOwner] = useState<any>(null);
@@ -33,20 +33,20 @@ export default function OwnersPage() {
   return (
     <div>
       <PageHeader
-        title="Owners"
+        title="Consignors"
         description="Customers and consignors, their bikes with you and what's settled."
       />
 
       <OwnerList key={refreshKey} onEdit={handleEdit} onAdd={handleAdd} />
 
       <Dialog open={showForm} onOpenChange={setShowForm}>
-        <DialogContent className="max-w-2xl">
+        <DialogContent className="max-w-2xl max-h-[90dvh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>
-              <span className="font-display">{selectedOwner ? 'Edit owner' : 'Add owner'}</span>
+              <span className="font-display">{selectedOwner ? 'Edit consignor' : 'New consignor'}</span>
             </DialogTitle>
           </DialogHeader>
-          <OwnerForm
+          <OwnerForm compact
             owner={selectedOwner}
             onSuccess={handleSuccess}
             onCancel={handleCancel}

@@ -15,7 +15,7 @@ const roles = [
   { value: 'mechanic', label: 'Mechanic', color: 'default' },
   { value: 'detailer', label: 'Detailer', color: 'secondary' },
   { value: 'accountant', label: 'Accountant', color: 'outline' },
-  { value: 'owner', label: 'Bike Owner', color: 'default' },
+  { value: 'owner', label: 'Dealership Owner', color: 'default' },
   { value: 'investor', label: 'Investor', color: 'secondary' },
   { value: 'social_manager', label: 'Social Manager', color: 'outline' },
   { value: 'customer_service', label: 'Customer Service', color: 'secondary' }

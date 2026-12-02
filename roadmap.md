@@ -43,3 +43,10 @@
 - [x] Add spreadsheet upload and review on Bikes with ownership choices; new bikes start in Intake
 - [x] Test all ten supplied workbook sheets and phone/desktop retry handling without duplicate bikes (simulated responses)
 - [ ] Verify live signed-in import read-back (external Supabase cannot provide a testing session)
+
+## Consignor usability
+- [x] Add quick consignor creation to Excel batch and individual ownership selectors
+- [x] Connect the Consignors page to navigation
+- [x] Relabel the staff Owner role as Dealership Owner
+- [x] Verify creation and selection on phone and desktop (simulated responses; four import tests passed)
+- [ ] Verify live consignor creation and import (external Supabase does not provide a signed-in testing session)
