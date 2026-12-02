@@ -22,6 +22,7 @@ import DataPrivacySettings from '@/components/settings/DataPrivacySettings';
 
 import { useAuth } from '@/hooks/useAuth';
 import { Settings } from 'lucide-react';
+import BookTimeSettings from '@/components/settings/BookTimeSettings';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { PageHeader } from '@/components/velo/PageShell';
 
@@ -83,6 +84,7 @@ export default function SettingsPage() {
           <BikeReferenceSettings />
           <DeliverySettings />
           <VatSettings />
+          <BookTimeSettings />
           <InvoiceBrandingSettings />
           <EmailNotifications />
         </TabsContent>

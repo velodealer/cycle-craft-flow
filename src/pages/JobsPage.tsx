@@ -13,6 +13,8 @@ import { toast } from 'sonner';
 import { logActivity, money } from '@/lib/activity';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Textarea } from '@/components/ui/textarea';
+import { Input } from '@/components/ui/input';
+import { formatHours, hoursToMinutes } from '@/lib/staffHours';
 import { isDeferrable, loadSafetyKeywords, DEFAULT_SAFETY_KEYWORDS } from '@/lib/deferredJobs';
 
 interface JobRow {
@@ -30,6 +32,7 @@ interface JobRow {
   bike_id: string;
   deferred: boolean;
   deferred_reason: string | null;
+  book_minutes: number | null;
   bikes: { id: string; make: string; model: string; year: number | null; size: string | null; colour: string | null; status: string; photos: string[] | null; reference: string | null; storage_bay_id: string | null } | null;
 }
 
@@ -79,7 +82,7 @@ export default function JobsPage() {
     const { data, error } = await supabase
       .from('jobs')
       .select(
-        'id, title, type, status, description, assigned_to, started_at, completed_at, created_at, estimated_cost, actual_cost, bike_id, deferred, deferred_reason, bikes(id, make, model, year, size, colour, status, photos, reference, storage_bay_id)',
+        'id, title, type, status, description, assigned_to, started_at, completed_at, created_at, estimated_cost, actual_cost, bike_id, deferred, deferred_reason, book_minutes, bikes(id, make, model, year, size, colour, status, photos, reference, storage_bay_id)',
       )
       .eq('type', 'workshop')
       .order('created_at', { ascending: false });
@@ -248,6 +251,16 @@ export default function JobsPage() {
     await load();
   };
 
+  const saveBookTime = async (job: JobRow, raw: string) => {
+    const minutes = hoursToMinutes(raw);
+    if (raw.trim() !== '' && minutes === null) { toast.error('Book time must be between 0 and 48 hours'); return; }
+    if (minutes === job.book_minutes) return;
+    const { error } = await supabase.from('jobs').update({ book_minutes: minutes }).eq('id', job.id);
+    if (error) { toast.error(`Could not save book time: ${error.message}`); return; }
+    setJobs((list) => list.map((j) => (j.id === job.id ? { ...j, book_minutes: minutes } : j)));
+    toast.success(minutes === null ? 'Book time reset to the default' : `Book time set to ${formatHours(minutes)}`);
+  };
+
   const update = async (job: JobRow, patch: Record<string, unknown>) => {
     setBusyId(job.id);
     const nextStatus = patch.status as string | undefined;
@@ -379,6 +392,21 @@ export default function JobsPage() {
                   {job.deferred && !isDone(job.status) && <Badge variant="outline" title={job.deferred_reason ?? ''}>Deferred – before handover</Badge>}
                   {job.started_at && <span>Started {formatDate(job.started_at)}</span>}
                   {job.completed_at && <span>Done {formatDate(job.completed_at)}</span>}
+                  {job.type === 'workshop' && (isDone(job.status) ? (
+                    job.book_minutes != null && <span>Book time {formatHours(job.book_minutes)}</span>
+                  ) : (
+                    <label className="flex items-center gap-1">
+                      <span>Book time (h)</span>
+                      <Input
+                        aria-label={`Book time in hours for ${job.title}`}
+                        type="number" min={0} max={48} step={0.25} inputMode="decimal"
+                        className="h-8 w-20"
+                        defaultValue={job.book_minutes != null ? String(job.book_minutes / 60) : ''}
+                        placeholder="Default"
+                        onBlur={(e) => saveBookTime(job, e.target.value)}
+                      />
+                    </label>
+                  ))}
                 </div>
               </div>
               <div className="grid grid-cols-2 gap-2 sm:flex sm:shrink-0">
