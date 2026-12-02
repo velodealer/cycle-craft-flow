@@ -7,6 +7,7 @@ import { Separator } from '@/components/ui/separator';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/useAuth';
+import { canCleanBike } from '@/lib/cleaningAccess';
 import { Sparkles, CheckCircle } from 'lucide-react';
 
 interface CleaningTaskProps {
@@ -30,14 +31,10 @@ export default function CleaningTask({ bike, onUpdate, onComplete }: CleaningTas
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
 
-  // Only show for detailers, owners and admins
-  if (!profile || !['detailer', 'owner', 'admin'].includes(profile.role)) {
-    return null;
-  }
-
+  const canClean = canCleanBike(profile?.role);
   useEffect(() => {
-    loadCleaningJob();
-  }, [bike.id]);
+    if (canClean) loadCleaningJob();
+  }, [bike.id, canClean]);
 
   const loadCleaningJob = async () => {
     setLoading(true);
@@ -194,6 +191,8 @@ export default function CleaningTask({ bike, onUpdate, onComplete }: CleaningTas
   const handleChecklistChange = (key: string, checked: boolean) => {
     setChecklist(prev => ({ ...prev, [key]: checked }));
   };
+
+  if (!canClean) return null;
 
   if (loading) {
     return (

@@ -30,3 +30,4 @@
 
 - Consignor quick-add reuses OwnerForm and returns the saved contact to the originating Excel selector; contacts remain external_owners, never staff roles, so imports and contact management share validation without granting logins.
 - Consignment tokens and agreements are service-role-only; consignor-portal checks manager identity and tenant for writes, and returns an explicit customer-safe projection for revocable owner tokens. Database validation freezes paid terms; shared consignment.ts computes displayed payouts without exposing internal costs or buyer data.
+- Cleaning navigation and task visibility use `src/lib/cleaningAccess.ts` so role eligibility cannot diverge; existing tenant-scoped database policies remain the write authority.

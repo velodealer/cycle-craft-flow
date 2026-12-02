@@ -1,5 +1,10 @@
 # Roadmap — production readiness
 
+## Mechanic cleaning access
+- [x] Share cleaning access rules between navigation and the cleaning task; retain tenant-scoped writes
+- [x] Three cleaning permission tests passed; simulated mechanic checklist completion advances to Inspection on phone and desktop
+- [ ] Verify live mechanic cleaning completion (external Supabase cannot provide a signed-in testing session)
+
 ## Phase 1
 - [ ] Enable leaked-password protection (user must toggle in Supabase dashboard)
 - [x] Signed-out access removed from all tables except blog posts and job roles

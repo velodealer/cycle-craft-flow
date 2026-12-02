@@ -24,6 +24,7 @@ import {
 } from "lucide-react";
 import { Link, NavLink, useLocation } from "react-router-dom";
 import { useAuth } from "@/hooks/useAuth";
+import { CLEANING_ROLES } from '@/lib/cleaningAccess';
 
 import {
   Sidebar,
@@ -67,7 +68,7 @@ const navGroups: NavGroup[] = [
     items: [
       { title: "Submissions", url: "/submissions", icon: Inbox, roles: ['admin', 'mechanic', 'detailer', 'accountant', 'owner', 'customer_service'] },
       { title: "Intake", url: "/intake", icon: ClipboardCheck, roles: ['admin', 'mechanic', 'detailer'] },
-      { title: "Cleaning", url: "/cleaning", icon: Sparkles, roles: ['admin', 'detailer'] },
+      { title: "Cleaning", url: "/cleaning", icon: Sparkles, roles: CLEANING_ROLES },
       { title: "Inspection", url: "/inspection", icon: ClipboardCheck, roles: ['admin', 'mechanic'] },
       { title: "Repairs", url: "/repairs", icon: Wrench, roles: ['admin', 'owner'] },
       { title: "Jobs", url: "/jobs", icon: Wrench, roles: ['admin', 'mechanic'] },
