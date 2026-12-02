@@ -996,6 +996,129 @@ export type Database = {
           },
         ]
       }
+      consignment_agreements: {
+        Row: {
+          agreed_deductions: number
+          bike_id: string
+          business_id: string
+          commission_type: string
+          commission_value: number
+          created_at: string
+          deduction_description: string
+          id: string
+          owner_id: string
+          paid_amount: number | null
+          paid_at: string | null
+          payout_reference: string | null
+          public_update: string
+          reserve_price: number | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          agreed_deductions?: number
+          bike_id: string
+          business_id?: string
+          commission_type?: string
+          commission_value?: number
+          created_at?: string
+          deduction_description?: string
+          id?: string
+          owner_id: string
+          paid_amount?: number | null
+          paid_at?: string | null
+          payout_reference?: string | null
+          public_update?: string
+          reserve_price?: number | null
+          updated_at?: string
+        }
+        Update: {
+          agreed_deductions?: number
+          bike_id?: string
+          business_id?: string
+          commission_type?: string
+          commission_value?: number
+          created_at?: string
+          deduction_description?: string
+          id?: string
+          owner_id?: string
+          paid_amount?: number | null
+          paid_at?: string | null
+          payout_reference?: string | null
+          public_update?: string
+          reserve_price?: number | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "consignment_agreements_bike_id_fkey"
+            columns: ["bike_id"]
+            isOneToOne: true
+            referencedRelation: "bikes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "consignment_agreements_business_id_fkey"
+            columns: ["business_id"]
+            isOneToOne: false
+            referencedRelation: "businesses"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "consignment_agreements_owner_id_fkey"
+            columns: ["owner_id"]
+            isOneToOne: false
+            referencedRelation: "external_owners"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      consignment_portals: {
+        Row: {
+          business_id: string
+          created_at: string
+          enabled: boolean
+          id: string
+          owner_id: string
+          token: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          business_id?: string
+          created_at?: string
+          enabled?: boolean
+          id?: string
+          owner_id: string
+          token?: string
+          updated_at?: string
+        }
+        Update: {
+          business_id?: string
+          created_at?: string
+          enabled?: boolean
+          id?: string
+          owner_id?: string
+          token?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "consignment_portals_business_id_fkey"
+            columns: ["business_id"]
+            isOneToOne: false
+            referencedRelation: "businesses"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "consignment_portals_owner_id_fkey"
+            columns: ["owner_id"]
+            isOneToOne: true
+            referencedRelation: "external_owners"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       cycle_courier_connections: {
         Row: {
           access_token: string | null
