@@ -260,7 +260,8 @@ export default function BikeForm({ bike, onSuccess, onCancel }: BikeFormProps) {
           .select('reference')
           .maybeSingle();
         if (error) throw error;
-        const newRef = (saved as any)?.reference as string | undefined;
+        if (!saved) throw new Error('Bike not found or you cannot edit it.');
+        const newRef = saved.reference;
         const refChanged = !!newRef && newRef !== bike.reference;
         const changed = Object.keys(bikeData).filter((key) => {
           const before = (bike as any)[key];

@@ -85,17 +85,23 @@ export default function BikeDetailView({
   const [regenBusy, setRegenBusy] = useState(false);
   const handleRegenerateId = async () => {
     setRegenBusy(true);
-    const { data, error } = await (supabase.rpc as any)('regenerate_bike_reference', { _bike_id: bike.id });
-    setRegenBusy(false);
-    if (error) {
-      toast({ title: 'Bike ID not changed', description: error.message, variant: 'destructive' });
-      return;
+    try {
+      const { data, error } = await supabase.rpc('regenerate_bike_reference', { _bike_id: bike.id });
+      if (error) throw error;
+      toast({
+        title: data === bike.reference ? 'Bike ID already up to date' : 'Bike ID updated',
+        description: data === bike.reference ? `${data} already matches the frame number.` : `Now ${data}. Reprint the label if one is on the bike.`,
+      });
+      onUpdate();
+    } catch (error) {
+      toast({
+        title: 'Bike ID not changed',
+        description: error instanceof Error ? error.message : (error as { message?: string })?.message || 'Please try again.',
+        variant: 'destructive',
+      });
+    } finally {
+      setRegenBusy(false);
     }
-    toast({
-      title: data === bike.reference ? 'Bike ID already up to date' : 'Bike ID updated',
-      description: data === bike.reference ? `${data} already matches the frame number.` : `Now ${data}. Reprint the label if one is on the bike.`,
-    });
-    onUpdate();
   };
   const { profile } = useAuth();
   const { vatRegistered } = useVatRegistered();

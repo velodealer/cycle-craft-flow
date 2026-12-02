@@ -18,7 +18,7 @@ BEGIN
       ORDER BY id LIMIT 1;
     IF b.id IS NULL THEN RAISE EXCEPTION 'Test requires an editable unsold bike'; END IF;
     SELECT * INTO other FROM public.bikes
-      WHERE id <> b.id AND status NOT IN ('sold','collected','delivered','listed')
+      WHERE id <> b.id AND business_id = b.business_id AND status NOT IN ('sold','collected','delivered','listed')
         AND shopify_manual_listed_at IS NULL
         AND public.bike_reference_lock_reason(id, status::text, shopify_manual_listed_at) IS NULL
       ORDER BY id LIMIT 1;
@@ -68,8 +68,8 @@ BEGIN
     END IF;
 
     -- Duplicate serial endings produce a different ID, never an error.
-    UPDATE public.bikes SET make = b.make, business_id = b.business_id,
-      frame_number = 'FRAME123Q734', serial_number = NULL WHERE id = other.id RETURNING reference INTO ref;
+    UPDATE public.bikes SET make = b.make,
+      frame_number = 'OTHER123Q734', serial_number = NULL WHERE id = other.id RETURNING reference INTO ref;
     IF ref = before_ref OR ref !~ ('^' || expected || '(-[0-9]+)?$') THEN
       RAISE EXCEPTION 'Duplicate serial endings must allocate a unique suffix';
     END IF;
