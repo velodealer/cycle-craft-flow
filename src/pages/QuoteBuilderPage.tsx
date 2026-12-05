@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { Plus, Trash2, Calculator, Save, ArrowLeft, Minus, Copy } from "lucide-react";
+import { Plus, Trash2, Calculator, Save, ArrowLeft, Minus, Copy, FileSpreadsheet } from "lucide-react";
+import { parseQuoteSheet } from "@/lib/quoteExcelImport";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -161,6 +162,35 @@ export default function QuoteBuilderPage() {
     markDirty();
   };
 
+  const filePicker = useRef<HTMLInputElement>(null);
+  const handleImport = async (file: File) => {
+    if (!/\.xlsx$/i.test(file.name)) return toast.error("Choose an Excel .xlsx file");
+    if (file.size > 10 * 1024 * 1024) return toast.error("Choose a file smaller than 10 MB");
+    try {
+      const { Workbook } = await import("exceljs");
+      const wb = new Workbook();
+      await wb.xlsx.load(await file.arrayBuffer());
+      const sheet = wb.worksheets[0];
+      if (!sheet || sheet.rowCount > 1000) throw new Error("This sheet can't be read as a build list");
+      const cells: unknown[][] = [];
+      sheet.eachRow({ includeEmpty: true }, (row) => {
+        const vals: unknown[] = [];
+        for (let c = 1; c <= Math.min(sheet.columnCount, 20); c++) vals.push(row.getCell(c).text);
+        cells.push(vals);
+      });
+      const parsed = parseQuoteSheet(cells);
+      if (!parsed || !parsed.lines.length) throw new Error("No parts found — the sheet needs a Specification column");
+      const imported = parsed.lines.map((l) => ({ ...newRow(l.category), ...l }));
+      setRows((rs) => [...rs.filter((r) => r.description.trim() || r.unitCost), ...imported]);
+      if (!name.trim() && parsed.title) setName(parsed.title);
+      if (parsed.notes.length) setNotes((n) => [n.trim(), ...parsed.notes].filter(Boolean).join("\n"));
+      markDirty();
+      toast.success(`Added ${imported.length} parts — fill in the unit costs`);
+    } catch (e: any) {
+      toast.error(e.message ?? "Could not read that file");
+    }
+  };
+
   const handleRestore = (v: QuoteVersion) => {
     setName(v.name);
     setNotes(v.notes ?? "");
@@ -317,7 +347,7 @@ export default function QuoteBuilderPage() {
       </Card>
 
       <Card>
-        <CardHeader className="flex-row items-start justify-between gap-4 space-y-0">
+        <CardHeader className="flex-row flex-wrap items-start justify-between gap-2 space-y-0">
           <div className="space-y-1.5">
             <CardTitle>Components</CardTitle>
             <CardDescription>Add each part with its cost.</CardDescription>
@@ -354,6 +384,21 @@ export default function QuoteBuilderPage() {
           >
             <Copy className="h-4 w-4 mr-2" />
             Copy parts list
+          </Button>
+          <input
+            ref={filePicker}
+            type="file"
+            accept=".xlsx"
+            className="hidden"
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              e.target.value = "";
+              if (f) handleImport(f);
+            }}
+          />
+          <Button variant="outline" size="sm" onClick={() => filePicker.current?.click()}>
+            <FileSpreadsheet className="h-4 w-4 mr-2" />
+            Upload build sheet
           </Button>
         </CardHeader>
         <CardContent className="space-y-3">
