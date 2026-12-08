@@ -32,11 +32,11 @@ Deno.serve(async (req) => {
     let user;
     try { user = await requireUser(req, supabase); } catch { return json({ error: 'Unauthorized' }, 401); }
     const { data: profile } = await supabase.from('profiles').select('business_id').eq('user_id', user.id).maybeSingle();
-    const { data } = await supabase.from('invoices').select('business_id, quickbooks_invoice_id, public_token, sync_error, invoice_number, status, paid_at').eq('id', input.invoice_id!).maybeSingle();
+    const { data } = await supabase.from('invoices').select('business_id, quickbooks_invoice_id, public_token, sync_error, invoice_number, status, paid_at, is_export').eq('id', input.invoice_id!).maybeSingle();
     if (!data || !profile || data.business_id !== profile.business_id) return NOT_FOUND();
     inv = data;
   } else {
-    const { data } = await supabase.from('invoices').select('business_id, quickbooks_invoice_id, status, paid_at').eq('public_token', input.token!).maybeSingle();
+    const { data } = await supabase.from('invoices').select('business_id, quickbooks_invoice_id, status, paid_at, is_export').eq('public_token', input.token!).maybeSingle();
     if (!data || data.status === 'cancelled') return NOT_FOUND();
     inv = data;
   }
@@ -102,6 +102,7 @@ Deno.serve(async (req) => {
       subtotal,
       tax: num(q.TxnTaxDetail?.TotalTax),
       total,
+      is_export: inv.is_export === true,
       balance,
       amount_paid: num(total - balance),
       status,

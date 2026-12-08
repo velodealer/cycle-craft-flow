@@ -1,4 +1,5 @@
 import type { MirroredInvoice } from '@/components/invoice/InvoiceDocument';
+import { invoiceVatNote } from './invoiceVatNote';
 
 const GREEN: [number, number, number] = [22, 78, 52];
 const GREY: [number, number, number] = [110, 110, 110];
@@ -61,6 +62,17 @@ export async function downloadGeneratedInvoicePdf(inv: MirroredInvoice) {
   doc.text(money(inv.balance), R - 4, y + 14, { align: 'right' });
   y += 38;
 
+  // An export sale is zero-rated: say so plainly on the printed invoice.
+  const vatNote = invoiceVatNote(inv);
+  if (vatNote) {
+    doc.setFillColor(243, 250, 245);
+    doc.rect(M, y, R - M, 11, 'F');
+    doc.setDrawColor(...GREEN); doc.setLineWidth(0.3); doc.rect(M, y, R - M, 11, 'S');
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(9); doc.setTextColor(...GREEN);
+    doc.text(vatNote.headline.replace(/—/g, '-').toUpperCase(), M + 4, y + 7);
+    y += 15;
+  }
+
   doc.setFont('helvetica', 'bold'); doc.setFontSize(8); doc.setTextColor(...GREY);
   doc.text('DESCRIPTION', M, y); doc.text('QTY', 150, y, { align: 'right' }); doc.text('AMOUNT', R, y, { align: 'right' });
   doc.setDrawColor(...GREEN); doc.setLineWidth(0.6); doc.line(M, y + 2, R, y + 2); y += 8;
@@ -83,7 +95,8 @@ export async function downloadGeneratedInvoicePdf(inv: MirroredInvoice) {
     doc.text(k, tx, ty); doc.text(v, R, ty, { align: 'right' }); ty += 6;
   };
   row('Subtotal', money(inv.subtotal));
-  if (inv.tax > 0) row('VAT', money(inv.tax));
+  if (vatNote) row('VAT', vatNote.vatRow.replace(/—/g, '-'));
+  else if (inv.tax > 0) row('VAT', money(inv.tax));
   row('Total', money(inv.total), true);
   if (inv.amount_paid > 0) row('Paid', `-${money(inv.amount_paid)}`);
   doc.setFillColor(...GREEN); doc.rect(tx - 2, ty - 4.5, R - tx + 2, 7, 'F');

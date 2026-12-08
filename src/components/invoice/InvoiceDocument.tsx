@@ -1,5 +1,6 @@
-import { CheckCircle2, Clock, AlertTriangle, Landmark } from 'lucide-react';
+import { CheckCircle2, Clock, AlertTriangle, Landmark, Globe } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { invoiceVatNote } from '@/lib/invoiceVatNote';
 
 export interface MirroredInvoice {
   doc_number: string | null;
@@ -13,6 +14,8 @@ export interface MirroredInvoice {
   subtotal: number;
   tax: number;
   total: number;
+  /** True when the sale was raised as an export, so no VAT was charged. */
+  is_export?: boolean;
   balance: number;
   amount_paid: number;
   status: 'paid' | 'partial' | 'unpaid' | 'overdue';
@@ -44,6 +47,7 @@ export function InvoiceDocument({ inv }: { inv: MirroredInvoice }) {
   const s = STATUS[inv.status];
   const name = inv.seller?.name || inv.branding?.business_name || 'Invoice';
   const bank = inv.branding?.bank;
+  const vatNote = invoiceVatNote(inv);
 
   return (
     <article id="invoice-document" className="overflow-hidden rounded-xl border bg-card text-card-foreground shadow-lg print:rounded-none print:border-0 print:shadow-none">
@@ -69,6 +73,16 @@ export function InvoiceDocument({ inv }: { inv: MirroredInvoice }) {
             </span>
           </div>
         </header>
+
+        {vatNote && (
+          <section className="flex items-start gap-3 rounded-lg border border-primary/40 bg-primary/5 p-4">
+            <Globe className="mt-0.5 h-5 w-5 shrink-0 text-primary" />
+            <div className="text-sm">
+              <p className="font-semibold text-foreground">{vatNote.headline}</p>
+              <p className="mt-0.5 text-muted-foreground">{vatNote.detail}</p>
+            </div>
+          </section>
+        )}
 
         <section className="grid gap-4 rounded-lg bg-muted/40 p-4 sm:grid-cols-3">
           <div className="sm:col-span-1">
@@ -121,7 +135,9 @@ export function InvoiceDocument({ inv }: { inv: MirroredInvoice }) {
           ) : <div />}
           <dl className="ml-auto grid w-full max-w-xs grid-cols-2 gap-y-1.5 text-sm">
             <dt className="text-muted-foreground">Subtotal</dt><dd className="text-right">{money(inv.subtotal)}</dd>
-            {inv.tax > 0 && <><dt className="text-muted-foreground">VAT</dt><dd className="text-right">{money(inv.tax)}</dd></>}
+            {vatNote
+              ? <><dt className="text-muted-foreground">VAT</dt><dd className="text-right font-medium">{vatNote.vatRow}</dd></>
+              : inv.tax > 0 && <><dt className="text-muted-foreground">VAT</dt><dd className="text-right">{money(inv.tax)}</dd></>}
             <dt className="border-t pt-1.5 font-semibold">Total</dt><dd className="border-t pt-1.5 text-right font-semibold">{money(inv.total)}</dd>
             {inv.amount_paid > 0 && <><dt className="text-muted-foreground">Paid</dt><dd className="text-right">−{money(inv.amount_paid)}</dd></>}
             <dt className="rounded-l-md bg-primary px-2 py-1.5 font-bold text-primary-foreground">Balance due</dt>
