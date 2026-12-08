@@ -64,6 +64,7 @@ const bikeSchema = z.object({
   delivery_cost: z.number().optional(),
   purchase_date: z.date().optional(),
   finance_scheme: z.enum(['vat_qualifying', 'margin_scheme', 'commercial_vat']),
+  is_export: z.boolean().default(false),
   description: z.string().optional(),
   listing_description: z.string().optional(),
 
@@ -189,7 +190,8 @@ export default function BikeForm({ bike, onSuccess, onCancel }: BikeFormProps) {
       collection_cost: bike?.collection_cost ?? undefined,
       delivery_cost: bike?.delivery_cost ?? undefined,
       purchase_date: bike?.purchase_date ? new Date(bike.purchase_date) : undefined,
-      finance_scheme: bike?.finance_scheme || 'margin_scheme',
+      finance_scheme: bike?.is_export ? 'vat_qualifying' : bike?.finance_scheme || 'margin_scheme',
+      is_export: Boolean(bike?.is_export),
       description: bike?.description || '',
       listing_description: bike?.listing_description || '',
 
@@ -231,6 +233,7 @@ export default function BikeForm({ bike, onSuccess, onCancel }: BikeFormProps) {
       }
       const bikeData = {
         ...bikeFields,
+        finance_scheme: bikeFields.is_export ? 'vat_qualifying' : bikeFields.finance_scheme,
         ...spokesExtras,
         mpn: bikeFields.mpn?.trim() || null,
         external_owner_id: bikeFields.source === 'customer_consignment' ? bikeFields.external_owner_id : null,

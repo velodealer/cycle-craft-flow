@@ -1,5 +1,6 @@
 import { supabase } from "@/integrations/supabase/client";
 import type { QuoteRow } from "@/lib/quotes";
+import { quoteVatForBike } from "@/lib/bikeVat";
 
 export type BuildStatus = "quote" | "accepted" | "building" | "completed" | "cancelled";
 export type PartStatus = "to_order" | "ordered" | "received" | "fitted";
@@ -144,6 +145,8 @@ export async function deleteBuildPart(id: string) {
 /** Creates the bike record for the build and links it to the quote. Purchase price = total parts cost. */
 export async function startBuild(quoteId: string, input: { make: string; model: string; parts: BuildPart[]; salePrice: number }) {
   const cost = input.parts.reduce((s, p) => s + Number(p.qty) * Number(p.unit_cost), 0);
+  const { data: quote, error: quoteError } = await db.from("quotes").select("vat_scheme").eq("id", quoteId).single();
+  if (quoteError) throw quoteError;
   const { data, error } = await db
     .from("bikes")
     .insert({
@@ -152,6 +155,7 @@ export async function startBuild(quoteId: string, input: { make: string; model: 
       status: "repair",
       purchase_price: cost,
       asking_price: input.salePrice || null,
+      ...quoteVatForBike(quote.vat_scheme),
     })
     .select("id")
     .single();

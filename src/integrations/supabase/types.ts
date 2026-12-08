@@ -387,6 +387,7 @@ export type Database = {
           intake_date: string
           investor_id: string | null
           is_electric: boolean
+          is_export: boolean
           listing_description: string | null
           listing_photos: string[]
           make: string
@@ -464,6 +465,7 @@ export type Database = {
           intake_date?: string
           investor_id?: string | null
           is_electric?: boolean
+          is_export?: boolean
           listing_description?: string | null
           listing_photos?: string[]
           make: string
@@ -540,6 +542,7 @@ export type Database = {
           intake_date?: string
           investor_id?: string | null
           is_electric?: boolean
+          is_export?: boolean
           listing_description?: string | null
           listing_photos?: string[]
           make?: string

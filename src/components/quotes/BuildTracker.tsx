@@ -161,7 +161,7 @@ export function BuildTracker({ quoteId, rows, salePrice, quoteName, dirty }: {
             {bikeId && (
               <div className="flex flex-wrap gap-2">
                 <Button variant="outline" asChild><Link to={`/bikes/${bikeId}`}>Open bike</Link></Button>
-                <Button variant="outline" asChild><Link to={`/bikes/${bikeId}`}><Receipt className="h-4 w-4 mr-1" />Invoice customer (Record sale on bike)</Link></Button>
+                <Button variant="outline" asChild><Link to={`/bikes/${bikeId}?sale=1#invoices`}><Receipt className="h-4 w-4 mr-1" />Raise invoice</Link></Button>
                 {status === "building" && (
                   <Button disabled={busy || !allIn} title={allIn ? "" : "All parts must be received first"}
                     onClick={() => run(() => updateQuoteBuild(quoteId, { build_status: "completed" }))}>Mark build complete</Button>

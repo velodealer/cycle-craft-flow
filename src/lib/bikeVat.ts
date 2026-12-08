@@ -17,6 +17,13 @@ export interface BikeVatResult {
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
 
+/** Quote VAT carried onto a newly created build bike. Export bikes use standard purchase VAT treatment. */
+export function quoteVatForBike(vatScheme: string | null | undefined) {
+  return vatScheme === 'export'
+    ? { finance_scheme: 'vat_qualifying' as const, is_export: true }
+    : { is_export: false };
+}
+
 export function bikeVat({ scheme, revenue, acquisition, vatRegistered, isExport }: BikeVatInput): BikeVatResult {
   const isMargin = vatRegistered && !isExport && scheme === 'margin_scheme';
   const isStandardVat = vatRegistered && !isExport && (scheme === 'vat_qualifying' || scheme === 'commercial_vat');

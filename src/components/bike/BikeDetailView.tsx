@@ -45,6 +45,7 @@ import BikeCostsSection from './BikeCostsSection';
 import BikeCostBreakdown from './BikeCostBreakdown';
 import BikeSpecificationSection from './BikeSpecificationSection';
 import ConsignmentPanel from './ConsignmentPanel';
+import BikeInvoicesCard from './BikeInvoicesCard';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -119,6 +120,7 @@ export default function BikeDetailView({
   const [bikeComponents, setBikeComponents] = useState<any[]>([]);
   const [saleDraft, setSaleDraft] = useState<any | null>(null);
   const [forceSaleDialog, setForceSaleDialog] = useState(false);
+  const [buildCustomerId, setBuildCustomerId] = useState<string | null>(null);
   const [searchParams, setSearchParams] = useSearchParams();
   const [salePrefill] = useState(() => {
     const px = searchParams.get('pxBike');

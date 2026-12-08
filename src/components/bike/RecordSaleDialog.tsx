@@ -25,6 +25,8 @@ interface RecordSaleDialogProps {
   onSuccess: () => void;
   /** Part exchange already taken in (e.g. from a submission): reuse that bike instead of creating one. */
   prefill?: { customerId?: string | null; partExBikeId: string; make: string; model: string; value: number };
+  /** Customer selected on the quote that created this build. */
+  initialCustomerId?: string | null;
 }
 
 interface ExternalOwner {
@@ -37,7 +39,7 @@ interface ExternalOwner {
 
 const NEW_CUSTOMER = '__new__';
 
-export default function RecordSaleDialog({ isOpen, onClose, bike, onSuccess, prefill }: RecordSaleDialogProps) {
+export default function RecordSaleDialog({ isOpen, onClose, bike, onSuccess, prefill, initialCustomerId }: RecordSaleDialogProps) {
   const { businessId } = useAuth();
   const [customers, setCustomers] = useState<ExternalOwner[]>([]);
   const [customerId, setCustomerId] = useState<string>(NEW_CUSTOMER);
@@ -86,6 +88,9 @@ export default function RecordSaleDialog({ isOpen, onClose, bike, onSuccess, pre
 
   useEffect(() => {
     if (!isOpen) return;
+    setIsExport(Boolean(bike?.is_export));
+    setSalePrice(bike?.sale_price != null ? String(bike.sale_price) : bike?.asking_price != null ? String(bike.asking_price) : '');
+    setCustomerId(initialCustomerId || NEW_CUSTOMER);
     supabase
       .from('external_owners')
       .select('id, name, email, phone, address')
