@@ -78,7 +78,8 @@
 - [ ] Verify with a real signed-in quote/bike session (external Supabase cannot provide a testing session)
 
 ## Automatic unpaid invoice prices
-- [ ] Recalculate unpaid sale invoices transactionally on all bike sale-price edits; preserve paid invoices, delivery, part exchange and VAT
-- [ ] Send price changes to connected accounting services with private event authentication and visible retries
-- [ ] Update BPS-INV-007210 to the saved bike price and verify the customer invoice
-- [ ] Run invoice-rule tests and browser checks
+- [x] Recalculate unpaid sale invoices transactionally on all bike sale-price edits; preserve paid invoices, delivery, part exchange and VAT
+- [x] Send price changes to connected accounting services with private event authentication and visible retries
+- [x] Update BPS-INV-007210 to the saved bike price and verify the customer invoice
+- [x] Run invoice-rule tests and browser checks
+- [ ] Verify a live Xero invoice price update (requires a connected Xero dealership and invoice)
