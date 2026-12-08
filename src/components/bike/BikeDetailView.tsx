@@ -134,12 +134,19 @@ export default function BikeDetailView({
     };
   });
   useEffect(() => {
-    if (salePrefill) {
+    if (salePrefill || searchParams.get('sale') === '1') {
       setForceSaleDialog(true);
       setSearchParams({}, { replace: true });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  useEffect(() => {
+    if (!bike?.id) return;
+    supabase.from('quotes').select('customer_id').eq('bike_id', bike.id).not('customer_id', 'is', null)
+      .order('updated_at', { ascending: false }).limit(1).maybeSingle()
+      .then(({ data }) => setBuildCustomerId(data?.customer_id ?? null));
+  }, [bike?.id]);
   const [editingPrices, setEditingPrices] = useState(false);
   const [savingPrices, setSavingPrices] = useState(false);
   const [priceDraft, setPriceDraft] = useState({ purchase_price: '', asking_price: '', sale_price: '' });
@@ -774,7 +781,7 @@ export default function BikeDetailView({
                   {vatRegistered && (
                   <div>
                     <p className="label-text">VAT scheme</p>
-                    <p className="text-base capitalize">{bike.finance_scheme?.replace('_', ' ') || '-'}</p>
+                    <p className="text-base">{bike.is_export ? 'No VAT (Export)' : bike.finance_scheme?.replaceAll('_', ' ') || '-'}</p>
                   </div>
                   )}
                   {bike.purchase_date && (
@@ -838,6 +845,15 @@ export default function BikeDetailView({
             </Card>
           )}
 
+          {canSeePricing && !inspectionMode && (
+            <BikeInvoicesCard
+              bikeId={bike.id}
+              canRaise={hasRole('admin', 'owner', 'accountant') && !['sold', 'collected', 'delivered', 'split_for_parts'].includes(bike.status)}
+              onRaise={() => setForceSaleDialog(true)}
+              refreshKey={bike.updated_at}
+            />
+          )}
+
           {/* Saved sale draft */}
           {!inspectionMode && saleDraft && bike.status !== 'sold' && (
             <Card>
@@ -899,6 +915,7 @@ export default function BikeDetailView({
           onClose={() => { setDialogDirection(null); setForceSaleDialog(false); }}
           bike={bike}
           prefill={forceSaleDialog ? salePrefill : undefined}
+          initialCustomerId={buildCustomerId}
           onSuccess={() => {
             supabase.from('sale_drafts').select('payload, updated_at').eq('bike_id', bike.id).maybeSingle()
               .then(({ data }) => setSaleDraft(data ?? null));

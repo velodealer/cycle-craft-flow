@@ -878,13 +878,35 @@ export default function BikeForm({ bike, onSuccess, onCancel }: BikeFormProps) {
 
 
               {vatRegistered && (
+              <>
+              <FormField
+                control={form.control}
+                name="is_export"
+                render={({ field }) => (
+                  <FormItem className="flex items-start gap-3 rounded-md border p-3">
+                    <FormControl>
+                      <Checkbox
+                        checked={field.value}
+                        onCheckedChange={(checked) => {
+                          field.onChange(checked === true);
+                          if (checked === true) form.setValue('finance_scheme', 'vat_qualifying');
+                        }}
+                      />
+                    </FormControl>
+                    <div className="space-y-1 leading-none">
+                      <FormLabel>No VAT (Export)</FormLabel>
+                      <FormDescription>Zero-rate the customer invoice. Keep proof of export for HMRC.</FormDescription>
+                    </div>
+                  </FormItem>
+                )}
+              />
               <FormField
                 control={form.control}
                 name="finance_scheme"
                 render={({ field }) => (
                   <FormItem>
                     <FormLabel>VAT Scheme</FormLabel>
-                    <Select onValueChange={field.onChange} defaultValue={field.value}>
+                    <Select onValueChange={field.onChange} value={field.value} disabled={form.watch('is_export')}>
                       <FormControl>
                         <SelectTrigger>
                           <SelectValue placeholder="Select VAT scheme" />
@@ -900,6 +922,7 @@ export default function BikeForm({ bike, onSuccess, onCancel }: BikeFormProps) {
                   </FormItem>
                 )}
               />
+              </>
               )}
             </CardContent>
           </Card>

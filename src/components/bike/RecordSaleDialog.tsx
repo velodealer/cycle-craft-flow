@@ -123,6 +123,7 @@ export default function RecordSaleDialog({ isOpen, onClose, bike, onSuccess, pre
           if (d.salePrice !== undefined) setSalePrice(d.salePrice);
           if (d.saleDate) setSaleDate(d.saleDate);
           if (d.notes !== undefined) setNotes(d.notes);
+          if (d.isExport !== undefined) setIsExport(d.isExport);
           if (d.hasPartEx !== undefined) setHasPartEx(d.hasPartEx);
           if (d.partEx) setPartEx(d.partEx);
           if (d.fulfilment) setFulfilment(d.fulfilment);
@@ -132,7 +133,7 @@ export default function RecordSaleDialog({ isOpen, onClose, bike, onSuccess, pre
           if (d.delivery) setDelivery(d.delivery);
         });
     }
-  }, [isOpen, bike?.id]);
+  }, [isOpen, bike?.id, bike?.is_export, bike?.sale_price, bike?.asking_price, initialCustomerId]);
 
   const draftPayload = () => ({
     customerId,
@@ -140,6 +141,7 @@ export default function RecordSaleDialog({ isOpen, onClose, bike, onSuccess, pre
     salePrice,
     saleDate,
     notes,
+    isExport,
     hasPartEx,
     partEx,
     fulfilment,
