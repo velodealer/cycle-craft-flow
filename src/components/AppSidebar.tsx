@@ -89,6 +89,7 @@ const navGroups: NavGroup[] = [
   {
     label: "Sales & Money",
     items: [
+      { title: "Customers", url: "/customers", icon: Users, roles: ['admin', 'accountant', 'owner', 'customer_service'] },
       { title: "Quote Builder", url: "/quote-builder", icon: Calculator, roles: ['admin', 'mechanic', 'accountant', 'owner'] },
       { title: "Invoices", url: "/invoices", icon: FileText, roles: ['admin', 'accountant'] },
       { title: "Reports", url: "/reports", icon: BarChart3, roles: ['admin', 'accountant'] },

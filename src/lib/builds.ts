@@ -39,7 +39,7 @@ const db = supabase as any;
 export async function getBuild(quoteId: string) {
   const { data, error } = await db
     .from("quotes")
-    .select("build_status, bike_id, customer_name, customer_email, accepted_at")
+    .select("build_status, bike_id, customer_name, customer_email, customer_id, accepted_at")
     .eq("id", quoteId)
     .single();
   if (error) throw error;
@@ -48,6 +48,7 @@ export async function getBuild(quoteId: string) {
     bike_id: string | null;
     customer_name: string | null;
     customer_email: string | null;
+    customer_id: string | null;
     accepted_at: string | null;
   };
 }
@@ -68,7 +69,23 @@ export async function updateQuoteBuild(quoteId: string, patch: Record<string, un
 }
 
 /** Accept a quote: copies its parts (excluding deducted rows) into the order list. */
-export async function acceptQuote(quoteId: string, rows: QuoteRow[], customer: { name: string; email: string }) {
+export type BuildCustomer = { id?: string | null; name: string; email: string; phone?: string; save?: boolean };
+
+/** Returns the saved customer id: an existing pick, or a new customers record when asked to save. */
+export async function resolveBuildCustomer(c: BuildCustomer): Promise<string | null> {
+  if (c.id) return c.id;
+  if (!c.save || !c.name.trim()) return null;
+  const { data, error } = await db
+    .from("external_owners")
+    .insert({ name: c.name.trim(), email: c.email.trim() || null, phone: c.phone?.trim() || null })
+    .select("id")
+    .single();
+  if (error) throw error;
+  return data.id as string;
+}
+
+export async function acceptQuote(quoteId: string, rows: QuoteRow[], customer: BuildCustomer) {
+  const customerId = await resolveBuildCustomer(customer);
   const existing = await listBuildParts(quoteId);
   if (!existing.length) {
     const parts = rows
@@ -91,6 +108,7 @@ export async function acceptQuote(quoteId: string, rows: QuoteRow[], customer: {
     accepted_at: new Date().toISOString(),
     customer_name: customer.name || null,
     customer_email: customer.email || null,
+    customer_id: customerId,
   });
 }
 

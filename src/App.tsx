@@ -23,6 +23,8 @@ const SubmissionsPage = lazy(() => import("./pages/SubmissionsPage"));
 
 const PartsPage = lazy(() => import("./pages/PartsPage"));
 const OwnersPage = lazy(() => import("./pages/OwnersPage"));
+const CustomersPage = lazy(() => import("./pages/CustomersPage"));
+const CustomerDetailPage = lazy(() => import("./pages/CustomerDetailPage"));
 const ComponentsPage = lazy(() => import("./pages/ComponentsPage"));
 const JobsPage = lazy(() => import("./pages/JobsPage"));
 const InvoicesPage = lazy(() => import("./pages/InvoicesPage"));
@@ -123,6 +125,8 @@ const App = () => (
             <Route path="/logistics" element={guarded(<Layout><LogisticsPage /></Layout>)} />
             <Route path="/parts" element={guarded(<Layout><PartsPage /></Layout>)} />
             <Route path="/owners" element={guarded(<Layout><OwnersPage /></Layout>)} />
+            <Route path="/customers" element={guarded(<Layout><CustomersPage /></Layout>)} />
+            <Route path="/customers/:id" element={guarded(<Layout><CustomerDetailPage /></Layout>)} />
             <Route path="/components" element={guarded(<Layout><ComponentsPage /></Layout>)} />
             <Route path="/jobs" element={guarded(<Layout><JobsPage /></Layout>)} />
 

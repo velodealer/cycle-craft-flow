@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
+import { CustomerPicker, type PickedCustomer } from "./CustomerPicker";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import type { QuoteRow } from "@/lib/quotes";
 import {
@@ -23,7 +24,7 @@ export function BuildTracker({ quoteId, rows, salePrice, quoteName, dirty }: {
 }) {
   const [status, setStatus] = useState<BuildStatus>("quote");
   const [bikeId, setBikeId] = useState<string | null>(null);
-  const [customer, setCustomer] = useState({ name: "", email: "" });
+  const [customer, setCustomer] = useState<PickedCustomer>({ id: null, name: "", email: "", phone: "", save: true });
   const [parts, setParts] = useState<BuildPart[]>([]);
   const [busy, setBusy] = useState(false);
   const [make, setMake] = useState("");
@@ -34,7 +35,7 @@ export function BuildTracker({ quoteId, rows, salePrice, quoteName, dirty }: {
       const [b, p] = await Promise.all([getBuild(quoteId), listBuildParts(quoteId)]);
       setStatus(b.build_status ?? "quote");
       setBikeId(b.bike_id);
-      setCustomer({ name: b.customer_name ?? "", email: b.customer_email ?? "" });
+      setCustomer({ id: b.customer_id ?? null, name: b.customer_name ?? "", email: b.customer_email ?? "", phone: "", save: true });
       setParts(p);
     } catch (e: any) { toast.error(e.message); }
   }, [quoteId]);
@@ -84,10 +85,7 @@ export function BuildTracker({ quoteId, rows, salePrice, quoteName, dirty }: {
       <CardContent className="space-y-4">
         {status === "quote" && (
           <div className="space-y-3">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div><Label>Customer name</Label><Input value={customer.name} onChange={(e) => setCustomer({ ...customer, name: e.target.value })} /></div>
-              <div><Label>Customer email</Label><Input type="email" value={customer.email} onChange={(e) => setCustomer({ ...customer, email: e.target.value })} /></div>
-            </div>
+            <CustomerPicker value={customer} onChange={setCustomer} />
             {dirty && <p className="text-xs text-warning">Save the quote first so the parts list uses your latest changes.</p>}
             <div className="flex gap-2 flex-wrap">
               <Button disabled={busy || dirty} onClick={() => run(() => acceptQuote(quoteId, rows, customer))}>Customer accepted — go ahead</Button>
@@ -106,7 +104,9 @@ export function BuildTracker({ quoteId, rows, salePrice, quoteName, dirty }: {
               <Badge variant="outline">{counts.to_order} to order</Badge>
               <Badge variant="outline">{counts.ordered} ordered</Badge>
               <Badge variant="outline">{counts.ready}/{parts.length} in hand</Badge>
-              {customer.name && <span className="text-muted-foreground">for {customer.name}</span>}
+              {customer.name && (customer.id
+                ? <Link className="text-primary underline" to={`/customers/${customer.id}`}>for {customer.name}</Link>
+                : <span className="text-muted-foreground">for {customer.name}</span>)}
             </div>
 
             <div className="space-y-2">

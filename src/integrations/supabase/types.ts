@@ -1516,6 +1516,7 @@ export type Database = {
           email: string | null
           id: string
           name: string
+          notes: string | null
           phone: string | null
           preferred_contact: string | null
           updated_at: string
@@ -1528,6 +1529,7 @@ export type Database = {
           email?: string | null
           id?: string
           name: string
+          notes?: string | null
           phone?: string | null
           preferred_contact?: string | null
           updated_at?: string
@@ -1539,6 +1541,7 @@ export type Database = {
           email?: string | null
           id?: string
           name?: string
+          notes?: string | null
           phone?: string | null
           preferred_contact?: string | null
           updated_at?: string
@@ -2783,6 +2786,7 @@ export type Database = {
           created_by: string | null
           current_version: number
           customer_email: string | null
+          customer_id: string | null
           customer_name: string | null
           id: string
           name: string
@@ -2803,6 +2807,7 @@ export type Database = {
           created_by?: string | null
           current_version?: number
           customer_email?: string | null
+          customer_id?: string | null
           customer_name?: string | null
           id?: string
           name: string
@@ -2822,6 +2827,7 @@ export type Database = {
           created_by?: string | null
           current_version?: number
           customer_email?: string | null
+          customer_id?: string | null
           customer_name?: string | null
           id?: string
           name?: string
@@ -2845,6 +2851,13 @@ export type Database = {
             columns: ["business_id"]
             isOneToOne: false
             referencedRelation: "businesses"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "quotes_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: false
+            referencedRelation: "external_owners"
             referencedColumns: ["id"]
           },
         ]
