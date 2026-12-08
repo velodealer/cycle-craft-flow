@@ -28,6 +28,7 @@ export function bikeVat({ scheme, revenue, acquisition, vatRegistered, isExport 
   const isMargin = vatRegistered && !isExport && scheme === 'margin_scheme';
   const isStandardVat = vatRegistered && !isExport && (scheme === 'vat_qualifying' || scheme === 'commercial_vat');
   const outputVat = isMargin ? r2(Math.max(0, revenue - acquisition) / 6) : isStandardVat ? r2(revenue / 6) : 0;
-  const inputVat = isStandardVat ? r2(acquisition / 6) : 0;
+  const reclaimPurchaseVat = vatRegistered && (scheme === 'vat_qualifying' || scheme === 'commercial_vat');
+  const inputVat = reclaimPurchaseVat ? r2(acquisition / 6) : 0;
   return { isMargin, isStandardVat, outputVat, inputVat, netVat: r2(outputVat - inputVat) };
 }

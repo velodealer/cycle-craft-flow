@@ -19,8 +19,8 @@ import {
 const gbp = (n: number) =>
   new Intl.NumberFormat("en-GB", { style: "currency", currency: "GBP" }).format(n || 0);
 
-export function BuildTracker({ quoteId, rows, salePrice, quoteName, dirty }: {
-  quoteId: string; rows: QuoteRow[]; salePrice: number; quoteName: string; dirty: boolean;
+export function BuildTracker({ quoteId, rows, salePrice, quoteName, dirty, isExport = false }: {
+  quoteId: string; rows: QuoteRow[]; salePrice: number; quoteName: string; dirty: boolean; isExport?: boolean;
 }) {
   const [status, setStatus] = useState<BuildStatus>("quote");
   const [bikeId, setBikeId] = useState<string | null>(null);
@@ -83,6 +83,7 @@ export function BuildTracker({ quoteId, rows, salePrice, quoteName, dirty }: {
         )}
       </CardHeader>
       <CardContent className="space-y-4">
+        {isExport && <p className="rounded-md border bg-primary/5 p-3 text-sm">Export build: unit prices and the bike purchase cost include supplier VAT. This is not VAT charged to the customer. Net profit credits eligible purchase VAT separately; the customer invoice is zero-rated.</p>}
         {status === "quote" && (
           <div className="space-y-3">
             <CustomerPicker value={customer} onChange={setCustomer} />
@@ -146,7 +147,7 @@ export function BuildTracker({ quoteId, rows, salePrice, quoteName, dirty }: {
 
             {status === "accepted" && (
               <div className="rounded-md border p-3 space-y-3">
-                <p className="text-sm font-medium">Start the build — creates the bike in VeloDealer (goes straight to Repair, cost = parts total).</p>
+                <p className="text-sm font-medium">{isExport ? "Start the build — creates the bike in VeloDealer (goes straight to Repair, purchase cost = supplier parts total including VAT)." : "Start the build — creates the bike in VeloDealer (goes straight to Repair, cost = parts total)."}</p>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div><Label>Make</Label><Input value={make} onChange={(e) => setMake(e.target.value)} placeholder="e.g. Enve" /></div>
                   <div><Label>Model</Label><Input value={model} onChange={(e) => setModel(e.target.value)} /></div>

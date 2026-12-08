@@ -338,7 +338,7 @@ export default function QuoteBuilderPage() {
               {vatScheme === "standard"
                 ? "Prices include 20% VAT; VAT is shown per line."
                 : vatScheme === "export"
-                ? "Sale price has no VAT. Parts prices include 20% VAT, which you reclaim — profit is sale minus cost ex VAT."
+                ? "Export customer VAT is 0%. Enter supplier costs including 20% VAT; the reclaim is deducted in the net cost below. The sale price is your agreed customer price — switching VAT scheme does not automatically discount it."
                 : "No VAT on individual parts. VAT is 1/6 of (sale − cost)."}
             </p>
           </div>
@@ -346,11 +346,23 @@ export default function QuoteBuilderPage() {
         </CardContent>
       </Card>
 
+      {isExport && (
+        <section aria-label="Export VAT breakdown" className="rounded-lg border border-primary/30 bg-primary/5 p-4 space-y-3">
+          <Badge>Export — customer VAT 0%</Badge>
+          <div className="grid gap-3 sm:grid-cols-3 text-sm">
+            <div>Supplier cost inc. VAT<p className="font-semibold text-lg">{gbp(totalCost)}</p></div>
+            <div>Less reclaimable parts VAT<p className="font-semibold text-lg">− {gbp(vat.lineVatTotal)}</p></div>
+            <div>Net export build cost<p className="font-bold text-lg text-primary">{gbp(vat.netCost)}</p></div>
+          </div>
+          <p className="text-xs text-muted-foreground">Parts and the bike purchase cost stay VAT-inclusive to match supplier payments. Profit deducts the reclaimable VAT once. Reclaim assumes all entered parts costs include eligible 20% VAT supported by supplier VAT invoices; keep proof of export for zero-rating.</p>
+        </section>
+      )}
+
       <Card>
         <CardHeader className="flex-row flex-wrap items-start justify-between gap-2 space-y-0">
           <div className="space-y-1.5">
             <CardTitle>Components</CardTitle>
-            <CardDescription>Add each part with its cost.</CardDescription>
+            <CardDescription>{isExport ? "Supplier costs include VAT; net export cost is shown after reclaim." : "Add each part with its cost."}</CardDescription>
           </div>
           <Button
             variant="outline"
@@ -406,9 +418,9 @@ export default function QuoteBuilderPage() {
             <div className="col-span-3">Description</div>
             <div className="col-span-3">Category</div>
             <div className="col-span-1 text-right">Qty</div>
-            <div className="col-span-2 text-right">Unit cost</div>
-            {vatRegistered && <div className="col-span-1 text-right">VAT</div>}
-            <div className="col-span-1 text-right">Total</div>
+            <div className="col-span-2 text-right">{isExport ? "Unit cost inc. VAT" : "Unit cost"}</div>
+            {vatRegistered && <div className="col-span-1 text-right">{isExport ? "VAT reclaim" : "VAT"}</div>}
+            <div className="col-span-1 text-right">{isExport ? "Inc. VAT" : "Total"}</div>
             <div className="col-span-1" />
           </div>
 
@@ -469,7 +481,7 @@ export default function QuoteBuilderPage() {
                   />
                 </div>
                 <div className="md:col-span-2">
-                  <Label className="md:hidden text-xs">Unit cost (£)</Label>
+                  <Label className="md:hidden text-xs">{isExport ? "Unit cost inc. VAT (£)" : "Unit cost (£)"}</Label>
                   <Input
                     type="number"
                     min={0}
@@ -490,7 +502,7 @@ export default function QuoteBuilderPage() {
                   }`}
                 >
                   <span className="md:hidden text-xs text-muted-foreground mr-2">
-                    VAT:
+                    {isExport ? "VAT reclaim:" : "VAT:"}
                   </span>
                   {vatScheme === "margin"
                     ? gbp(0)
@@ -505,7 +517,7 @@ export default function QuoteBuilderPage() {
                   }`}
                 >
                   <span className="md:hidden text-xs text-muted-foreground mr-2">
-                    Line total:
+                    {isExport ? "Line total inc. VAT:" : "Line total:"}
                   </span>
                   {isChild ? `− ${gbp(lineTotal)}` : gbp(lineTotal)}
                 </div>
@@ -541,13 +553,13 @@ export default function QuoteBuilderPage() {
             </Button>
             <div className="text-right space-y-0.5 min-w-[220px]">
               <div className="flex justify-between text-sm">
-                <span className="text-muted-foreground">Net cost</span>
+                <span className="text-muted-foreground">{isExport ? "Net cost after VAT reclaim" : "Net cost"}</span>
                 <span className="tabular-nums font-medium">{gbp(vat.netCost)}</span>
               </div>
               {vatRegistered && (
                 <div className="flex justify-between text-sm">
                   <span className="text-muted-foreground">
-                    VAT on parts{vatScheme === "margin" ? " (margin scheme)" : ""}
+                    {isExport ? "Reclaimable parts VAT" : `VAT on parts${vatScheme === "margin" ? " (margin scheme)" : ""}`}
                   </span>
                   <span className="tabular-nums font-medium">
                     {gbp(vat.lineVatTotal)}
@@ -556,7 +568,7 @@ export default function QuoteBuilderPage() {
               )}
               <div className="flex justify-between pt-1 border-t">
                 <span className="text-xs uppercase tracking-wide text-muted-foreground">
-                  Gross cost
+                  {isExport ? "Supplier cost inc. VAT" : "Gross cost"}
                 </span>
                 <span className="tabular-nums text-xl font-bold">
                   {gbp(totalCost)}
@@ -575,7 +587,7 @@ export default function QuoteBuilderPage() {
           </CardHeader>
           <CardContent className="space-y-3">
             <div>
-              <Label htmlFor="sale-price">Sale price (£)</Label>
+              <Label htmlFor="sale-price">{isExport ? "Export customer price (£) — 0% VAT" : "Sale price (£)"}</Label>
               <Input
                 id="sale-price"
                 type="number"
@@ -589,8 +601,8 @@ export default function QuoteBuilderPage() {
               />
             </div>
             <div className="text-sm text-muted-foreground">
-              Total component cost:{" "}
-              <span className="font-medium text-foreground">{gbp(totalCost)}</span>
+              {isExport ? "Component cost after VAT reclaim: " : "Total component cost: "}
+              <span className="font-medium text-foreground">{gbp(isExport ? vat.netCost : totalCost)}</span>
             </div>
           </CardContent>
         </Card>
@@ -598,7 +610,7 @@ export default function QuoteBuilderPage() {
         <Card>
           <CardHeader>
             <CardTitle>Results</CardTitle>
-            <CardDescription>Live profitability breakdown.</CardDescription>
+            <CardDescription>{isExport ? "Profit uses cost after VAT reclaim, not supplier cost including VAT." : "Live profitability breakdown."}</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="grid grid-cols-2 gap-4">
@@ -631,7 +643,7 @@ export default function QuoteBuilderPage() {
               )}
               <div className="flex justify-between pt-1 border-t">
                 <span className="text-xs uppercase tracking-wide text-muted-foreground">
-                  Total VAT
+                  {isExport ? "VAT charged to customer (0%)" : "Total VAT"}
                 </span>
                 <span className="tabular-nums font-semibold">{gbp(vat.totalVat)}</span>
               </div>
@@ -642,7 +654,7 @@ export default function QuoteBuilderPage() {
       </div>
 
       {quoteId && (
-        <BuildTracker quoteId={quoteId} rows={rows} salePrice={salePrice} quoteName={name} dirty={dirty} />
+        <BuildTracker quoteId={quoteId} rows={rows} salePrice={salePrice} quoteName={name} dirty={dirty} isExport={isExport} />
       )}
     </div>
   );

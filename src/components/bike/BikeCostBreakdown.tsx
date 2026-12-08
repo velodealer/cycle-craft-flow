@@ -77,10 +77,10 @@ export default function BikeCostBreakdown({ bike, partsCost, jobsCost, strippedI
         <Row label="Labour / jobs" value={`− ${formatCurrency(jobsCost)}`} muted />
         <Row label="Total costs" value={formatCurrency(totalCost)} bold />
         <Row label="Gross profit" value={formatCurrency(gross)} bold negative={gross < 0} />
-        {isExport && <Row label="VAT (export — zero-rated)" value="£0.00" muted sub="No VAT charged; costs shown ex VAT" />}
+        {isExport && <Row label="VAT (export — zero-rated)" value="£0.00" muted sub="No VAT charged to the customer; supplier costs above include VAT" />}
         {isMargin && <Row label="VAT (margin scheme)" value={`− ${formatCurrency(vat)}`} muted />}
         {isStandardVat && <Row label="VAT (20% on sale price)" value={`− ${formatCurrency(vat)}`} muted />}
-        {isStandardVat && <Row label="VAT reclaimed on purchase" value={`+ ${formatCurrency(inputVat)}`} muted />}
+        {(isStandardVat || (isExport && inputVat > 0)) && <Row label="VAT reclaimed on purchase" value={`+ ${formatCurrency(inputVat)}`} muted />}
         <Row label="Net profit" value={formatCurrency(net)} bold negative={net < 0} />
         {investorShare != null && (
           <Row label={`Investor share (${bike.profit_share_pct}%)`} value={formatCurrency(investorShare)} bold />

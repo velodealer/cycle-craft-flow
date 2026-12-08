@@ -70,3 +70,9 @@
 - [x] Add dealer sharing, customer updates and payout controls to bikes and Consignors
 - [x] Test payout/privacy rules and real saved portal read-back on phone/desktop, including gallery and recorded payout; remove temporary test records
 - [ ] Verify signed-in agreement saving, sharing/revocation and payout buttons (external Supabase cannot provide a testing session)
+
+## Export quote cost distinction
+- [x] Clearly separate gross supplier cost, reclaimable VAT, net export cost and zero-rated customer price
+- [x] Credit eligible purchase VAT in export bike profit without reducing stored gross purchase cost twice
+- [x] Pass 14 VAT tests and phone/desktop simulated quote checks
+- [ ] Verify with a real signed-in quote/bike session (external Supabase cannot provide a testing session)
