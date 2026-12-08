@@ -4076,6 +4076,10 @@ export type Database = {
         Returns: string
       }
       current_profile_id: { Args: Record<PropertyKey, never>; Returns: string }
+      enqueue_invoice_price_sync: {
+        Args: { _invoice: string }
+        Returns: undefined
+      }
       fit_stock_part: { Args: { p: Json }; Returns: Json }
       generate_bike_reference:
         | {
@@ -4103,6 +4107,23 @@ export type Database = {
       has_role: {
         Args: { required_role: Database["public"]["Enums"]["user_role"] }
         Returns: boolean
+      }
+      invoice_reprice_totals: {
+        Args: {
+          _delivery: number
+          _export: boolean
+          _margin: boolean
+          _part_exchange: number
+          _registered: boolean
+          _sale: number
+          _vat_rate: number
+        }
+        Returns: {
+          gross: number
+          net: number
+          sale_gross: number
+          total: number
+        }[]
       }
       is_investor_for_bike: { Args: { _bike_id: string }; Returns: boolean }
       is_super_admin: { Args: Record<PropertyKey, never>; Returns: boolean }

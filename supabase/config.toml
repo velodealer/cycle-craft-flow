@@ -84,3 +84,9 @@ verify_jwt = false
 
 [functions.consignor-portal]
 verify_jwt = false
+
+[functions.quickbooks-sync-invoice]
+verify_jwt = false
+
+[functions.xero-sync-invoice]
+verify_jwt = false
