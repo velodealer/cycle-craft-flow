@@ -56,6 +56,13 @@
 - [x] Verify creation and selection on phone and desktop (simulated responses; four import tests passed)
 - [ ] Verify live consignor creation and import (external Supabase does not provide a signed-in testing session)
 
+## Export VAT and build invoices
+- [ ] Add a No VAT (Export) setting to bikes and carry it from quotes into builds
+- [ ] Let staff raise a sale invoice from any unsold bike, with the build customer preselected
+- [ ] Show linked invoices and payment status on the bike page
+- [ ] Apply export VAT to BPS-COL-792F and link its existing build customer
+- [ ] Test VAT/carry-over rules and verify the invoice flow
+
 ## Consignor portal
 - [x] Add server-private sharing links and per-bike custom agreements with payout validation
 - [x] Build mobile portal with progress, photos, marketplace links, specification and dealer contact
