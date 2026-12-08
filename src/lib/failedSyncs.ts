@@ -29,7 +29,7 @@ export async function listFailedSyncs(): Promise<FailedSync[]> {
     supabase
       .from('invoices')
       .select('id, invoice_number, sync_status, sync_error, xero_sync_status, xero_sync_error')
-      .or('sync_status.eq.failed,xero_sync_status.eq.failed')
+      .or('sync_status.in.(failed,price_pending),xero_sync_status.in.(failed,price_pending)')
       .limit(200),
     supabase
       .from('bikes')
@@ -51,8 +51,8 @@ export async function listFailedSyncs(): Promise<FailedSync[]> {
 
   for (const i of (inv.data ?? []) as any[]) {
     const label = i.invoice_number || 'Invoice';
-    if (i.sync_status === 'failed') push('QuickBooks', 'invoice', i.id, label, i.sync_error, `/invoices/${i.id}`);
-    if (i.xero_sync_status === 'failed') push('Xero', 'invoice', i.id, label, i.xero_sync_error, `/invoices/${i.id}`);
+    if (['failed', 'price_pending'].includes(i.sync_status)) push('QuickBooks', 'invoice', i.id, label, i.sync_error, `/invoices/${i.id}`);
+    if (['failed', 'price_pending'].includes(i.xero_sync_status)) push('Xero', 'invoice', i.id, label, i.xero_sync_error, `/invoices/${i.id}`);
   }
   for (const b of (bikes.data ?? []) as any[]) {
     const label = [b.reference, b.make, b.model].filter(Boolean).join(' · ');

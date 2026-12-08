@@ -11,6 +11,9 @@ import {
   marginVat, taxTypeFor, exportTaxType, saleInvoiceLines, saleJournalLines, partSaleJournalLines,
 } from '../_shared/xero-postings.ts';
 import { assertTenantRow } from '../_shared/tenant.ts';
+import { isScheduledCall } from '../_shared/scheduled.ts';
+import { canUpdateInvoicePrice, isInvoicePriceSync, xeroInvoicePaid } from '../_shared/invoice-price-sync.ts';
+import { z } from 'npm:zod@3';
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
@@ -23,7 +26,8 @@ Deno.serve(async (req) => {
   const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
   const isService = !!serviceKey && req.headers.get('Authorization') === `Bearer ${serviceKey}`;
   let businessId: string | null = null;
-  if (!isService) {
+  const scheduled = await isScheduledCall(req, supabase);
+  if (!isService && !scheduled) {
     try {
       const user = await requireUser(req, supabase);
       businessId = (await profileFor(supabase, user.id)).business_id;
@@ -33,11 +37,15 @@ Deno.serve(async (req) => {
   }
 
   let invoiceId: string | undefined;
+  let priceSync = false;
   try {
-    const body = await req.json().catch(() => ({}));
-    invoiceId = typeof body.invoice_id === 'string' && UUID_RE.test(body.invoice_id) ? body.invoice_id : undefined;
-    try { await assertTenantRow(supabase, req, 'invoices', invoiceId); } catch (e) { return new Response(JSON.stringify({ error: (e as Error).message }), { status: (e as { status?: number }).status ?? 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }); }
-    if (!invoiceId) return json({ error: 'invoice_id is required' }, 400);
+    const parsed = z.object({ invoice_id: z.string().uuid(), price_sync: z.boolean().optional() }).safeParse(await req.json().catch(() => null));
+    if (!parsed.success) return json({ error: parsed.error.flatten() }, 400);
+    if (scheduled && parsed.data.price_sync !== true) return json({ error: 'Invalid price update event' }, 403);
+    invoiceId = parsed.data.invoice_id;
+    if (!scheduled) {
+      try { await assertTenantRow(supabase, req, 'invoices', invoiceId); } catch (e) { return json({ error: (e as Error).message }, (e as { status?: number }).status ?? 403); }
+    }
 
     const { data: invoice, error } = await supabase.from('invoices')
       .select('*, bikes:bike_id(*), external_owners:external_customer_id(*), parts:part_id(*)').eq('id', invoiceId).maybeSingle();
@@ -45,6 +53,8 @@ Deno.serve(async (req) => {
     const inv = invoice as any;
     if (!inv || (businessId !== null && inv.business_id !== businessId)) return json({ error: 'Invoice not found' }, 404);
     if (businessId === null) businessId = inv.business_id as string;
+    priceSync = isInvoicePriceSync(inv, parsed.data.price_sync === true);
+    if (priceSync && !canUpdateInvoicePrice(inv)) return json({ ok: true, skipped: 'Paid or cancelled invoice left unchanged' });
 
     const { data: integ, error: iErr } = await supabase.from('integrations').select('is_active')
       .eq('name', 'xero').eq('business_id', businessId).maybeSingle();
@@ -126,7 +136,14 @@ Deno.serve(async (req) => {
         deliveryTax: delivery > 0 ? (isExport ? exportTaxType(auth.settings.tax_types) : taxTypeFor(vatRegistered, false, auth.settings.tax_types)) : undefined,
       }),
     };
-    if (inv.xero_invoice_id) xInvoice.InvoiceID = inv.xero_invoice_id;
+    if (inv.xero_invoice_id) {
+      if (priceSync) {
+        const existing = (await call(`/Invoices/${encodeURIComponent(inv.xero_invoice_id)}`))?.Invoices?.[0];
+        if (!existing || ['VOIDED', 'DELETED'].includes(existing.Status)) throw new Error('The existing Xero invoice is missing; no replacement was created');
+        if (xeroInvoicePaid(existing)) throw new Error('Xero has recorded full payment; its paid invoice was left unchanged');
+      }
+      xInvoice.InvoiceID = inv.xero_invoice_id;
+    }
     const invRes = await call('/Invoices', { method: 'POST', body: JSON.stringify({ Invoices: [xInvoice] }) });
     const xeroInvoiceId = invRes?.Invoices?.[0]?.InvoiceID;
     if (!xeroInvoiceId) throw new Error('Xero did not return the invoice');
@@ -144,16 +161,22 @@ Deno.serve(async (req) => {
       journalId = mjRes?.ManualJournals?.[0]?.ManualJournalID ?? journalId;
     }
 
-    const { error: recErr } = await supabase.from('invoices').update({
+    let recordQuery = supabase.from('invoices').update({
       xero_invoice_id: xeroInvoiceId, xero_journal_id: journalId, xero_sync_status: 'synced', xero_sync_error: null,
     }).eq('id', invoiceId);
+    if (priceSync) recordQuery = recordQuery.eq('sale_gross', inv.sale_gross);
+    const { data: recorded, error: recErr } = await recordQuery.select('id');
+    if (!recErr && !recorded?.length) {
+      await supabase.rpc('enqueue_invoice_price_sync', { _invoice: invoiceId });
+      return json({ ok: true, queued: 'A newer price will be sent next' });
+    }
     if (recErr) {
       console.error(`POSTED BUT NOT RECORDED: Xero invoice ${xeroInvoiceId} for ${invoiceId}: ${recErr.message}`);
       return json({ error: `Posted to Xero but VeloDealer could not record it: ${recErr.message}. Do not re-sync.`, posted: true }, 500);
     }
     return json({ ok: true, xero_invoice_id: xeroInvoiceId, xero_journal_id: journalId, margin_vat: mVat });
   } catch (e) {
-    const message = (e as Error).message;
+    const message = (priceSync ? 'Invoice price update: ' : '') + (e as Error).message;
     console.error('xero-sync-invoice error', message);
     if (invoiceId) await supabase.from('invoices').update({ xero_sync_status: 'failed', xero_sync_error: message }).eq('id', invoiceId);
     await logXeroError(supabase, 'invoice.sync', invoiceId ?? null, message, (e as { status?: number }).status ?? null);

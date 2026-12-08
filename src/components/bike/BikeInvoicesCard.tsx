@@ -15,6 +15,10 @@ type BikeInvoice = {
   issued_at: string | null;
   created_at: string;
   paid_at: string | null;
+  sync_status: string | null;
+  sync_error: string | null;
+  xero_sync_status: string | null;
+  xero_sync_error: string | null;
   deposit_received_at: string | null;
   external_owners: { name: string } | null;
 };
@@ -35,7 +39,7 @@ export default function BikeInvoicesCard({ bikeId, canRaise, onRaise, refreshKey
     let active = true;
     setLoading(true);
     supabase.from('invoices')
-      .select('id, invoice_number, status, gross, issued_at, created_at, paid_at, deposit_received_at, external_owners:external_customer_id(name)')
+      .select('id, invoice_number, status, gross, issued_at, created_at, paid_at, deposit_received_at, sync_status, sync_error, xero_sync_status, xero_sync_error, external_owners:external_customer_id(name)')
       .eq('bike_id', bikeId)
       .order('created_at', { ascending: false })
       .then(({ data }) => {
@@ -72,6 +76,10 @@ export default function BikeInvoicesCard({ bikeId, canRaise, onRaise, refreshKey
               <span>{invoice.external_owners?.name || 'No customer linked'}</span>
               <span>{gbp(invoice.gross)}</span>
             </div>
+            {invoice.sync_status === 'price_pending' && <p className="text-xs text-muted-foreground">Updating the invoice price in QuickBooks. Open the invoice to refresh or retry.</p>}
+            {invoice.xero_sync_status === 'price_pending' && <p className="text-xs text-muted-foreground">Updating the invoice price in Xero.</p>}
+            {invoice.sync_status === 'failed' && invoice.sync_error?.startsWith('Invoice price update:') && <p className="text-xs text-destructive">Invoice price update failed. Open the invoice to re-send to QuickBooks.</p>}
+            {invoice.xero_sync_status === 'failed' && invoice.xero_sync_error?.startsWith('Invoice price update:') && <p className="text-xs text-destructive">Invoice price update failed. Retry Xero from the dashboard.</p>}
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-xs text-muted-foreground">{new Date(invoice.issued_at || invoice.created_at).toLocaleDateString('en-GB')}</span>
               <Button size="sm" variant="outline" asChild>

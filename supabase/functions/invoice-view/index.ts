@@ -50,9 +50,9 @@ Deno.serve(async (req) => {
   try {
     const qid = inv.quickbooks_invoice_id as string;
     if (input.pdf) {
-      return json({ pdf_base64: await fetchQboInvoicePdf(supabase, qid) });
+      return json({ pdf_base64: await fetchQboInvoicePdf(supabase, qid, inv.business_id) });
     }
-    const { accessToken, realmId } = await getQboAuth(supabase);
+    const { accessToken, realmId } = await getQboAuth(supabase, inv.business_id);
     const [r, company] = await Promise.all([
       qboFetch(accessToken, realmId, `/invoice/${encodeURIComponent(qid)}?minorversion=70`),
       qboFetch(accessToken, realmId, `/companyinfo/${encodeURIComponent(realmId)}?minorversion=70`).catch(() => null),

@@ -747,6 +747,7 @@ export default function BikeDetailView({
                         />
                       </div>
                     </div>
+                    <p className="text-xs text-muted-foreground">Changing the sale price also updates unpaid sale invoices. Paid invoices stay unchanged.</p>
                     <div className="flex gap-2">
                       <Button size="sm" onClick={savePrices} disabled={savingPrices}>
                         {savingPrices && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}

@@ -21,12 +21,12 @@ async function pdfWith(accessToken: string, realmId: string, id: string) {
 }
 
 /** Downloads QuickBooks' PDF for an invoice as base64. Throws with the QuickBooks status/body on failure. */
-export async function fetchQboInvoicePdf(supabase: Client, qboInvoiceId: string): Promise<string> {
-  let auth = await getQboAuth(supabase);
+export async function fetchQboInvoicePdf(supabase: Client, qboInvoiceId: string, businessId?: string): Promise<string> {
+  let auth = await getQboAuth(supabase, businessId);
   let res = await pdfWith(auth.accessToken, auth.realmId, qboInvoiceId);
   if (res.status === 401) {
-    await saveSettings(supabase, { access_token: undefined, access_token_expires_at: undefined });
-    auth = await getQboAuth(supabase);
+    await saveSettings(supabase, { access_token: undefined, access_token_expires_at: undefined }, true, businessId);
+    auth = await getQboAuth(supabase, businessId);
     res = await pdfWith(auth.accessToken, auth.realmId, qboInvoiceId);
   }
   if (!res.ok) {

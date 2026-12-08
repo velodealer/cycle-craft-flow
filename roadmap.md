@@ -76,3 +76,9 @@
 - [x] Credit eligible purchase VAT in export bike profit without reducing stored gross purchase cost twice
 - [x] Pass 14 VAT tests and phone/desktop simulated quote checks
 - [ ] Verify with a real signed-in quote/bike session (external Supabase cannot provide a testing session)
+
+## Automatic unpaid invoice prices
+- [ ] Recalculate unpaid sale invoices transactionally on all bike sale-price edits; preserve paid invoices, delivery, part exchange and VAT
+- [ ] Send price changes to connected accounting services with private event authentication and visible retries
+- [ ] Update BPS-INV-007210 to the saved bike price and verify the customer invoice
+- [ ] Run invoice-rule tests and browser checks

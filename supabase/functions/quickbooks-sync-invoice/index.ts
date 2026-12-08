@@ -17,6 +17,9 @@ import { taxCodeForScheme, exportTaxCode } from '../_shared/quickbooks-tax.ts';
 import { findOrCreateCustomer, findOrCreateItem } from '../_shared/quickbooks-names.ts';
 import { buildSaleInvoiceLines, buildPartStockOutLines } from '../_shared/quickbooks-lines.ts';
 import { assertTenantRow } from '../_shared/tenant.ts';
+import { isScheduledCall } from '../_shared/scheduled.ts';
+import { canUpdateInvoicePrice, isInvoicePriceSync, qboInvoicePaid } from '../_shared/invoice-price-sync.ts';
+import { z } from 'npm:zod@3';
 
 /** QuickBooks 610 "Object Not Found" — deleted, inactive or wrong-type stored ID. */
 function isStaleRefError(e: unknown) {
@@ -39,7 +42,8 @@ Deno.serve(async (req) => {
   // Server-to-server calls (eBay order sync) authenticate with the service key.
   const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
   const isService = !!serviceKey && req.headers.get('Authorization') === `Bearer ${serviceKey}`;
-  if (!isService) {
+  const scheduled = await isScheduledCall(req, supabase);
+  if (!isService && !scheduled) {
     try {
       await requireUser(req, supabase);
     } catch (e) {
@@ -48,12 +52,19 @@ Deno.serve(async (req) => {
   }
 
   let invoiceId: string | undefined;
+  let businessId: string | undefined;
+  let priceSync = false;
   try {
-    const body = await req.json().catch(() => ({}));
-    invoiceId = typeof body.invoice_id === 'string' ? body.invoice_id : undefined;
-    try { await assertTenantRow(supabase, req, 'invoices', invoiceId); } catch (e) { return new Response(JSON.stringify({ error: (e as Error).message }), { status: (e as { status?: number }).status ?? 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }); }
+    const parsed = z.object({ invoice_id: z.string().uuid(), force_fresh: z.boolean().optional(), price_sync: z.boolean().optional() }).safeParse(await req.json().catch(() => null));
+    if (!parsed.success) return json({ error: parsed.error.flatten() }, 400);
+    const body = parsed.data;
+    // The private event token authorises price refreshes only, not general posting.
+    if (scheduled && (body.price_sync !== true || body.force_fresh)) return json({ error: 'Invalid price update event' }, 403);
+    invoiceId = body.invoice_id;
+    if (!scheduled) {
+      try { await assertTenantRow(supabase, req, 'invoices', invoiceId); } catch (e) { return json({ error: (e as Error).message }, (e as { status?: number }).status ?? 403); }
+    }
     const forceFresh = body.force_fresh === true;
-    if (!invoiceId) return json({ error: 'invoice_id is required' }, 400);
 
     const { data: invoice, error: invError } = await supabase
       .from('invoices')
@@ -62,24 +73,28 @@ Deno.serve(async (req) => {
       .maybeSingle();
     if (invError) throw new Error(invError.message);
     if (!invoice) return json({ error: 'Invoice not found' }, 404);
+    businessId = invoice.business_id;
+    priceSync = isInvoicePriceSync(invoice, body.price_sync === true);
+    if (priceSync && !canUpdateInvoicePrice(invoice)) return json({ ok: true, skipped: 'Paid or cancelled invoice left unchanged' });
+    if (priceSync && forceFresh) return json({ error: 'Price updates cannot create a fresh invoice' }, 409);
 
     const bike: any = invoice.bikes;
     const part: any = invoice.parts;
     let customer: any = invoice.external_owners;
 
-    const { accessToken, realmId, settings } = await getQboAuth(supabase);
+    const { accessToken, realmId, settings } = await getQboAuth(supabase, businessId);
     const accounts = ((settings as QboSettings).accounts ?? {});
     if (!accounts.sales || !accounts.stock || !accounts.cogs) {
       throw new Error('QuickBooks account mapping is incomplete (Sales, Stock and COGS accounts are required)');
     }
     // The company's QuickBooks version may have changed since the last sync.
-    const capabilities = await ensureCapabilities(supabase, settings as QboSettings);
+    const capabilities = await ensureCapabilities(supabase, settings as QboSettings, false, businessId);
     requireCapability(capabilities, { journalEntries: true, accounts: ['sales', 'stock', 'cogs'] });
 
 
     // A business can tell us it is not VAT registered — then nothing carries VAT.
     let vatRegistered = true;
-    const businessId = (invoice as any).business_id ?? bike?.business_id ?? null;
+    businessId = (invoice as any).business_id ?? bike?.business_id ?? undefined;
     if (businessId) {
       const { data: vatSetting, error: vatErr } = await supabase
         .from('app_settings')
@@ -202,6 +217,8 @@ Deno.serve(async (req) => {
 
     if (invoice.quickbooks_invoice_id && !forceFresh) {
       const existing = await readExisting(`/invoice/${invoice.quickbooks_invoice_id}?minorversion=70`);
+      if (priceSync && (!existing?.Invoice || existing.Invoice.status === 'Deleted')) throw new Error('The existing QuickBooks invoice is missing; no replacement was created');
+      if (priceSync && qboInvoicePaid(existing?.Invoice ?? {})) throw new Error('QuickBooks has recorded full payment; its paid invoice was left unchanged');
       if (existing?.Invoice && existing.Invoice.status !== 'Deleted') {
         invoicePayload.Id = existing.Invoice.Id;
         invoicePayload.SyncToken = existing.Invoice.SyncToken;
@@ -287,12 +304,18 @@ Deno.serve(async (req) => {
       journalId = journalResult?.JournalEntry?.Id ?? journalId;
     }
 
-    const { error: recErr } = await supabase.from('invoices').update({
+    let recordQuery = supabase.from('invoices').update({
       quickbooks_invoice_id: qbInvoiceId,
       quickbooks_journal_id: journalId,
       sync_status: 'synced',
       sync_error: null,
     }).eq('id', invoiceId);
+    if (priceSync) recordQuery = recordQuery.eq('sale_gross', invoice.sale_gross);
+    const { data: recorded, error: recErr } = await recordQuery.select('id');
+    if (!recErr && !recorded?.length) {
+      await supabase.rpc('enqueue_invoice_price_sync', { _invoice: invoiceId });
+      return json({ ok: true, queued: 'A newer price will be sent next' });
+    }
     if (recErr) {
       console.error(`POSTED BUT NOT RECORDED: QuickBooks invoice ${qbInvoiceId} / journal ${journalId} for ${invoiceId}: ${recErr.message}`);
       return json({ error: `Posted to QuickBooks (invoice ${qbInvoiceId}) but VeloDealer could not record it: ${recErr.message}. Do not re-sync.`, posted: true }, 500);
@@ -300,14 +323,14 @@ Deno.serve(async (req) => {
 
     return json({ ok: true, quickbooks_invoice_id: qbInvoiceId, quickbooks_journal_id: journalId, margin_vat: marginVat });
   } catch (e) {
-    let message = (e as Error).message;
+    let message = (priceSync ? 'Invoice price update: ' : '') + (e as Error).message;
     console.error('quickbooks-sync-invoice error', message);
     // A feature or account the company no longer has: hold the posting rather
     // than failing it, and re-read what this QuickBooks version supports.
     let pending = e instanceof QboFeatureUnavailable;
     if (!pending && isFeatureFault(message)) {
       pending = true;
-      await refreshCapabilities(supabase).catch(() => null);
+      await refreshCapabilities(supabase, businessId).catch(() => null);
       message =
         'This posting is waiting on QuickBooks: the company\'s current QuickBooks version rejected part of it. ' +
         'Check Settings → Integrations → QuickBooks for the feature or account that is missing, then retry. ' +

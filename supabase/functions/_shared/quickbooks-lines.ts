@@ -22,7 +22,7 @@ export interface SaleLineInput {
   saleGross: number;
   description: string;
   saleItemRef: string;
-  saleTaxCode: string;
+  saleTaxCode?: string;
   /** Delivery charged to the customer; omitted or 0 when absorbed as a cost. */
   deliveryCharge?: number;
   deliveryItemRef?: string;
