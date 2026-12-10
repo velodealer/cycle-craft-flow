@@ -1,8 +1,9 @@
 import { supabase } from '@/integrations/supabase/client';
-import type { Agreement, publicBike } from '../../supabase/functions/_shared/consignment';
+import type { Agreement, publicBike, publicFault } from '../../supabase/functions/_shared/consignment';
 export { portalStage } from '../../supabase/functions/_shared/consignment';
 export type { Agreement };
-export type ConsignorBike = ReturnType<typeof publicBike>;
+export type PortalFault = ReturnType<typeof publicFault>;
+export type ConsignorBike = ReturnType<typeof publicBike> & { faults?: PortalFault[] };
 export type PortalData = { owner: { name: string }; dealer: { name: string; email: string | null }; bikes: ConsignorBike[]; portal?: { token: string; enabled: boolean } | null };
 export async function portalRequest<T = PortalData>(body: Record<string, unknown>): Promise<T> {
   const { data, error } = await supabase.functions.invoke('consignor-portal', { body });

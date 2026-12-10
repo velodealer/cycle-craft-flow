@@ -31,4 +31,12 @@ export function portalStage(status: string, paid: boolean) {
   if (['photos', 'ready'].includes(status)) return 2;
   if (['cleaning', 'inspection', 'pending_approval', 'repair'].includes(status)) return 1;
   return 0;
+}/** Customer-safe view of an inspection fault: what's wrong, estimated cost, and whether it needs a decision. */
+export function publicFault(f: Record<string, any>) {
+  return {
+    id: f.id, title: f.title, description: f.description ?? null, component: f.component ?? null, severity: f.severity ?? null,
+    estimated_cost: Math.round((Number(f.parts_cost || 0) + Number(f.labour_cost || 0)) * 100) / 100,
+    status: String(f.status), decision_note: f.decision_note ?? null, decided_at: f.decided_at ?? null,
+    needs_decision: f.status === 'reported',
+  };
 }

@@ -99,6 +99,19 @@ export function faultsEmail(bike: any, faults: any[], appUrl: string) {
   };
 }
 
+export function consignorFaultsEmail(bike: any, faults: any[], ownerName: string, dealerName: string, portalUrl: string) {
+  const name = [bike?.year, bike?.make, bike?.model].filter(Boolean).join(' ') || bike?.reference || 'your bike';
+  const list = faults.map((f) => {
+    const cost = Number(f.parts_cost || 0) + Number(f.labour_cost || 0);
+    return `<li style="margin-bottom:8px;font-size:14px"><strong>${escapeHtml(f.component ? `${f.component} — ${f.title}` : f.title || 'Issue')}</strong>${cost ? ` — estimated ${escapeHtml(money(cost))}` : ''}${f.description ? `<br><span style="color:#555">${escapeHtml(f.description)}</span>` : ''}</li>`;
+  }).join('');
+  const body = `<p style="font-size:14px;margin:0 0 12px">Hi ${escapeHtml(ownerName || 'there')},</p><p style="font-size:14px;margin:0 0 12px">${escapeHtml(dealerName)} has inspected ${escapeHtml(name)} and found ${faults.length} issue${faults.length === 1 ? '' : 's'} that need${faults.length === 1 ? 's' : ''} your approval before any work is done.</p><ul style="padding-left:18px;margin:16px 0">${list}</ul><p style="font-size:14px;margin:0">Open your portal to approve or decline each repair.</p>`;
+  return {
+    subject: `Approval needed: inspection issues on your ${name}`,
+    html: layout('Repairs need your approval', body, 'Review repairs', portalUrl),
+  };
+}
+
 export function logisticsEmail(opts: {
   bike: any;
   direction: string;

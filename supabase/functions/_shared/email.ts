@@ -225,6 +225,7 @@ export async function notifyFaultsAwaitingApproval(
     const settings = await loadEmailSettings(supabase, businessId);
     const { subject, html } = faultsEmail(bike ?? { id: bikeId }, pending, appUrl(settings));
     await sendNotification(supabase, 'faults_awaiting_approval', subject, html, businessId);
+    await notifyConsignorFaults(supabase, bike, pending, appUrl(settings));
   } catch (e) {
     console.error('email: fault notification failed', (e as Error).message);
   }
@@ -249,5 +250,33 @@ export async function notifyLogistics(
     await sendNotification(supabase, 'logistics_update', subject, html, businessId);
   } catch (e) {
     console.error('email: logistics notification failed', (e as Error).message);
+  }
+}
+
+/** Emails the consignor of a consignment bike a link to approve newly raised repairs. Never throws. */
+async function notifyConsignorFaults(supabase: Client, bike: any, faults: any[], baseUrl: string): Promise<void> {
+  try {
+    if (!bike?.id || !bike.business_id) return;
+    const { data: full } = await supabase.from('bikes').select('source, external_owner_id, year, make, model, reference').eq('id', bike.id).maybeSingle();
+    if (!full || (full as any).source !== 'customer_consignment' || !(full as any).external_owner_id) return;
+    const ownerId = (full as any).external_owner_id;
+    const { data: owner } = await supabase.from('external_owners').select('name, email').eq('id', ownerId).eq('business_id', bike.business_id).maybeSingle();
+    const to = String((owner as any)?.email ?? '').trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) return;
+    let { data: portal } = await supabase.from('consignment_portals').select('token, enabled').eq('owner_id', ownerId).eq('business_id', bike.business_id).maybeSingle();
+    if (!portal || !(portal as any).enabled) {
+      // A consignor without a live link gets one, so the email can always be acted on.
+      const token = Array.from(crypto.getRandomValues(new Uint8Array(32)), (x) => x.toString(16).padStart(2, '0')).join('');
+      const { data } = await supabase.from('consignment_portals').upsert({ owner_id: ownerId, business_id: bike.business_id, token, enabled: true }, { onConflict: 'owner_id' }).select('token, enabled').single();
+      portal = data;
+    }
+    if (!(portal as any)?.token) return;
+    const { data: business } = await supabase.from('businesses').select('name').eq('id', bike.business_id).maybeSingle();
+    const { consignorFaultsEmail } = await import('./email-templates.ts');
+    const { subject, html } = consignorFaultsEmail({ ...full, id: bike.id }, faults, (owner as any)?.name ?? '', (business as any)?.name ?? 'Your dealership', `${baseUrl.replace(/\/$/, '')}/c/${(portal as any).token}`);
+    const result = await sendDirect(supabase, to, subject, html);
+    if (!result.sent) console.error('email: consignor fault email not sent', result.reason);
+  } catch (e) {
+    console.error('email: consignor fault email failed', (e as Error).message);
   }
 }

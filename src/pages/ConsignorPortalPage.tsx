@@ -1,13 +1,41 @@
 import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { Textarea } from '@/components/ui/textarea';
+import { toast } from '@/hooks/use-toast';
 import { Bike, Check, ChevronLeft, ChevronRight, ExternalLink, Mail, RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { portalMoney, portalRequest, portalStage, type ConsignorBike } from '@/lib/consignmentPortal';
+import { portalMoney, portalRequest, portalStage, type ConsignorBike, type PortalFault } from '@/lib/consignmentPortal';
 
+const FAULT_LABEL: Record<string, string> = { reported: 'Awaiting your approval', approved: 'Approved', declined: 'Declined', awaiting_part: 'Waiting for part', repaired: 'Repaired' };
+function FaultRow({ fault, token }: { fault: PortalFault; token: string }) {
+  const qc = useQueryClient();
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState<'approved' | 'declined' | null>(null);
+  const decide = async (decision: 'approved' | 'declined') => {
+    setBusy(decision);
+    try {
+      const data = await portalRequest({ action: 'decide', token, fault_id: fault.id, decision, note: note.trim() || undefined });
+      qc.setQueryData(['consignor-portal', token], data);
+      toast({ title: decision === 'approved' ? 'Repair approved' : 'Repair declined', description: 'Your dealership has been updated.' });
+    } catch (e: any) {
+      toast({ title: 'Could not save your decision', description: e.message, variant: 'destructive' });
+    } finally { setBusy(null); }
+  };
+  return <li className="py-4 space-y-2">
+    <div className="flex flex-wrap items-start justify-between gap-2"><div className="min-w-0"><p className="font-medium break-words">{fault.component ? `${fault.component} — ${fault.title}` : fault.title}</p>{fault.severity && <p className="text-xs capitalize text-muted-foreground">{fault.severity}</p>}</div><Badge variant={fault.needs_decision ? 'destructive' : 'outline'}>{FAULT_LABEL[fault.status] ?? fault.status}</Badge></div>
+    {fault.description && <p className="text-sm text-muted-foreground break-words">{fault.description}</p>}
+    <p className="text-sm">Estimated cost: <span className="font-medium tabular-nums">{portalMoney(fault.estimated_cost)}</span></p>
+    {fault.decision_note && !fault.needs_decision && <p className="text-sm text-muted-foreground break-words">Note: {fault.decision_note}</p>}
+    {fault.needs_decision && <div className="space-y-2 pt-1">
+      <Textarea aria-label={`Note for ${fault.title}`} placeholder="Add a note for your dealership (optional)" value={note} maxLength={1000} onChange={(e) => setNote(e.target.value)} className="min-h-[60px]" />
+      <div className="flex gap-2"><Button size="sm" disabled={!!busy} onClick={() => decide('approved')}><Check className="mr-1 h-4 w-4" />{busy === 'approved' ? 'Saving…' : 'Approve repair'}</Button><Button size="sm" variant="outline" disabled={!!busy} onClick={() => decide('declined')}>{busy === 'declined' ? 'Saving…' : 'Decline repair'}</Button></div>
+    </div>}
+  </li>;
+}
 const steps = ['Received', 'Preparation', 'Photography', 'Listed', 'Sold', 'Paid out'];
-function BikeSection({ bike }: { bike: ConsignorBike }) {
+function BikeSection({ bike, token }: { bike: ConsignorBike; token: string }) {
   const [image, setImage] = useState(0);
   const photos = (bike.photos as string[]).filter(url => { try { return new URL(url).protocol === 'https:'; } catch { return false; } });
   const stage = portalStage(bike.status, !!bike.agreement?.paid_at);
@@ -21,6 +49,7 @@ function BikeSection({ bike }: { bike: ConsignorBike }) {
         {!!bike.links.length && <div className="flex flex-wrap gap-2">{bike.links.map(link => <Button key={link.label} variant="outline" asChild><a href={link.url} target="_blank" rel="noopener noreferrer"><ExternalLink className="mr-2 h-4 w-4" />View on {link.label}</a></Button>)}</div>}
       </div>
       <div className="min-w-0 space-y-6">
+        {!!bike.faults?.length && <section id={`repairs-${bike.id}`}><h3 className="font-display text-lg font-semibold mb-1">Inspection findings & repairs</h3>{bike.faults.some(f => f.needs_decision) && <p className="text-sm text-muted-foreground">Please approve or decline each repair below. No work starts until you decide.</p>}<ul className="divide-y divide-border">{bike.faults.map(f => <FaultRow key={f.id} fault={f} token={token} />)}</ul></section>}
         <section><h3 className="font-display text-lg font-semibold mb-3">Your agreement & payout</h3><dl className="space-y-3 text-sm">
           <div className="flex justify-between gap-3"><dt className="text-muted-foreground">Agreed reserve</dt><dd className="font-medium tabular-nums">{portalMoney(bike.agreement?.reserve_price)}</dd></div>
           <div className="flex justify-between gap-3"><dt className="text-muted-foreground">Current asking price</dt><dd className="font-medium tabular-nums">{bike.asking_price == null ? 'Not set' : portalMoney(bike.asking_price)}</dd></div>
@@ -46,9 +75,9 @@ export default function ConsignorPortalPage() {
   }, []);
   return <main className="min-h-screen bg-background text-foreground"><header className="border-b border-border"><div className="max-w-6xl mx-auto px-5 py-5 flex items-center gap-3"><Bike className="h-6 w-6 text-primary" /><span className="font-display text-xl font-semibold">{data?.dealer.name ?? 'VeloDealer'}</span></div></header><div className="max-w-6xl mx-auto px-5 py-8">
     {isLoading ? <p className="text-muted-foreground">Loading your bikes…</p> : error ? <section className="py-12 space-y-4"><h1 className="font-display text-2xl font-semibold">Portal unavailable</h1><p className="text-muted-foreground">This link may have been disabled or replaced. Please contact your dealership for a current link.</p><Button variant="outline" onClick={() => refetch()} disabled={isFetching}><RefreshCw className="h-4 w-4 mr-2" />Try again</Button></section> : data && <>
-      <div className="flex flex-wrap items-start justify-between gap-4"><div><p className="text-sm text-muted-foreground mb-2">Welcome, {data.owner.name}</p><h1 className="font-display text-3xl font-semibold">Your consignment bikes</h1><p className="mt-2 text-sm text-muted-foreground">{data.bikes.length} bike{data.bikes.length === 1 ? '' : 's'} · {data.bikes.filter(b => !!b.agreement?.paid_at).length} paid out</p></div><div className="flex gap-2"><Button size="icon" variant="outline" aria-label="Refresh bike updates" title="Refresh bike updates" disabled={isFetching} onClick={() => refetch()}><RefreshCw className={`h-4 w-4 ${isFetching ? 'animate-spin' : ''}`} /></Button>{data.dealer.email && <Button variant="outline" asChild><a href={`mailto:${data.dealer.email}`}><Mail className="h-4 w-4 mr-2" />Contact dealership</a></Button>}</div></div>
+      <div className="flex flex-wrap items-start justify-between gap-4"><div><p className="text-sm text-muted-foreground mb-2">Welcome, {data.owner.name}</p><h1 className="font-display text-3xl font-semibold">Your consignment bikes</h1><p className="mt-2 text-sm text-muted-foreground">{data.bikes.length} bike{data.bikes.length === 1 ? '' : 's'} · {data.bikes.filter(b => !!b.agreement?.paid_at).length} paid out</p>{(() => { const n = data.bikes.reduce((c, b) => c + (b.faults?.filter(f => f.needs_decision).length ?? 0), 0); return n ? <p className="mt-2 text-sm font-medium text-destructive">{n} repair{n === 1 ? '' : 's'} awaiting your approval</p> : null; })()}</div><div className="flex gap-2"><Button size="icon" variant="outline" aria-label="Refresh bike updates" title="Refresh bike updates" disabled={isFetching} onClick={() => refetch()}><RefreshCw className={`h-4 w-4 ${isFetching ? 'animate-spin' : ''}`} /></Button>{data.dealer.email && <Button variant="outline" asChild><a href={`mailto:${data.dealer.email}`}><Mail className="h-4 w-4 mr-2" />Contact dealership</a></Button>}</div></div>
       {!data.bikes.length && <p className="py-12 text-muted-foreground">No consignment bikes are currently assigned to you.</p>}
-      {data.bikes.map(bike => <BikeSection bike={bike} key={bike.id} />)}
+      {data.bikes.map(bike => <BikeSection bike={bike} token={token!} key={bike.id} />)}
     </>}
   </div><footer className="border-t border-border px-5 py-6 text-center text-xs text-muted-foreground">VeloDealer · Consignor portal</footer></main>;
 }
