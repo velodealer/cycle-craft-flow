@@ -6,6 +6,7 @@ import { bikeRef } from '@/lib/bikeReference';
 import { useState, useEffect, useMemo } from 'react';
 import { fetchAllRows } from '@/lib/fetchAll';
 import { bikeStatusFilter, DEFAULT_BIKE_STATUS_FILTER } from '@/lib/bikeStockFilter';
+import { bikeOwnershipSummary } from '@/lib/bikeOwnershipSummary';
 import { useSearchParams } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
@@ -178,6 +179,8 @@ export default function BikeList({ onEdit, onAdd }: BikeListProps) {
     return matchesSearch && matchesLocation && matchesSize;
   });
 
+  const ownershipSummary = bikeOwnershipSummary(filteredBikes);
+  const formatValue = (value: number) => new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP' }).format(value);
   const pageCount = Math.max(1, Math.ceil(filteredBikes.length / PAGE_SIZE));
   const currentPage = Math.min(page, pageCount);
   const visibleBikes = filteredBikes.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
@@ -219,6 +222,20 @@ export default function BikeList({ onEdit, onAdd }: BikeListProps) {
         </div>
       </CardHeader>
       <CardContent>
+        <section aria-label="Bike ownership summary" className="mb-6 space-y-2">
+          <div className="grid gap-3 sm:grid-cols-3">
+            {ownershipSummary.map((group) => (
+              <section key={group.source} aria-label={group.label} className="rounded-lg border bg-muted/30 p-4">
+                <h3 className="text-sm font-medium text-muted-foreground">{group.label}</h3>
+                <p className="mt-2 text-2xl font-semibold tabular-nums">{group.count} <span className="text-sm font-normal text-muted-foreground">{group.count === 1 ? 'bike' : 'bikes'}</span></p>
+                <p className="mt-1 text-lg font-semibold tabular-nums">{formatValue(group.value)}</p>
+                <p className="text-xs text-muted-foreground">Total asking value</p>
+                {group.unpricedCount > 0 && <p className="mt-2 text-xs text-muted-foreground">{group.unpricedCount} {group.unpricedCount === 1 ? 'bike has' : 'bikes have'} no asking price</p>}
+              </section>
+            ))}
+          </div>
+          <p className="text-xs text-muted-foreground">Totals cover all bikes matching your filters, across every page.</p>
+        </section>
         <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-6">
           <div className="relative sm:col-span-2 xl:col-span-2">
             <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
