@@ -5,6 +5,8 @@ import { useLabelSelection } from '@/hooks/useLabelSelection';
 import { bikeRef } from '@/lib/bikeReference';
 import { useState, useEffect, useMemo } from 'react';
 import { fetchAllRows } from '@/lib/fetchAll';
+import { bikeStatusFilter, DEFAULT_BIKE_STATUS_FILTER } from '@/lib/bikeStockFilter';
+import { useSearchParams } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -81,7 +83,13 @@ export default function BikeList({ onEdit, onAdd }: BikeListProps) {
   const [loading, setLoading] = useState(true);
   const [searchInput, setSearchInput] = useState('');
   const searchTerm = useDebounce(searchInput, 200);
-  const [statusFilter, setStatusFilter] = useState('all');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const statusFilter = searchParams.get('status') || DEFAULT_BIKE_STATUS_FILTER;
+  const setStatusFilter = (status: string) => setSearchParams((previous) => {
+    const next = new URLSearchParams(previous);
+    next.set('status', status);
+    return next;
+  });
   const [sourceFilter, setSourceFilter] = useState('all');
   const [locationFilter, setLocationFilter] = useState('all');
   const [sizeFilter, setSizeFilter] = useState('all');
@@ -96,7 +104,9 @@ export default function BikeList({ onEdit, onAdd }: BikeListProps) {
           .select('id, reference, make, model, year, status, source, asking_price, sale_price, created_at, photos, storage_bay_id, frame_number, serial_number, size')
           .order('created_at', { ascending: false })
           .order('id');
-        if (statusFilter !== 'all') query = query.eq('status', statusFilter as any);
+        const filter = bikeStatusFilter(statusFilter);
+        if (filter.unsoldOnly) query = query.is('sold_at', null).not('status', 'in', filter.excludedStatuses!);
+        if (filter.exactStatus) query = query.eq('status', filter.exactStatus as any);
         if (sourceFilter !== 'all') query = query.eq('source', sourceFilter as any);
         return query.range(from, to) as any;
       });
