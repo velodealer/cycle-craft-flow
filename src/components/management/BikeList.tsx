@@ -33,6 +33,8 @@ interface Bike {
   status: string;
   source: string;
   asking_price: number | null;
+  purchase_price: number | null;
+  purchase_cost: number | null;
   sale_price: number | null;
   created_at: string;
   photos: string[] | null;
@@ -102,7 +104,7 @@ export default function BikeList({ onEdit, onAdd }: BikeListProps) {
       const data = await fetchAllRows<Bike>((from, to) => {
         let query = supabase
           .from('bikes')
-          .select('id, reference, make, model, year, status, source, asking_price, sale_price, created_at, photos, storage_bay_id, frame_number, serial_number, size')
+          .select('id, reference, make, model, year, status, source, asking_price, purchase_price, purchase_cost, sale_price, created_at, photos, storage_bay_id, frame_number, serial_number, size')
           .order('created_at', { ascending: false })
           .order('id');
         const filter = bikeStatusFilter(statusFilter);
@@ -228,8 +230,17 @@ export default function BikeList({ onEdit, onAdd }: BikeListProps) {
               <section key={group.source} aria-label={group.label} className="rounded-lg border bg-muted/30 p-4">
                 <h3 className="text-sm font-medium text-muted-foreground">{group.label}</h3>
                 <p className="mt-2 text-2xl font-semibold tabular-nums">{group.count} <span className="text-sm font-normal text-muted-foreground">{group.count === 1 ? 'bike' : 'bikes'}</span></p>
-                <p className="mt-1 text-lg font-semibold tabular-nums">{formatValue(group.value)}</p>
-                <p className="text-xs text-muted-foreground">Total asking value</p>
+                <dl className="mt-3 space-y-2">
+                  <div>
+                    <dt className="text-xs text-muted-foreground">Total purchase cost</dt>
+                    <dd className="text-lg font-semibold tabular-nums">{formatValue(group.purchaseValue)}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-xs text-muted-foreground">Total asking value</dt>
+                    <dd className="text-lg font-semibold tabular-nums">{formatValue(group.value)}</dd>
+                  </div>
+                </dl>
+                {group.missingPurchaseCount > 0 && <p className="mt-2 text-xs text-muted-foreground">{group.missingPurchaseCount} {group.missingPurchaseCount === 1 ? 'bike has' : 'bikes have'} no purchase cost</p>}
                 {group.unpricedCount > 0 && <p className="mt-2 text-xs text-muted-foreground">{group.unpricedCount} {group.unpricedCount === 1 ? 'bike has' : 'bikes have'} no asking price</p>}
               </section>
             ))}

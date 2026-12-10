@@ -27,3 +27,24 @@ Deno.test('totals include more than one page of bikes', () => {
   assertEquals(result[2].count, 30);
   assertEquals(result[2].value, 3000);
 });
+
+Deno.test('purchase totals use acquisition price with cost-basis fallback, not asking value', () => {
+  const result = bikeOwnershipSummary([
+    { source: 'owned', asking_price: 2000, purchase_price: 1000.10, purchase_cost: 9999 },
+    { source: 'owned', asking_price: 3000, purchase_price: 2000.20 },
+    { source: 'customer_consignment', asking_price: 4000, purchase_price: 2500 },
+    { source: 'investor', asking_price: 5000, purchase_price: null, purchase_cost: 3500 },
+  ]);
+  assertEquals(result.map((group) => group.purchaseValue), [3000.30, 2500, 3500]);
+  assertEquals(result.map((group) => group.value), [5000, 4000, 5000]);
+});
+
+Deno.test('missing acquisition prices are flagged and zero does not fall back to another cost', () => {
+  const result = bikeOwnershipSummary([
+    { source: 'owned', asking_price: 100, purchase_price: 0, purchase_cost: 50 },
+    { source: 'owned', asking_price: 200, purchase_price: null, purchase_cost: null },
+  ]);
+  assertEquals(result[0].purchaseValue, 0);
+  assertEquals(result[0].missingPurchaseCount, 1);
+  assertEquals(result[0].count, 2);
+});
