@@ -1122,6 +1122,68 @@ export type Database = {
           },
         ]
       }
+      consignor_spec_submissions: {
+        Row: {
+          bike_id: string
+          business_id: string
+          created_at: string
+          id: string
+          items: NonNullable<Json>
+          owner_id: string
+          reviewed_at: string | null
+          status: string
+          submitted_at: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          bike_id: string
+          business_id: string
+          created_at?: string
+          id?: string
+          items?: NonNullable<Json>
+          owner_id: string
+          reviewed_at?: string | null
+          status?: string
+          submitted_at?: string
+          updated_at?: string
+        }
+        Update: {
+          bike_id?: string
+          business_id?: string
+          created_at?: string
+          id?: string
+          items?: NonNullable<Json>
+          owner_id?: string
+          reviewed_at?: string | null
+          status?: string
+          submitted_at?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "consignor_spec_submissions_bike_id_fkey"
+            columns: ["bike_id"]
+            isOneToOne: true
+            referencedRelation: "bikes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "consignor_spec_submissions_business_id_fkey"
+            columns: ["business_id"]
+            isOneToOne: false
+            referencedRelation: "businesses"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "consignor_spec_submissions_owner_id_fkey"
+            columns: ["owner_id"]
+            isOneToOne: false
+            referencedRelation: "external_owners"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       cycle_courier_connections: {
         Row: {
           access_token: string | null

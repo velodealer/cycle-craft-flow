@@ -6,7 +6,8 @@ import { toast } from '@/hooks/use-toast';
 import { Bike, Check, ChevronLeft, ChevronRight, ExternalLink, Mail, RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { portalMoney, portalRequest, portalStage, type ConsignorBike, type PortalFault } from '@/lib/consignmentPortal';
+import { Input } from '@/components/ui/input';
+import { portalMoney, portalRequest, portalStage, type ConsignorBike, type PortalFault, type PortalSlot, type SpecItem } from '@/lib/consignmentPortal';
 
 const FAULT_LABEL: Record<string, string> = { reported: 'Awaiting your approval', approved: 'Approved', declined: 'Declined', awaiting_part: 'Waiting for part', repaired: 'Repaired' };
 function FaultRow({ fault, token }: { fault: PortalFault; token: string }) {
@@ -34,8 +35,42 @@ function FaultRow({ fault, token }: { fault: PortalFault; token: string }) {
     </div>}
   </li>;
 }
+function SpecEditor({ bike, token, slots }: { bike: ConsignorBike; token: string; slots: PortalSlot[] }) {
+  const qc = useQueryClient();
+  const initial = (): SpecItem[] => bike.spec_submission?.status === 'pending' ? bike.spec_submission.items : (bike.spec_parts ?? []).filter(p => p.brand || p.model);
+  const [open, setOpen] = useState(false);
+  const [items, setItems] = useState<SpecItem[]>(initial);
+  const [busy, setBusy] = useState(false);
+  const sold = ['sold', 'collected', 'delivered'].includes(bike.status);
+  const label = (slot: string) => slots.find(s => s.slot === slot)?.label ?? slot.replace(/_/g, ' ');
+  const set = (i: number, patch: Partial<SpecItem>) => setItems(xs => xs.map((x, n) => n === i ? { ...x, ...patch } : x));
+  const unused = slots.filter(s => !items.some(i => i.slot === s.slot));
+  const save = async () => {
+    setBusy(true);
+    try {
+      const data = await portalRequest({ action: 'spec', token, bike_id: bike.id, items: items.filter(i => i.brand.trim() && i.model.trim()).map(i => ({ slot: i.slot, brand: i.brand.trim(), model: i.model.trim() })) });
+      qc.setQueryData(['consignor-portal', token], data); setOpen(false);
+      toast({ title: 'Spec sent to your dealership', description: 'They will check it before it goes on the listing.' });
+    } catch (e: any) { toast({ title: 'Could not send your spec', description: e.message, variant: 'destructive' }); }
+    finally { setBusy(false); }
+  };
+  if (sold) return null;
+  return <div className="space-y-3">
+    {bike.spec_submission?.status === 'pending' && !open && <p className="text-sm text-muted-foreground">Your spec was sent {new Date(bike.spec_submission.submitted_at).toLocaleDateString('en-GB')} and is waiting for your dealership to check it.</p>}
+    {!open ? <Button variant="outline" size="sm" onClick={() => { setItems(initial()); setOpen(true); }}>{bike.specs.length || bike.spec_submission ? 'Edit spec' : 'Add your bike’s spec'}</Button> : <div className="space-y-3">
+      {items.map((item, i) => <div key={item.slot} className="grid gap-2 sm:grid-cols-[9rem_1fr_1fr_auto] sm:items-center">
+        <span className="text-sm font-medium">{label(item.slot)}</span>
+        <Input aria-label={`${label(item.slot)} brand`} placeholder="Brand" maxLength={120} value={item.brand} onChange={e => set(i, { brand: e.target.value })} />
+        <Input aria-label={`${label(item.slot)} model`} placeholder="Model" maxLength={200} value={item.model} onChange={e => set(i, { model: e.target.value })} />
+        <Button variant="ghost" size="sm" aria-label={`Remove ${label(item.slot)}`} onClick={() => setItems(xs => xs.filter((_, n) => n !== i))}>Remove</Button>
+      </div>)}
+      {!!unused.length && <select aria-label="Add a part" className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm" value="" onChange={e => e.target.value && setItems(xs => [...xs, { slot: e.target.value, brand: '', model: '' }])}><option value="">+ Add a part…</option>{unused.map(s => <option key={s.slot} value={s.slot}>{s.label}</option>)}</select>}
+      <div className="flex gap-2"><Button size="sm" disabled={busy} onClick={save}>{busy ? 'Sending…' : 'Send to dealership'}</Button><Button size="sm" variant="outline" disabled={busy} onClick={() => setOpen(false)}>Cancel</Button></div>
+    </div>}
+  </div>;
+}
 const steps = ['Received', 'Preparation', 'Photography', 'Listed', 'Sold', 'Paid out'];
-function BikeSection({ bike, token }: { bike: ConsignorBike; token: string }) {
+function BikeSection({ bike, token, slots }: { bike: ConsignorBike; token: string; slots: PortalSlot[] }) {
   const [image, setImage] = useState(0);
   const photos = (bike.photos as string[]).filter(url => { try { return new URL(url).protocol === 'https:'; } catch { return false; } });
   const stage = portalStage(bike.status, !!bike.agreement?.paid_at);
@@ -59,7 +94,7 @@ function BikeSection({ bike, token }: { bike: ConsignorBike; token: string }) {
         </dl>{bike.agreement?.deduction_description && <p className="mt-3 text-sm text-muted-foreground break-words">{bike.agreement.deduction_description}</p>}
         <div className="mt-5 border-y border-border py-4"><p className="text-sm text-muted-foreground">{bike.agreement?.paid_at ? 'Paid to you' : 'Net payout due'}</p><p className="text-3xl font-semibold tabular-nums mt-1">{bike.payout ? portalMoney(bike.payout.net) : '—'}</p><p className="text-sm text-muted-foreground mt-2">{bike.agreement?.paid_at ? `Paid ${new Date(bike.agreement.paid_at).toLocaleDateString('en-GB')} · ${bike.agreement.payout_reference ?? ''}` : !bike.agreement ? 'Agreement pending' : stage < 4 ? 'Awaiting sale' : 'Awaiting dealership payout'}</p></div></section>
         <section><h3 className="font-display text-lg font-semibold mb-3">Bike details</h3><dl className="grid grid-cols-2 gap-4 text-sm">{[['Size', bike.size], ['Colour', bike.colour], ['Frame material', bike.frame_material], ['Condition', bike.condition], ['Frame number', bike.frame_number], ['Serial number', bike.serial_number]].filter(([, v]) => v).map(([label, value]) => <div key={label}><dt className="text-muted-foreground">{label}</dt><dd className="mt-1 break-words font-medium">{value}</dd></div>)}</dl></section>
-        {!!bike.specs.length && <section><h3 className="font-display text-lg font-semibold mb-3">Components</h3><dl className="divide-y divide-border text-sm">{bike.specs.map((spec, i) => <div key={i} className="py-2"><dt className="capitalize text-muted-foreground">{spec.category?.replace(/_/g, ' ')}</dt><dd className="mt-1 break-words">{spec.description}</dd></div>)}</dl></section>}
+        <section><h3 className="font-display text-lg font-semibold mb-3">Components</h3>{!!bike.specs.length && <dl className="divide-y divide-border text-sm mb-3">{bike.specs.map((spec, i) => <div key={i} className="py-2"><dt className="capitalize text-muted-foreground">{spec.category?.replace(/_/g, ' ')}</dt><dd className="mt-1 break-words">{spec.description}</dd></div>)}</dl>}<SpecEditor bike={bike} token={token} slots={slots} /></section>
       </div>
     </div>
   </article>;
@@ -77,7 +112,7 @@ export default function ConsignorPortalPage() {
     {isLoading ? <p className="text-muted-foreground">Loading your bikes…</p> : error ? <section className="py-12 space-y-4"><h1 className="font-display text-2xl font-semibold">Portal unavailable</h1><p className="text-muted-foreground">This link may have been disabled or replaced. Please contact your dealership for a current link.</p><Button variant="outline" onClick={() => refetch()} disabled={isFetching}><RefreshCw className="h-4 w-4 mr-2" />Try again</Button></section> : data && <>
       <div className="flex flex-wrap items-start justify-between gap-4"><div><p className="text-sm text-muted-foreground mb-2">Welcome, {data.owner.name}</p><h1 className="font-display text-3xl font-semibold">Your consignment bikes</h1><p className="mt-2 text-sm text-muted-foreground">{data.bikes.length} bike{data.bikes.length === 1 ? '' : 's'} · {data.bikes.filter(b => !!b.agreement?.paid_at).length} paid out</p>{(() => { const n = data.bikes.reduce((c, b) => c + (b.faults?.filter(f => f.needs_decision).length ?? 0), 0); return n ? <p className="mt-2 text-sm font-medium text-destructive">{n} repair{n === 1 ? '' : 's'} awaiting your approval</p> : null; })()}</div><div className="flex gap-2"><Button size="icon" variant="outline" aria-label="Refresh bike updates" title="Refresh bike updates" disabled={isFetching} onClick={() => refetch()}><RefreshCw className={`h-4 w-4 ${isFetching ? 'animate-spin' : ''}`} /></Button>{data.dealer.email && <Button variant="outline" asChild><a href={`mailto:${data.dealer.email}`}><Mail className="h-4 w-4 mr-2" />Contact dealership</a></Button>}</div></div>
       {!data.bikes.length && <p className="py-12 text-muted-foreground">No consignment bikes are currently assigned to you.</p>}
-      {data.bikes.map(bike => <BikeSection bike={bike} token={token!} key={bike.id} />)}
+      {data.bikes.map(bike => <BikeSection bike={bike} token={token!} slots={data.slots ?? []} key={bike.id} />)}
     </>}
   </div><footer className="border-t border-border px-5 py-6 text-center text-xs text-muted-foreground">VeloDealer · Consignor portal</footer></main>;
 }

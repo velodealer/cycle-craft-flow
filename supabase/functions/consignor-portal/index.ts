@@ -17,6 +17,8 @@ const Input = z.discriminatedUnion('action', [
     deduction_description: z.string().max(1000), public_update: z.string().max(4000),
   }) }),
   z.object({ action: z.literal('decide'), token: z.string().regex(/^[a-f0-9]{64}$/), fault_id: z.string().uuid(), decision: z.enum(['approved', 'declined']), note: z.string().trim().max(1000).optional() }),
+  z.object({ action: z.literal('spec'), token: z.string().regex(/^[a-f0-9]{64}$/), bike_id: z.string().uuid(), items: z.array(z.object({ slot: z.string().regex(/^[a-z_]{2,40}$/), brand: z.string().trim().min(1).max(120), model: z.string().trim().min(1).max(200) })).max(60) }),
+  z.object({ action: z.literal('spec_review'), bike_id: z.string().uuid(), mode: z.enum(['applied', 'dismissed']) }),
   z.object({ action: z.literal('pay'), bike_id: z.string().uuid(), reference: z.string().trim().min(1).max(200) }),
 ]);
 const bikeFields = 'id,business_id,external_owner_id,source,reference,make,model,year,size,colour,condition,frame_number,serial_number,frame_material,status,intake_date,sold_at,asking_price,sale_price,listing_photos';
@@ -34,7 +36,7 @@ Deno.serve(async req => {
   try {
     const p = input.data;
     let ownerId: string; let businessId: string;
-    if (p.action === 'view' || p.action === 'decide') {
+    if (p.action === 'view' || p.action === 'decide' || p.action === 'spec') {
       const portal = checked(await db.from('consignment_portals').select('owner_id,business_id').eq('token', p.token).eq('enabled', true).maybeSingle());
       if (!portal) return reply({ error: 'Portal link unavailable' }, 404);
       ownerId = portal.owner_id; businessId = portal.business_id;
@@ -77,6 +79,17 @@ Deno.serve(async req => {
       if (fault.status !== 'reported') return reply({ error: 'This repair has already been decided' }, 409);
       await applyFaultDecision(db, fault, p.decision, p.note || undefined, `${owner.name} (consignor)`, null);
     }
+    if (p.action === 'spec') {
+      const bike = checked(await db.from('bikes').select('external_owner_id,source,status').eq('id', p.bike_id).eq('business_id', businessId).maybeSingle());
+      if (!bike || bike.external_owner_id !== ownerId || bike.source !== 'customer_consignment') return reply({ error: 'Bike not found' }, 404);
+      if (['sold', 'collected', 'delivered'].includes(bike.status)) return reply({ error: 'This bike has been sold, so its spec can no longer be changed' }, 409);
+      const slots = new Set((checked(await db.from('slot_categories').select('slot')) as any[]).map(r => r.slot));
+      const items = p.items.filter(i => slots.has(i.slot));
+      checked(await db.from('consignor_spec_submissions').upsert({ bike_id: p.bike_id, owner_id: ownerId, business_id: businessId, items, status: 'pending', submitted_at: new Date().toISOString(), reviewed_at: null }, { onConflict: 'bike_id' }));
+    }
+    if (p.action === 'spec_review') {
+      checked(await db.from('consignor_spec_submissions').update({ status: p.mode, reviewed_at: new Date().toISOString() }).eq('bike_id', p.bike_id).eq('business_id', businessId));
+    }
     if (p.action === 'pay') {
       const result = checked(await db.from('consignment_agreements').update({ paid_at: new Date().toISOString(), payout_reference: p.reference }).eq('bike_id', p.bike_id).eq('owner_id', ownerId).eq('business_id', businessId).is('paid_at', null).select('id'));
       if (!result.length) return reply({ error: 'Save the agreement first, or this payout is already recorded' }, 409);
@@ -87,20 +100,22 @@ Deno.serve(async req => {
       bikes.push(...rows); if (rows.length < 500) break;
     }
     const output = await Promise.all(bikes.map(async bike => {
-      const [a, ebay, shopify, squarespace, parts, faults] = await Promise.all([
+      const [a, ebay, shopify, squarespace, parts, faults, sub] = await Promise.all([
         db.from('consignment_agreements').select(agreementFields).eq('bike_id', bike.id).eq('owner_id', ownerId).eq('business_id', businessId).maybeSingle(),
         db.from('ebay_listings').select('listing_url').eq('bike_id', bike.id).eq('business_id', businessId).eq('status', 'listed').maybeSingle(),
         db.from('shopify_listings').select('product_url').eq('bike_id', bike.id).eq('business_id', businessId).eq('status', 'listed').maybeSingle(),
         db.from('squarespace_listings').select('url').eq('bike_id', bike.id).eq('business_id', businessId).eq('status', 'listed').maybeSingle(),
-        db.from('bike_components').select('slot,component:components(description)').eq('bike_id', bike.id).eq('business_id', businessId),
+        db.from('bike_components').select('slot,brand,model,component:components(description)').eq('bike_id', bike.id).eq('business_id', businessId),
         db.from('inspection_faults').select('id,title,description,component,severity,parts_cost,labour_cost,status,decision_note,decided_at,created_at').eq('bike_id', bike.id).eq('business_id', businessId).order('created_at'),
+        db.from('consignor_spec_submissions').select('items,status,submitted_at').eq('bike_id', bike.id).eq('business_id', businessId).maybeSingle(),
       ]);
       const links = [ { label: 'eBay', url: checked(ebay)?.listing_url }, { label: 'Shopify', url: checked(shopify)?.product_url }, { label: 'Website', url: checked(squarespace)?.url } ].flatMap(l => { const url = safePortalUrl(l.url); return url ? [{ label: l.label, url }] : []; });
       const specs = checked(parts).map((x: any) => ({ category: x.slot, description: x.component?.description ?? '' })).filter((x: any) => x.description);
-      return { ...publicBike(bike, checked(a), links, specs), faults: checked(faults).map(publicFault) };
+      return { ...publicBike(bike, checked(a), links, specs), faults: checked(faults).map(publicFault), spec_parts: checked(parts).map((x: any) => ({ slot: x.slot, brand: x.brand ?? '', model: x.model ?? '' })), spec_submission: checked(sub) };
     }));
-    const portal = p.action === 'view' || p.action === 'decide' ? undefined : checked(await db.from('consignment_portals').select('token,enabled').eq('owner_id', ownerId).eq('business_id', businessId).maybeSingle());
-    return reply({ owner: { name: owner.name }, dealer: { name: business.name, email: business.contact_email }, bikes: output, portal });
+    const slotList = checked(await db.from('slot_categories').select('slot,label,category_slug').order('sort_order'));
+    const portal = ['view', 'decide', 'spec'].includes(p.action) ? undefined : checked(await db.from('consignment_portals').select('token,enabled').eq('owner_id', ownerId).eq('business_id', businessId).maybeSingle());
+    return reply({ owner: { name: owner.name }, dealer: { name: business.name, email: business.contact_email }, bikes: output, portal, slots: slotList });
   } catch (error) {
     if (error instanceof TenantError) return reply({ error: error.message }, error.status);
     // No tokens, customer data or raw request bodies in logs.
