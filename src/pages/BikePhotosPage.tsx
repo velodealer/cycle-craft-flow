@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type React from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ChevronDown, ChevronLeft, Loader2, RotateCw, Upload, CheckCircle2, Plus, Trash2, ImagePlus } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
@@ -138,9 +139,25 @@ export default function BikePhotosPage() {
     try { const r = await cropFileToSquare(file); capture(slotTarget, r.blob, r.width, r.height); }
     catch { toast({ title: 'Could not read that photo', description: 'Try a JPG or PNG file.', variant: 'destructive' }); }
   };
+  const [dragOver, setDragOver] = useState<string | null>(null);
+  const isImage = (f: File) => f.type.startsWith('image/') || /\.(heic|heif)$/i.test(f.name);
+  const dropProps = (key: string, onFiles: (files: File[]) => void) => ({
+    onDragOver: (e: React.DragEvent) => { if (e.dataTransfer.types.includes('Files')) { e.preventDefault(); setDragOver(key); } },
+    onDragLeave: () => setDragOver((k) => (k === key ? null : k)),
+    onDrop: (e: React.DragEvent) => {
+      e.preventDefault(); setDragOver(null);
+      const files = Array.from(e.dataTransfer.files).filter(isImage);
+      if (files.length) onFiles(files);
+      else toast({ title: 'No photo found', description: 'Drop a JPG, PNG or HEIC image.', variant: 'destructive' });
+    },
+  });
+  const dropIntoSlot = async (shot: GuideShot, file: File) => {
+    try { const r = await cropFileToSquare(file); capture(shot, r.blob, r.width, r.height); }
+    catch { toast({ title: `Could not read ${file.name}`, description: 'Try a JPG or PNG file.', variant: 'destructive' }); }
+  };
   const miscRows = rows.filter(isMiscRow).sort((a, b) => a.shot_number - b.shot_number);
   const miscPending = Object.keys(pending).filter((k) => k.startsWith('misc-') && !rows.some((r) => r.shot_id === k));
-  const addMisc = async (files: FileList | null) => {
+  const addMisc = async (files: FileList | File[] | null) => {
     if (!files?.length) return;
     let base = [...rows];
     for (const file of Array.from(files)) {
@@ -224,12 +241,13 @@ export default function BikePhotosPage() {
                 const skipped = !pending[s.id] && row?.status === 'skipped';
                 return (
                   <div key={s.id} className="space-y-1">
-                    <button onClick={() => (up === 'failed' && pending[s.id] ? upload(s, pending[s.id]) : setCameraAt(idx))}
-                      className="camera-surface relative block aspect-square w-full overflow-hidden rounded-md border border-border">
+                    <button {...dropProps(s.id, (fs) => void dropIntoSlot(s, fs[0]))} onClick={() => (up === 'failed' && pending[s.id] ? upload(s, pending[s.id]) : setCameraAt(idx))}
+                      className={`camera-surface relative block aspect-square w-full overflow-hidden rounded-md border ${dragOver === s.id ? 'border-primary ring-2 ring-primary' : 'border-border'}`}>
                       {thumb ? <img src={thumb} alt={s.title} className="h-full w-full object-cover" loading="lazy" />
                         : skipped ? <span className="absolute inset-0 flex items-center justify-center text-sm opacity-80">Skipped{row?.skip_reason ? ` · ${row.skip_reason}` : ''}</span>
                         : <img src={assetUrl(s.overlay)} alt="" className="h-full w-full p-2 opacity-80" loading="lazy" />}
                       <span className="absolute left-1.5 top-1.5 rounded bg-background/90 px-1.5 text-xs font-medium text-foreground">{s.n}</span>
+                      {dragOver === s.id && <span className="absolute inset-0 flex items-center justify-center bg-primary/70 text-sm font-medium text-primary-foreground">Drop to use as shot {s.n}</span>}
                       {up === 'uploading' && <span className="absolute bottom-1.5 right-1.5 flex items-center gap-1 rounded bg-background/90 px-1.5 text-xs text-foreground"><Loader2 className="h-3 w-3 animate-spin" />Uploading</span>}
                       {up === 'saved' && <span className="absolute bottom-1.5 right-1.5 flex items-center gap-1 rounded bg-background/90 px-1.5 text-xs text-foreground"><CheckCircle2 className="h-3 w-3" />Saved</span>}
                       {up === 'failed' && <span className="absolute bottom-1.5 right-1.5 flex items-center gap-1 rounded bg-destructive px-1.5 text-xs text-destructive-foreground"><RotateCw className="h-3 w-3" />Failed — tap to retry</span>}
@@ -268,9 +286,9 @@ export default function BikePhotosPage() {
               </span>
             </div>
           ))}
-          <button type="button" onClick={() => miscInput.current?.click()}
-            className="flex aspect-square flex-col items-center justify-center gap-1 rounded-md border border-dashed border-border text-sm text-muted-foreground">
-            <Plus className="h-5 w-5" />Add extra photos
+          <button type="button" onClick={() => miscInput.current?.click()} {...dropProps('misc', (fs) => void addMisc(fs))}
+            className={`flex aspect-square flex-col items-center justify-center gap-1 rounded-md border border-dashed text-sm text-muted-foreground ${dragOver === 'misc' ? 'border-primary bg-primary/10' : 'border-border'}`}>
+            <Plus className="h-5 w-5" />{dragOver === 'misc' ? 'Drop to add' : 'Add or drop extra photos'}
           </button>
         </div>
         <input ref={miscInput} type="file" accept="image/*,.heic,.heif" multiple className="hidden" onChange={(e) => { void addMisc(e.target.files); e.target.value = ''; }} />
