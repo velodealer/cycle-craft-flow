@@ -15,6 +15,7 @@ import SalesPipelineSection from '@/components/reports/SalesPipelineSection';
 import { comparisonRange, presetRange, rangeLabel, type CompareMode } from '@/lib/reports';
 import { applyFilters, buildBikeRows, EMPTY_FILTERS, type ReportFilterState } from '@/lib/reportMetrics';
 import { useReportsData } from '@/hooks/useReportsData';
+import { useVatRegistered } from '@/hooks/useVatRegistered';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -27,8 +28,10 @@ export default function ReportsPage() {
   const [filters, setFilters] = useState<ReportFilterState>(EMPTY_FILTERS);
   const { data, loading, error, reload } = useReportsData(range);
 
+  const { vatRegistered } = useVatRegistered();
+
   const compareRange = useMemo(() => comparisonRange(range, compare), [range, compare]);
-  const allRows = useMemo(() => (data ? buildBikeRows(data) : []), [data]);
+  const allRows = useMemo(() => (data ? buildBikeRows(data, vatRegistered) : []), [data, vatRegistered]);
   const rows = useMemo(() => applyFilters(allRows, filters), [allRows, filters]);
 
   return (

@@ -28,7 +28,7 @@ export default function BikeCostBreakdown({ bike, partsCost, jobsCost, strippedI
     supabase.from('invoices').select('is_export').eq('bike_id', bike.id).eq('is_export', true).limit(1)
       .then(({ data }) => setIsExport(Boolean(bike.is_export) || !!data?.length));
   }, [bike?.id, bike?.is_export]);
-  const isSold = bike.status === 'sold';
+  const isSold = ['sold', 'collected', 'delivered'].includes(bike.status);
   const isSplit = bike.status === 'split_for_parts';
   const revenue = Number((isSold ? bike.sale_price : bike.asking_price) || 0);
   const acquisition = Number(bike.purchase_price ?? bike.purchase_cost ?? 0);

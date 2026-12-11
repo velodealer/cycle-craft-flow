@@ -30,14 +30,18 @@ export default function ProfitabilitySection({ rows, range }: Props) {
     const logistics = sum(sold, (r) => r.logisticsCost);
     const parts = sum(sold, (r) => r.partsCost);
     const labour = sum(sold, (r) => r.labourCost);
-    const profit = revenue - purchase - logistics - parts - labour;
+    const outputVat = sum(sold, (r) => r.outputVat);
+    const inputVat = sum(sold, (r) => r.inputVat);
+    const profit = sum(sold, (r) => r.margin);
     return [
       { name: 'Revenue', value: revenue, tone: 'pos' },
       { name: 'Purchase', value: -purchase, tone: 'neg' },
       { name: 'Logistics', value: -logistics, tone: 'neg' },
       { name: 'Parts', value: -parts, tone: 'neg' },
       { name: 'Labour', value: -labour, tone: 'neg' },
-      { name: 'Gross profit', value: profit, tone: profit >= 0 ? 'pos' : 'neg' },
+      { name: 'Sale VAT', value: -outputVat, tone: 'neg' },
+      { name: 'Purchase VAT reclaimed', value: inputVat, tone: 'pos' },
+      { name: 'Net profit', value: profit, tone: profit >= 0 ? 'pos' : 'neg' },
     ];
   }, [sold]);
 
@@ -52,7 +56,7 @@ export default function ProfitabilitySection({ rows, range }: Props) {
   const bySchemeRows = useMemo(() => groupStats(rows, sold, (r) => r.scheme), [rows, sold]);
 
   const frontBack = useMemo(() => {
-    const front = sum(sold, (r) => r.revenue - r.purchaseCost - r.logisticsCost);
+    const front = sum(sold, (r) => r.revenue - r.purchaseCost - r.logisticsCost - r.netVat);
     const back = -sum(sold, (r) => r.prepCost);
     return { front, back, prepAvg: avg(sold, (r) => r.prepCost) };
   }, [sold]);
@@ -62,7 +66,7 @@ export default function ProfitabilitySection({ rows, range }: Props) {
       <Card>
         <CardHeader>
           <CardTitle>Where the money goes</CardTitle>
-          <CardDescription>Every pound sold in the period, from sale price down to gross profit.</CardDescription>
+          <CardDescription>Sale price less costs and sale VAT, plus eligible purchase VAT reclaimed. Export sales have no sale VAT.</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="h-64">
@@ -84,9 +88,9 @@ export default function ProfitabilitySection({ rows, range }: Props) {
             </ResponsiveContainer>
           </div>
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 text-sm">
-            <Stat label="Front-end margin" value={money(frontBack.front)} sub="sale less buy & logistics" />
+            <Stat label="Front-end margin" value={money(frontBack.front)} sub="sale less buy, logistics & net VAT" />
             <Stat label="Recon spend" value={money(Math.abs(frontBack.back))} sub={`${money(frontBack.prepAvg)} per bike`} />
-            <Stat label="Gross profit" value={money(frontBack.front + frontBack.back)} />
+            <Stat label="Net profit" value={money(frontBack.front + frontBack.back)} />
             <Stat label="Units sold" value={String(sold.length)} />
           </div>
         </CardContent>

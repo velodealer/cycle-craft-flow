@@ -1,0 +1,41 @@
+import { assertEquals } from 'https://deno.land/std@0.224.0/assert/mod.ts';
+import { buildBikeRows, groupStats, periodStats } from '../../../src/lib/reportMetrics.ts';
+
+const fixture = (patch = {}) => ({
+  bikes: [{ id: 'dogma', reference: 'BPS-PIN-9FF7', make: 'Pinarello', model: 'Dogma F Q365', status: 'delivered', purchase_price: 10526.05, sale_price: 11575, delivery_cost: 75, finance_scheme: 'vat_qualifying', is_export: true, sold_at: '2026-12-11', ...patch }],
+  parts: [], jobs: [], invoices: [], events: [], inspections: [], faults: [], bays: [], ebay: [], shopify: [],
+});
+
+Deno.test('Dogma export margin includes eligible purchase VAT exactly once', () => {
+  const [row] = buildBikeRows(fixture());
+  assertEquals(row.outputVat, 0);
+  assertEquals(row.inputVat, 1754.34);
+  assertEquals(row.totalCost, 10601.05);
+  assertEquals(row.margin, 2728.29);
+});
+
+Deno.test('VAT-unregistered export has no purchase reclaim', () => {
+  assertEquals(buildBikeRows(fixture(), false)[0].margin, 973.95);
+});
+
+Deno.test('Domestic VAT qualifying sale deducts sale VAT and reclaims purchase VAT', () => {
+  const [row] = buildBikeRows(fixture({ is_export: false, sale_price: 1200, purchase_price: 600, delivery_cost: 0 }));
+  assertEquals(row.margin, 500);
+});
+
+Deno.test('Domestic margin scheme deducts margin VAT without purchase reclaim', () => {
+  const [row] = buildBikeRows(fixture({ is_export: false, finance_scheme: 'margin_scheme', sale_price: 1200, purchase_price: 600, delivery_cost: 0 }));
+  assertEquals(row.margin, 500);
+  assertEquals(row.inputVat, 0);
+});
+
+Deno.test('Export margin-scheme purchase never invents reclaimable VAT', () => {
+  assertEquals(buildBikeRows(fixture({ finance_scheme: 'margin_scheme' }))[0].margin, 973.95);
+});
+
+Deno.test('Group totals and period profit preserve export reclaim', () => {
+  const data = fixture();
+  const rows = buildBikeRows(data);
+  assertEquals(groupStats(rows, rows, r => r.scheme)[0].margin, 2728.29);
+  assertEquals(periodStats(rows, data, { from: new Date('2026-12-01'), to: new Date('2026-12-31') }).grossProfit, 2728.29);
+});

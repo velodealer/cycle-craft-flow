@@ -11,9 +11,15 @@ import {
   type Range,
 } from '@/lib/reports';
 import type { ReportsData } from '@/hooks/useReportsData';
+import { bikeVat } from '@/lib/bikeVat';
 
 export interface BikeRow {
   id: string;
+  reference: string;
+  isExport: boolean;
+  outputVat: number;
+  inputVat: number;
+  netVat: number;
   label: string;
   brand: string;
   model: string;
@@ -63,7 +69,7 @@ export const EMPTY_FILTERS: ReportFilterState = {
 };
 
 /** Enrich every bike with its costs, revenue and derived spec labels. */
-export function buildBikeRows(data: ReportsData): BikeRow[] {
+export function buildBikeRows(data: ReportsData, vatRegistered = true): BikeRow[] {
   const partsByBike = new Map<string, any[]>();
   for (const p of data.parts) {
     if (!p.bike_id) continue;
@@ -80,7 +86,7 @@ export function buildBikeRows(data: ReportsData): BikeRow[] {
   }
   const paidInvoiceByBike = new Map<string, any>();
   for (const i of data.invoices) {
-    if (!i.bike_id || i.status !== 'paid') continue;
+    if (!i.bike_id || i.status !== 'paid' || i.type !== 'sale') continue;
     const existing = paidInvoiceByBike.get(i.bike_id);
     if (!existing || new Date(i.paid_at || i.issued_at || 0) > new Date(existing.paid_at || existing.issued_at || 0)) {
       paidInvoiceByBike.set(i.bike_id, i);
@@ -100,13 +106,17 @@ export function buildBikeRows(data: ReportsData): BikeRow[] {
     const isSold = ['sold', 'collected', 'delivered'].includes(b.status);
     const saleDate = b.sold_at || invoice?.paid_at || (isSold ? b.updated_at : null) || null;
     const revenue = Number(invoice?.gross ?? invoice?.total ?? b.sale_price ?? 0);
-    const margin = isSold ? revenue - totalCost : 0;
+    const isExport = Boolean(b.is_export) || data.invoices.some((i) => i.bike_id === b.id && i.is_export && i.status !== 'cancelled' && i.type === 'sale');
+    const { outputVat, inputVat, netVat } = bikeVat({ scheme: b.finance_scheme, revenue, acquisition: purchaseCost, vatRegistered, isExport });
+    const margin = isSold ? Math.round((revenue - totalCost - netVat) * 100) / 100 : 0;
 
     const intakeDate = b.intake_date || b.created_at || null;
     const daysToSell = isSold && saleDate && intakeDate ? Math.max(0, daysBetween(intakeDate, new Date(saleDate))) : null;
 
     return {
       id: b.id,
+      reference: b.reference || '',
+      isExport, outputVat, inputVat, netVat,
       label: `${b.make || ''} ${b.model || ''}`.trim() || 'Bike',
       brand: (b.make || 'Unknown').trim(),
       model: (b.model || '—').trim(),
@@ -118,7 +128,7 @@ export function buildBikeRows(data: ReportsData): BikeRow[] {
       groupset: groupsetLabel(b),
       source: titleCase(b.source),
       acquiredVia: titleCase(b.acquired_via),
-      scheme: titleCase(b.finance_scheme),
+      scheme: isExport ? 'Export (0% sale VAT)' : titleCase(b.finance_scheme),
       bayId: b.storage_bay_id || null,
       intakeDate,
       saleDate,
@@ -227,7 +237,7 @@ export function groupStats(rows: BikeRow[], sold: BikeRow[], key: (r: BikeRow) =
     const stock = rows.filter((r) => r.isStock && key(r) === k);
     const revenue = sum(s, (r) => r.revenue);
     const cost = sum(s, (r) => r.totalCost);
-    const margin = revenue - cost;
+    const margin = sum(s, (r) => r.margin);
     out.push({
       key: k,
       sold: s.length,

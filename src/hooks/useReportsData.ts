@@ -33,7 +33,7 @@ export function useReportsData(range: Range) {
           await Promise.all([
             supabase
               .from('bikes')
-              .select('id, reference, make, model, status, intake_date, purchase_price, purchase_cost, collection_cost, delivery_cost, asking_price, sale_price, sold_at, size, colour, condition, bike_type, frame_material, is_electric, spec_values, source, acquired_via, finance_scheme, storage_bay_id, investor_id, created_at, updated_at')
+              .select('id, reference, make, model, status, is_export, intake_date, purchase_price, purchase_cost, collection_cost, delivery_cost, asking_price, sale_price, sold_at, size, colour, condition, bike_type, frame_material, is_electric, spec_values, source, acquired_via, finance_scheme, storage_bay_id, investor_id, created_at, updated_at')
               .limit(LIMIT),
             supabase
               .from('parts')
@@ -41,7 +41,7 @@ export function useReportsData(range: Range) {
               .limit(LIMIT),
             supabase
               .from('invoices')
-              .select('id, invoice_number, type, status, gross, net, total, vat_rate, delivery_charge, part_exchange_value, issued_at, due_date, paid_at, bike_id, created_at')
+              .select('id, invoice_number, type, status, is_export, gross, net, total, vat_rate, delivery_charge, part_exchange_value, issued_at, due_date, paid_at, bike_id, created_at')
               .limit(LIMIT),
             supabase
               .from('jobs')

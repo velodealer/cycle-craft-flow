@@ -1,5 +1,10 @@
 # Roadmap — production readiness
 
+## Report margins
+- [x] Confirm Dogma export values and align report VAT calculations with bike profit
+- [x] Pass 14 VAT/report regression tests and a simulated running-app Dogma report check
+- [ ] Add margin filters, sorting and a no-sideways-scroll phone layout (awaiting layout approval)
+
 ## Mechanic cleaning access
 - [x] Share cleaning access rules between navigation and the cleaning task; retain tenant-scoped writes
 - [x] Three cleaning permission tests passed; simulated mechanic checklist completion advances to Inspection on phone and desktop
