@@ -3,7 +3,7 @@
 ## Report margins
 - [x] Confirm Dogma export values and align report VAT calculations with bike profit
 - [x] Pass 14 VAT/report regression tests and a simulated running-app Dogma report check
-- [ ] Add margin filters, sorting and a no-sideways-scroll phone layout (awaiting layout approval)
+- [x] Add margin filters, sorting and no-sideways-scroll phone cards; 11 tests plus desktop/phone controls, CSV and keyboard checks passed with sample bikes
 
 ## Mechanic cleaning access
 - [x] Share cleaning access rules between navigation and the cleaning task; retain tenant-scoped writes

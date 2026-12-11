@@ -1,10 +1,10 @@
 import { useMemo } from 'react';
-import { format } from 'date-fns';
 import {
   Bar, BarChart, CartesianGrid, Cell, ResponsiveContainer, Scatter, ScatterChart, Tooltip, XAxis, YAxis, ZAxis,
 } from 'recharts';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import ReportTable from './ReportTable';
+import DealMarginTable from './DealMarginTable';
 import { avg, money, moneyExact, pct, sum, type Range } from '@/lib/reports';
 import { groupStats, soldIn, type BikeRow } from '@/lib/reportMetrics';
 import { useVatRegistered } from '@/hooks/useVatRegistered';
@@ -77,7 +77,7 @@ export default function ProfitabilitySection({ rows, range }: Props) {
                 <YAxis tick={{ fontSize: 11 }} tickFormatter={(v) => `£${Math.round(Number(v) / 1000)}k`} />
                 <Tooltip
                   contentStyle={{ background: 'hsl(var(--popover))', border: '1px solid hsl(var(--border))', fontSize: 12 }}
-                  formatter={(v: any) => moneyExact(Math.abs(Number(v)))}
+                  formatter={(v) => moneyExact(Math.abs(Number(v)))}
                 />
                 <Bar dataKey="value" radius={[3, 3, 0, 0]}>
                   {waterfall.map((w) => (
@@ -132,7 +132,7 @@ export default function ProfitabilitySection({ rows, range }: Props) {
                   <ZAxis range={[55, 55]} />
                   <Tooltip
                     contentStyle={{ background: 'hsl(var(--popover))', border: '1px solid hsl(var(--border))', fontSize: 12 }}
-                    formatter={(v: any) => moneyExact(Number(v))}
+                    formatter={(v) => moneyExact(Number(v))}
                     labelFormatter={() => ''}
                   />
                   <Scatter data={sold} fill="hsl(var(--primary))" />
@@ -170,24 +170,8 @@ export default function ProfitabilitySection({ rows, range }: Props) {
           <CardTitle>Deal-by-deal</CardTitle>
           <CardDescription>Every bike sold in the period with its full cost stack.</CardDescription>
         </CardHeader>
-        <CardContent>
-          <ReportTable
-            rows={sold}
-            rowKey={(r) => r.id}
-            csvName="deals"
-            initialSort="saleDate"
-            columns={[
-              { key: 'label', label: 'Bike', value: (r) => r.label },
-              { key: 'saleDate', label: 'Sold', value: (r) => (r.saleDate ? format(new Date(r.saleDate), 'd MMM yy') : '—'), sortValue: (r) => r.saleDate || '' },
-              { key: 'revenue', label: 'Revenue', right: true, value: (r) => money(r.revenue), sortValue: (r) => r.revenue },
-              { key: 'purchaseCost', label: 'Buy', right: true, value: (r) => money(r.purchaseCost), sortValue: (r) => r.purchaseCost },
-              { key: 'prepCost', label: 'Prep', right: true, value: (r) => money(r.prepCost), sortValue: (r) => r.prepCost },
-              { key: 'logisticsCost', label: 'Logistics', right: true, value: (r) => money(r.logisticsCost), sortValue: (r) => r.logisticsCost },
-              { key: 'margin', label: 'Margin', right: true, value: (r) => money(r.margin), sortValue: (r) => r.margin, className: (r) => (r.margin < 0 ? 'text-destructive' : '') },
-              { key: 'marginPct', label: 'Margin %', right: true, value: (r) => pct(r.marginPct), sortValue: (r) => r.marginPct },
-              { key: 'daysToSell', label: 'Days', right: true, value: (r) => r.daysToSell ?? '—', sortValue: (r) => r.daysToSell ?? 0 },
-            ]}
-          />
+        <CardContent className="p-4 sm:p-6">
+          <DealMarginTable rows={sold} />
         </CardContent>
       </Card>
     </div>
