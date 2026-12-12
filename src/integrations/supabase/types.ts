@@ -211,6 +211,59 @@ export type Database = {
           },
         ]
       }
+      bike_component_costs: {
+        Row: {
+          bike_component_id: string
+          bike_id: string
+          business_id: string
+          cost_price: number
+          created_at: string
+          id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          bike_component_id: string
+          bike_id: string
+          business_id?: string
+          cost_price: number
+          created_at?: string
+          id?: string
+          updated_at?: string
+        }
+        Update: {
+          bike_component_id?: string
+          bike_id?: string
+          business_id?: string
+          cost_price?: number
+          created_at?: string
+          id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "bike_component_costs_bike_component_id_fkey"
+            columns: ["bike_component_id"]
+            isOneToOne: true
+            referencedRelation: "bike_components"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "bike_component_costs_bike_id_fkey"
+            columns: ["bike_id"]
+            isOneToOne: false
+            referencedRelation: "bikes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "bike_component_costs_business_id_fkey"
+            columns: ["business_id"]
+            isOneToOne: false
+            referencedRelation: "businesses"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       bike_components: {
         Row: {
           attributes: Json | null
@@ -400,6 +453,7 @@ export type Database = {
           purchase_cost: number | null
           purchase_date: string | null
           purchase_price: number | null
+          purchase_price_from_components: boolean
           purchase_sync_error: string | null
           purchase_sync_status: string
           quickbooks_purchase_journal_id: string | null
@@ -478,6 +532,7 @@ export type Database = {
           purchase_cost?: number | null
           purchase_date?: string | null
           purchase_price?: number | null
+          purchase_price_from_components?: boolean
           purchase_sync_error?: string | null
           purchase_sync_status?: string
           quickbooks_purchase_journal_id?: string | null
@@ -555,6 +610,7 @@ export type Database = {
           purchase_cost?: number | null
           purchase_date?: string | null
           purchase_price?: number | null
+          purchase_price_from_components?: boolean
           purchase_sync_error?: string | null
           purchase_sync_status?: string
           quickbooks_purchase_journal_id?: string | null
@@ -4224,6 +4280,7 @@ export type Database = {
           purchase_cost: number | null
           purchase_date: string | null
           purchase_price: number | null
+          purchase_price_from_components: boolean
           purchase_sync_error: string | null
           purchase_sync_status: string
           quickbooks_purchase_journal_id: string | null
@@ -4358,6 +4415,10 @@ export type Database = {
       }
       regenerate_bike_reference: { Args: { _bike_id: string }; Returns: string }
       remove_slot_part: { Args: { p: Json }; Returns: Json }
+      save_bike_component_costs: {
+        Args: { _bike_id: string; _costs: Json }
+        Returns: number
+      }
       set_investor_opening_balance: {
         Args: {
           _investor_id: string
