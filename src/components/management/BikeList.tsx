@@ -290,7 +290,7 @@ export default function BikeList({ onEdit, onAdd }: BikeListProps) {
               <SelectItem value="sold">Sold</SelectItem>
               <SelectItem value="delivered">Delivered</SelectItem>
               <SelectItem value="collected">Collected</SelectItem>
-              <SelectItem value="split_for_parts">Split for parts</SelectItem>
+              <SelectItem value="split_for_parts">Archived — split for parts</SelectItem>
             </SelectContent>
           </Select>
           <Select value={sourceFilter} onValueChange={setSourceFilter}>

@@ -1,4 +1,5 @@
 import { bikeVat } from './bikeVat.ts';
+import { isBikeInStock } from './bikeStockFilter.ts';
 
 export const INVESTOR_SOLD_STATUSES = ['sold', 'collected', 'delivered'];
 
@@ -93,9 +94,9 @@ export function summariseInvestor(
 ) {
   const metrics = bikes.map((bike) => investorBikeMetrics(bike, costsByBike[bike.id], vatRegistered));
   const sold = metrics.filter((metric) => metric.isSold);
-  const active = metrics.filter((metric) => !metric.isSold);
+  const active = metrics.filter((metric) => isBikeInStock(metric.bike));
   const realisedReturn = sum(sold.map((metric) => metric.investorReturn));
-  const projectedReturn = sum(metrics.map((metric) => metric.investorReturn));
+  const projectedReturn = sum([...sold, ...active].map((metric) => metric.investorReturn));
 
   return {
     metrics,

@@ -1,5 +1,9 @@
 # Roadmap — production readiness
 
+## Split-for-parts archive
+- [x] Exclude split bikes from in-stock lists and Reports; retain explicit archived filter and investment history
+- [x] Thirty-two regression tests and simulated desktop/phone stock, archive, All Statuses and report totals passed; existing dashboard stage totals already exclude split bikes
+
 ## Consignment cost price
 - [ ] Calculate customer-consignment cost as asking price minus costs minus agreed commission (waiting for owner to choose all bike costs or agreed deductions only)
 

@@ -62,3 +62,15 @@ Deno.test('export projected profit reclaims purchase VAT once and completed sale
   assertEquals(buildBikeRows(fixture())[0].isStock, false);
   assertEquals(buildBikeRows(fixture({ status: 'listed' }))[0].isStock, false);
 });
+
+Deno.test('archived split bikes remain in history but not report stock or sale totals', () => {
+  const data = fixture({ status: 'split_for_parts', sold_at: null, asking_price: 1200 });
+  const rows = buildBikeRows(data);
+  assertEquals(rows.length, 1);
+  assertEquals(rows[0].isStock, false);
+  assertEquals(rows[0].isSold, false);
+  const totals = periodStats(rows, data, { from: new Date('2026-12-01'), to: new Date('2026-12-31') });
+  assertEquals(totals.stockUnits, 0);
+  assertEquals(totals.stockValue, 0);
+  assertEquals(totals.units, 0);
+});

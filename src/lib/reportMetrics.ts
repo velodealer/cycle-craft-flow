@@ -11,6 +11,7 @@ import {
 } from '@/lib/reports';
 import type { ReportsData } from '@/hooks/useReportsData';
 import { bikeVat } from '@/lib/bikeVat';
+import { isBikeInStock } from './bikeStockFilter.ts';
 
 export interface BikeRow {
   id: string;
@@ -152,7 +153,7 @@ export function buildBikeRows(data: ReportsData, vatRegistered = true): BikeRow[
       daysToSell,
       ageDays: daysBetween(intakeDate),
       isSold,
-      isStock: !isSold && !b.sold_at,
+      isStock: isBikeInStock(b),
       priceBand: priceBand(revenue || Number(b.asking_price || 0)),
     };
   });

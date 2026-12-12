@@ -65,3 +65,13 @@ Deno.test('allocated bike purchase costs come off the opening balance', () => {
   assertEquals(summary.remainingBalance, 2500);
   assertEquals(summariseInvestor([bike({})], {}, null).remainingBalance, null);
 });
+
+Deno.test('archived split bike preserves investment history but has no stock value or projected return', () => {
+  const summary = summariseInvestor([bike({ status: 'split_for_parts' })], {}, 10000);
+  assertEquals(summary.totalBikes, 1);
+  assertEquals(summary.activeBikes, 0);
+  assertEquals(summary.soldBikes, 0);
+  assertEquals(summary.currentAskingValue, 0);
+  assertEquals(summary.projectedReturn, 0);
+  assertEquals(summary.remainingBalance, 4000);
+});

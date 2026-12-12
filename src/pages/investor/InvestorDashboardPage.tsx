@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
+import { isBikeInStock } from '@/lib/bikeStockFilter';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -99,7 +100,7 @@ export default function InvestorDashboardPage() {
 
   const totalInvested = bikes.reduce((s, b) => s + Number(b.purchase_cost ?? b.purchase_price ?? 0), 0);
   const sold = bikes.filter((b) => b.status === 'sold');
-  const active = bikes.filter((b) => b.status !== 'sold');
+  const active = bikes.filter(isBikeInStock);
   const realisedReturn = sold.reduce((s, b) => s + computeBike(b).myReturn, 0);
   const unrealisedReturn = active.reduce((s, b) => s + computeBike(b).myReturn, 0);
   const realisedRoi = openingBalance != null && openingBalance > 0 ? realisedReturn / openingBalance * 100 : null;
