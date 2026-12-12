@@ -1,5 +1,11 @@
 # Roadmap — production readiness
 
+## Purchased-bike component costs
+- [ ] Preserve existing purchase prices when saving component costs; retain component-only acquisition pricing
+- [ ] Include added component costs once in bike, Repairs, Reports and investor cost/profit views
+- [ ] Restore the approved £325 wheel cost on BPS-SPE-009R without changing its £708.91 purchase price
+- [ ] Run cost-rule, live rollback and desktop/phone checks
+
 ## Multi-role investors
 - [x] Confirm Sulayman holds mechanic and investor roles; identify primary-only directory, allocation and balance checks
 - [x] Use a shared dealership-scoped investor directory for Investors, bike creation/editing and Excel imports; preserve staff access alongside My Investments
