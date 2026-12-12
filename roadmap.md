@@ -1,5 +1,8 @@
 # Roadmap — production readiness
 
+## Consignment cost price
+- [ ] Calculate customer-consignment cost as asking price minus costs minus agreed commission (waiting for owner to choose all bike costs or agreed deductions only)
+
 ## Stock parts and mixed part exchanges
 - [x] Fix blank bike references on creation and editing; running-form simulations verify null relations
 - [x] Accept incoming parts and bikes against either sale type, with individual allowances and reduced invoice balances
