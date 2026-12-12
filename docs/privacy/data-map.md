@@ -2,6 +2,8 @@
 
 ## Mixed stock exchanges
 
+Incoming bikes against part sales reuse the optional year, frame number, size, colour and bike type fields already collected for bike sales. Purpose: identify and describe acquired stock; lawful bases: contract and legitimate interests in stock traceability. Frame numbers remain dealership-scoped bike records under existing export/erasure and accounting retention rules. The existing 99spokes lookup receives only the user-entered model search, never the frame number or buyer contact details; no new processor or public exposure is added.
+
 Incoming parts now link to the existing sale invoice through `parts.part_exchange_invoice_id`; bikes reuse their existing sale link. Individual item allowances become acquisition costs and the combined allowance reduces cash due, not the VAT sale value. Purpose: fulfil the exchange contract and maintain stock/tax records; lawful bases: contract and legal obligation. Existing dealership access and accounting retention apply. No new customer contact fields or processors are introduced; QuickBooks and Xero receive item descriptions and allowances through existing connections. Customer-facing invoices expose only the combined allowance, not internal acquisition links or stock details. Existing export/erasure rules retain financial records where legally required.
 
 ## Part-exchange invoice balance display

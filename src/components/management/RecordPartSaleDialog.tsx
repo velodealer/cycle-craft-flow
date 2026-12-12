@@ -15,6 +15,8 @@ import { toast } from 'sonner';
 import IncomingExchangeItems from './IncomingExchangeItems';
 import { exchangeAllowance, exchangeItemError, exchangePayload, type IncomingExchangeItem } from '@/lib/mixedPartExchange';
 import { syncExchangePurchases } from '@/lib/exchangePurchases';
+import { partExchangeCatalogFields } from '@/lib/partExchangeSpokes';
+import { describeLinkResult, saveCatalogBike, upsertComponentsForBike } from '@/lib/spokes';
 
 export interface SellablePart {
   id: string;
@@ -79,11 +81,28 @@ export default function RecordPartSaleDialog({ part, open, onOpenChange, onDone 
       const { data: result, error: saleError } = await supabase.rpc('record_stock_sale', { p: {
         kind: 'part', part_id: part.id, sale_gross: Number(gross.toFixed(2)), finance_scheme: scheme,
         is_export: isExport, customer_name: customerName.trim() || null, issued_at: `${saleDate}T12:00:00Z`,
-        part_exchange_parts: exchanges.parts, part_exchanges: exchanges.bikes,
+        part_exchange_parts: exchanges.parts, part_exchanges: exchanges.bikes as any,
       } });
       if (saleError) throw saleError;
       const invoice = result as { invoice_id: string; invoice_number: string } as any;
       invoice.id = invoice.invoice_id;
+
+      // The transaction stores frame fields; attach full catalogue specifications
+      // and components using the same signed-in path as bike-for-bike exchanges.
+      const incomingBikes = incoming.filter(item => item.kind === 'bike');
+      for (const [index, incomingBikeId] of ((result as any).part_exchange_bike_ids ?? []).entries()) {
+        const attachment = incomingBikes[index]?.spokesFill;
+        if (!attachment) continue;
+        try {
+          const { error } = await supabase.from('bikes').update(partExchangeCatalogFields(attachment.raw, attachment.mapped, attachment.size) as any).eq('id', incomingBikeId);
+          if (error) throw error;
+          await saveCatalogBike(attachment.raw, attachment.mapped);
+          const link = await upsertComponentsForBike(incomingBikeId, attachment.mapped.components);
+          if (link.failed.length) toast.warning(`Part exchange saved, but some parts were not added: ${describeLinkResult(link)}`);
+        } catch (error) {
+          toast.warning(`Part exchange saved, but its full specifications were not added: ${(error as Error).message}`);
+        }
+      }
 
       toast.success(`Part sold — invoice ${invoice.invoice_number}`, {
         duration: 15000,

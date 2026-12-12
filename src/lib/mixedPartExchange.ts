@@ -1,3 +1,6 @@
+import { partExchangeCatalogFields } from './partExchangeSpokes.ts';
+import type { MappedBike } from './spokes';
+
 export interface IncomingExchangeItem {
   kind: 'part' | 'bike';
   brand: string;
@@ -5,6 +8,12 @@ export interface IncomingExchangeItem {
   part_number: string;
   make: string;
   model: string;
+  year?: string;
+  frame_number?: string;
+  size?: string;
+  colour?: string;
+  bike_type?: string;
+  spokesFill?: { raw: { id?: string | null }; mapped: MappedBike; size: string | null } | null;
   value: string;
   purchase_vat_treatment?: 'standard_20' | 'margin_scheme' | 'no_vat';
 }
@@ -20,6 +29,6 @@ export const exchangeAllowance = (items: readonly IncomingExchangeItem[]) => ite
 export function exchangePayload(items: readonly IncomingExchangeItem[]) {
   return {
     parts: items.filter((item) => item.kind === 'part').map((item) => ({ description: item.description.trim(), brand: item.brand.trim(), part_number: item.part_number.trim(), value: Number(Number(item.value).toFixed(2)), purchase_vat_treatment: item.purchase_vat_treatment ?? 'margin_scheme' })),
-    bikes: items.filter((item) => item.kind === 'bike').map((item) => ({ value: Number(Number(item.value).toFixed(2)), bike: { make: item.make.trim(), model: item.model.trim(), finance_scheme: item.purchase_vat_treatment === 'margin_scheme' || !item.purchase_vat_treatment ? 'margin_scheme' : 'vat_qualifying', purchase_vat_treatment: item.purchase_vat_treatment ?? 'margin_scheme' } })),
+    bikes: items.filter((item) => item.kind === 'bike').map((item) => ({ value: Number(Number(item.value).toFixed(2)), bike: { make: item.make.trim(), model: item.model.trim(), year: item.year ?? '', frame_number: (item.frame_number ?? '').trim(), size: (item.size ?? '').trim(), colour: (item.colour ?? '').trim(), bike_type: item.bike_type ?? '', ...(item.spokesFill ? partExchangeCatalogFields(item.spokesFill.raw, item.spokesFill.mapped, item.spokesFill.size) : {}), finance_scheme: item.purchase_vat_treatment === 'margin_scheme' || !item.purchase_vat_treatment ? 'margin_scheme' : 'vat_qualifying', purchase_vat_treatment: item.purchase_vat_treatment ?? 'margin_scheme' } })),
   };
 }

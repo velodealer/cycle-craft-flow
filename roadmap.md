@@ -1,5 +1,12 @@
 # Roadmap — production readiness
 
+## Bike details in part-sale exchanges
+- [x] Add 99spokes lookup and optional frame/year/size/colour/type fields to incoming bikes against part sales
+- [x] Preserve entered details and VAT/allowances; attach full catalogue specifications and components to the acquired bike
+- [x] Twenty-eight mapping/VAT regressions and simulated desktop/phone checks passed for lookup autofill, manual entry, preserved frame/VAT/allowances, catalogue and component linking
+- [ ] Verify a real signed-in exchange and live 99spokes result (external Supabase session unavailable; simulations placed no real sales)
+
+
 ## Purchase VAT treatment
 - [x] Record VAT-inclusive purchase and exchange treatments with reclaim/net-cost previews and resale safeguards
 - [x] Carry recorded purchase VAT into bike/report/investor profit and stock-in, stock-out, fit, marketplace and reversal paths
