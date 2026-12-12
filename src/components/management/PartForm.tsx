@@ -83,6 +83,14 @@ export default function PartForm({ part, onSuccess, onCancel }: PartFormProps) {
 
   const selectedType = form.watch('type');
 
+  const syncPurchase = async (partId: string) => {
+    for (const service of ['quickbooks', 'xero']) {
+      const { data, error } = await supabase.functions.invoke(`${service}-sync-purchase`, { body: { part_id: partId } });
+      if (error || data?.error) toast({ title: 'Part saved; accounting needs retry', description: `${service}: ${data?.error || error?.message}`, variant: 'destructive' });
+      else toast({ title: data?.skipped || `Purchase synced to ${service === 'quickbooks' ? 'QuickBooks' : 'Xero'}` });
+    }
+  };
+
   const onSubmit = async (values: z.infer<typeof partSchema>) => {
     setSubmitting(true);
     try {
@@ -104,10 +112,7 @@ export default function PartForm({ part, onSuccess, onCancel }: PartFormProps) {
         toast({ title: 'Part created successfully' });
       }
       
-      if (savedId && !part && values.type !== 'secondhand_stripped') for (const service of ['quickbooks', 'xero']) {
-        const { data, error } = await supabase.functions.invoke(`${service}-sync-purchase`, { body: { part_id: savedId } });
-        if (error || data?.error) toast({ title: 'Part saved; accounting needs retry', description: `${service}: ${data?.error || error?.message}`, variant: 'destructive' });
-      }
+      if (savedId && !part && values.type !== 'secondhand_stripped') await syncPurchase(savedId);
       onSuccess();
     } catch (error: any) {
       toast({
@@ -122,6 +127,7 @@ export default function PartForm({ part, onSuccess, onCancel }: PartFormProps) {
 
   return (
     <div className="space-y-6">
+      {part && part.type !== 'secondhand_stripped' && <Button type="button" variant="outline" disabled={submitting} onClick={async () => { setSubmitting(true); try { await syncPurchase(part.id); } finally { setSubmitting(false); } }}>Sync purchase to accounting</Button>}
       <Form {...form}>
         <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
           <Card>
