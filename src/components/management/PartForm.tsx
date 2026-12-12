@@ -11,6 +11,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from '@/hooks/use-toast';
 import { useStorageBays } from '@/hooks/useStorageBays';
+import { partFormValues } from '@/lib/partFormValues';
 
 const partSchema = z.object({
   type: z.enum(['secondhand_bought', 'secondhand_stripped', 'new_resale', 'new_fitted']),
@@ -82,14 +83,14 @@ export default function PartForm({ part, onSuccess, onCancel }: PartFormProps) {
       if (part) {
         const { error } = await supabase
           .from('parts')
-          .update({ ...values, storage_bay_id: values.storage_bay_id === 'unassigned' ? null : values.storage_bay_id } as any)
+          .update(partFormValues(values) as any)
           .eq('id', part.id);
         if (error) throw error;
         toast({ title: 'Part updated successfully' });
       } else {
         const { error } = await supabase
           .from('parts')
-          .insert({ ...values, storage_bay_id: values.storage_bay_id === 'unassigned' ? null : values.storage_bay_id } as any);
+          .insert(partFormValues(values) as any);
         if (error) throw error;
         toast({ title: 'Part created successfully' });
       }

@@ -1,5 +1,11 @@
 # Roadmap — production readiness
 
+## Stock parts and mixed part exchanges
+- [ ] Fix blank bike references when creating or editing stock parts; check the running form
+- [ ] Accept incoming parts and bikes against either sale type, with individual allowances and reduced invoice balances
+- [ ] Keep acquisitions, accounting and sale reversal linked; preserve bike-sale drafts and courier behaviour
+- [ ] Run regression tests and desktop/phone sale checks
+
 ## Part-exchange invoice balance
 - [x] Confirm BPS-INV-007215 saved £1,000 PX against £3,049, while QuickBooks/public view still asks £3,049
 - [x] Apply the saved allowance to customer-facing balance without double deduction, showing PX separately from cash payments
