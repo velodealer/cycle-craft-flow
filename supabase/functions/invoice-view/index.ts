@@ -5,6 +5,7 @@ import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
 import { z } from 'npm:zod@3';
 import { serviceClient, requireUser, getQboAuth, qboFetch } from '../_shared/quickbooks.ts';
 import { fetchQboInvoicePdf, qboInvoiceAppUrl } from '../_shared/quickbooks-invoice-doc.ts';
+import { invoiceBalance } from '../_shared/invoice-balance.ts';
 
 const headers = { ...corsHeaders, 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' };
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers });
@@ -32,11 +33,11 @@ Deno.serve(async (req) => {
     let user;
     try { user = await requireUser(req, supabase); } catch { return json({ error: 'Unauthorized' }, 401); }
     const { data: profile } = await supabase.from('profiles').select('business_id').eq('user_id', user.id).maybeSingle();
-    const { data } = await supabase.from('invoices').select('business_id, quickbooks_invoice_id, public_token, sync_error, invoice_number, status, paid_at, is_export').eq('id', input.invoice_id!).maybeSingle();
+    const { data } = await supabase.from('invoices').select('business_id, quickbooks_invoice_id, public_token, sync_error, invoice_number, status, paid_at, is_export, part_exchange_value').eq('id', input.invoice_id!).maybeSingle();
     if (!data || !profile || data.business_id !== profile.business_id) return NOT_FOUND();
     inv = data;
   } else {
-    const { data } = await supabase.from('invoices').select('business_id, quickbooks_invoice_id, status, paid_at, is_export').eq('public_token', input.token!).maybeSingle();
+    const { data } = await supabase.from('invoices').select('business_id, quickbooks_invoice_id, status, paid_at, is_export, part_exchange_value').eq('public_token', input.token!).maybeSingle();
     if (!data || data.status === 'cancelled') return NOT_FOUND();
     inv = data;
   }
@@ -75,7 +76,10 @@ Deno.serve(async (req) => {
     const total = num(q.TotalAmt);
     // Payment marked in VeloDealer counts even before it's recorded in QuickBooks.
     const markedPaid = inv.status === 'paid' || !!inv.paid_at;
-    const balance = markedPaid ? 0 : num(q.Balance);
+    const { balance, partExchange, amountPaid } = invoiceBalance({
+      total, providerBalance: num(q.Balance), partExchange: Number(inv.part_exchange_value || 0),
+      cashPayments: payments.reduce((s, p) => s + p.amount, 0), markedPaid,
+    });
     const today = new Date().toISOString().slice(0, 10);
     const status = balance <= 0 ? 'paid' : balance < total ? (q.DueDate && q.DueDate < today ? 'overdue' : 'partial') : (q.DueDate && q.DueDate < today ? 'overdue' : 'unpaid');
 
@@ -104,7 +108,8 @@ Deno.serve(async (req) => {
       total,
       is_export: inv.is_export === true,
       balance,
-      amount_paid: num(total - balance),
+      part_exchange_value: partExchange,
+      amount_paid: amountPaid,
       status,
       payments,
       paid_at: status === 'paid' ? (payments.at(-1)?.date ?? (inv.paid_at ? String(inv.paid_at).slice(0, 10) : null)) : null,
@@ -117,7 +122,8 @@ Deno.serve(async (req) => {
       pay_link: null as string | null,
     };
     const link = await qboFetch(accessToken, realmId, `/invoice/${encodeURIComponent(qid)}?include=invoiceLink&minorversion=70`).catch(() => null);
-    if (status !== 'paid') body.pay_link = link?.Invoice?.InvoiceLink || null;
+    // Do not send the customer to a provider checkout still asking for the full sale.
+    if (status !== 'paid' && num(q.Balance) === balance) body.pay_link = link?.Invoice?.InvoiceLink || null;
     // Dealer branding: logo, trading name and bank (BACS) details for payment.
     const [{ data: biz }, { data: brand }] = await Promise.all([
       supabase.from('businesses').select('name').eq('id', inv.business_id).maybeSingle(),

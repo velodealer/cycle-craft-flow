@@ -1,5 +1,9 @@
 # Privacy data map
 
+## Part-exchange invoice balance display
+
+The existing invoice's combined part-exchange allowance is included in its token-protected customer-safe response to calculate and explain the balance due. Purpose and lawful basis: fulfil the sale contract. No incoming-bike identifiers, costs or additional buyer details are exposed; no public request writes to QuickBooks. Existing permissions and accounting retention remain unchanged.
+
 ## Customer and consignor directories
 
 Existing contact IDs are matched to consigned bikes, non-cancelled invoices and build quotes to separate the two staff directories. A contact with both relationships appears in both; unlinked contacts remain in Customers until linked. Purpose: accurate contact management; lawful basis: legitimate interests in dealership operations. No new personal fields, recipients, permissions or retention changes are introduced. Existing dealership-scoped reads and export/erasure rules remain unchanged; classification does not delete contacts or their history.

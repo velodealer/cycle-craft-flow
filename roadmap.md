@@ -1,5 +1,11 @@
 # Roadmap — production readiness
 
+## Part-exchange invoice balance
+- [x] Confirm BPS-INV-007215 saved £1,000 PX against £3,049, while QuickBooks/public view still asks £3,049
+- [x] Apply the saved allowance to customer-facing balance without double deduction, showing PX separately from cash payments
+- [x] Five balance tests passed; deployed invoice-view returns £2,049 for the real invoice; simulated desktop/phone invoice and PDF downloads show the £1,000 allowance separately
+- [ ] Apply the existing PX journal credits to the QuickBooks invoice (requires authorised accounting session; public reads never write to accounting)
+
 ## Report current and sold summaries
 - [x] Separate current stock and sold totals, values and per-bike averages with VAT-adjusted projected profit
 - [x] Fourteen summary/VAT regression tests and simulated desktop/phone totals, averages, date changes and Margin tab checks passed

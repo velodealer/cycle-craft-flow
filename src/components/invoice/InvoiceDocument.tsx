@@ -18,6 +18,7 @@ export interface MirroredInvoice {
   is_export?: boolean;
   balance: number;
   amount_paid: number;
+  part_exchange_value?: number;
   status: 'paid' | 'partial' | 'unpaid' | 'overdue';
   payments: { date: string; amount: number }[];
   paid_at: string | null;
@@ -139,6 +140,7 @@ export function InvoiceDocument({ inv }: { inv: MirroredInvoice }) {
               ? <><dt className="text-muted-foreground">VAT</dt><dd className="text-right font-medium">{vatNote.vatRow}</dd></>
               : inv.tax > 0 && <><dt className="text-muted-foreground">VAT</dt><dd className="text-right">{money(inv.tax)}</dd></>}
             <dt className="border-t pt-1.5 font-semibold">Total</dt><dd className="border-t pt-1.5 text-right font-semibold">{money(inv.total)}</dd>
+            {(inv.part_exchange_value ?? 0) > 0 && <><dt className="text-muted-foreground">Part exchange allowance</dt><dd className="text-right">−{money(inv.part_exchange_value!)}</dd></>}
             {inv.amount_paid > 0 && <><dt className="text-muted-foreground">Paid</dt><dd className="text-right">−{money(inv.amount_paid)}</dd></>}
             <dt className="rounded-l-md bg-primary px-2 py-1.5 font-bold text-primary-foreground">Balance due</dt>
             <dd className="rounded-r-md bg-primary px-2 py-1.5 text-right font-bold text-primary-foreground">{money(inv.balance)}</dd>

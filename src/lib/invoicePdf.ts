@@ -98,6 +98,7 @@ export async function downloadGeneratedInvoicePdf(inv: MirroredInvoice) {
   if (vatNote) row('VAT', vatNote.vatRow.replace(/—/g, '-'));
   else if (inv.tax > 0) row('VAT', money(inv.tax));
   row('Total', money(inv.total), true);
+  if ((inv.part_exchange_value ?? 0) > 0) row('Part exchange allowance', `-${money(inv.part_exchange_value!)}`);
   if (inv.amount_paid > 0) row('Paid', `-${money(inv.amount_paid)}`);
   doc.setFillColor(...GREEN); doc.rect(tx - 2, ty - 4.5, R - tx + 2, 7, 'F');
   doc.setTextColor(255); doc.setFont('helvetica', 'bold'); doc.text('Balance due', tx, ty); doc.text(money(inv.balance), R - 1, ty, { align: 'right' });
