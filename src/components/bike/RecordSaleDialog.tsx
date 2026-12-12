@@ -17,6 +17,15 @@ import { syncInvoice, tryPostPurchase } from '@/lib/quickbooks';
 import { trySyncXeroInvoice, tryPostXeroPurchase } from '@/lib/xero';
 import { emailInvoice, invoicePath } from '@/lib/invoiceEmail';
 import { useVatRegistered } from '@/hooks/useVatRegistered';
+import SpokesLookup from '@/components/management/SpokesLookup';
+import { addressLines, parseCustomerAddress } from '@/lib/customerAddress';
+import { partExchangeAutofill, partExchangeCatalogFields } from '@/lib/partExchangeSpokes';
+import {
+  describeLinkResult,
+  saveCatalogBike,
+  upsertComponentsForBike,
+  type MappedBike,
+} from '@/lib/spokes';
 
 interface RecordSaleDialogProps {
   isOpen: boolean;
@@ -55,12 +64,15 @@ export default function RecordSaleDialog({ isOpen, onClose, bike, onSuccess, pre
   const [partEx, setPartEx] = useState({
     make: '',
     model: '',
+    year: '',
     frame_number: '',
     size: '',
     colour: '',
     value: '',
     finance_scheme: 'margin_scheme' as 'margin_scheme' | 'vat_qualifying',
   });
+  const [spokesFill, setSpokesFill] = useState<{ raw: { id?: string | null }; mapped: MappedBike; size: string | null } | null>(null);
+  const [showPartExLookup, setShowPartExLookup] = useState(false);
 
   const [fulfilment, setFulfilment] = useState<'collection' | 'delivery'>('collection');
   const [deliveryCharge, setDeliveryCharge] = useState('75');
@@ -91,6 +103,8 @@ export default function RecordSaleDialog({ isOpen, onClose, bike, onSuccess, pre
     setIsExport(Boolean(bike?.is_export));
     setSalePrice(bike?.sale_price != null ? String(bike.sale_price) : bike?.asking_price != null ? String(bike.asking_price) : '');
     setCustomerId(initialCustomerId || NEW_CUSTOMER);
+    setSpokesFill(null);
+    setShowPartExLookup(false);
     supabase
       .from('external_owners')
       .select('id, name, email, phone, address')
@@ -125,7 +139,8 @@ export default function RecordSaleDialog({ isOpen, onClose, bike, onSuccess, pre
           if (d.notes !== undefined) setNotes(d.notes);
           if (d.isExport !== undefined) setIsExport(d.isExport);
           if (d.hasPartEx !== undefined) setHasPartEx(d.hasPartEx);
-          if (d.partEx) setPartEx(d.partEx);
+          if (d.partEx) setPartEx((current) => ({ ...current, ...d.partEx }));
+          if (d.spokesFill) setSpokesFill(d.spokesFill);
           if (d.fulfilment) setFulfilment(d.fulfilment);
           if (d.deliveryCharge !== undefined) setDeliveryCharge(d.deliveryCharge);
           if (d.chargeDelivery !== undefined) setChargeDelivery(d.chargeDelivery);
@@ -144,6 +159,7 @@ export default function RecordSaleDialog({ isOpen, onClose, bike, onSuccess, pre
     isExport,
     hasPartEx,
     partEx,
+    spokesFill,
     fulfilment,
     deliveryCharge,
     chargeDelivery,
@@ -159,7 +175,7 @@ export default function RecordSaleDialog({ isOpen, onClose, bike, onSuccess, pre
       const { error } = await supabase
         .from('sale_drafts')
         .upsert(
-          { bike_id: bike.id, payload: draftPayload(), created_by: userData.user?.id ?? null },
+          { bike_id: bike.id, payload: draftPayload() as any, created_by: userData.user?.id ?? null },
           { onConflict: 'bike_id' },
         );
       if (error) throw error;
@@ -220,6 +236,17 @@ export default function RecordSaleDialog({ isOpen, onClose, bike, onSuccess, pre
   }, [salePrice, isMargin, vatRegistered, exportSale, bike?.purchase_price, hasPartEx, partEx.value, fulfilment, chargeDelivery, deliveryCharge]);
 
 
+  const copyBuyerAddress = () => {
+    const chosen = customers.find((customer) => customer.id === customerId);
+    const address = parseCustomerAddress(chosen ? chosen.address : addressLines(newCustomer), chosen ? 'UK' : newCustomer.country || 'UK');
+    setDelivery((current) => ({ ...current, ...address }));
+    if (!address.street || !address.city || !address.postcode) {
+      toast.warning('The buyer address is incomplete — fill in the missing fields');
+    } else {
+      toast.success('Buyer address copied');
+    }
+  };
+
   const handleSubmit = async () => {
     const gross = Number(salePrice);
     if (!gross || gross <= 0) {
@@ -268,7 +295,7 @@ export default function RecordSaleDialog({ isOpen, onClose, bike, onSuccess, pre
             name: newCustomer.name.trim(),
             email: newCustomer.email.trim(),
             phone: newCustomer.phone.trim(),
-            address: ([newCustomer.line1, newCustomer.line2, newCustomer.city, newCustomer.postcode.toUpperCase(), newCustomer.country].map((v) => v.trim()).filter(Boolean).join('\n') || newCustomer.address.trim()),
+            address: (addressLines({ ...newCustomer, postcode: newCustomer.postcode.toUpperCase() }) || newCustomer.address.trim()),
           } : null,
           issued_at: issuedAt,
           sale_gross: Number(totals.gross.toFixed(2)),
@@ -284,8 +311,10 @@ export default function RecordSaleDialog({ isOpen, onClose, bike, onSuccess, pre
           part_exchange_value: hasPartEx ? Number(totals.pxValue.toFixed(2)) : null,
           part_exchange_bike_id: hasPartEx ? prefill?.partExBikeId ?? null : null,
           part_exchange: hasPartEx && !prefill ? {
-            make: partEx.make, model: partEx.model, frame_number: partEx.frame_number,
-            size: partEx.size, colour: partEx.colour, finance_scheme: partEx.finance_scheme,
+            make: partEx.make.trim(), model: partEx.model.trim(), year: partEx.year,
+            frame_number: partEx.frame_number.trim(), size: partEx.size.trim(), colour: partEx.colour.trim(),
+            finance_scheme: partEx.finance_scheme,
+            ...(spokesFill ? partExchangeCatalogFields(spokesFill.raw, spokesFill.mapped, spokesFill.size) : {}),
           } : null,
         },
       });
@@ -294,6 +323,20 @@ export default function RecordSaleDialog({ isOpen, onClose, bike, onSuccess, pre
       const invoice = { id: r.invoice_id as string, invoice_number: r.invoice_number as string };
       const partExBikeId: string | null = r.part_exchange_bike_id ?? null;
       const externalCustomerId: string | null = r.customer_id ?? null;
+
+      if (partExBikeId && spokesFill && !prefill) {
+        try {
+          await saveCatalogBike(spokesFill.raw, spokesFill.mapped);
+          const link = await upsertComponentsForBike(partExBikeId, spokesFill.mapped.components);
+          if (link.failed.length) {
+            toast.warning(`Part exchange saved, but some parts were not added: ${describeLinkResult(link)}`);
+          } else {
+            toast.success(`${link.linked} parts added to the part-exchange bike`);
+          }
+        } catch (error) {
+          toast.warning(`Part exchange saved, but its components were not added: ${(error as Error).message}`);
+        }
+      }
 
       // Listings stay live until a deposit or payment is marked on the invoice.
 
@@ -404,9 +447,9 @@ export default function RecordSaleDialog({ isOpen, onClose, bike, onSuccess, pre
           </div>
 
           <div className="space-y-1.5">
-            <Label>Customer</Label>
+            <Label htmlFor="sale-customer">Customer</Label>
             <Select value={customerId} onValueChange={setCustomerId}>
-              <SelectTrigger>
+              <SelectTrigger id="sale-customer">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent className="max-h-[280px] overflow-y-auto">
@@ -467,6 +510,35 @@ export default function RecordSaleDialog({ isOpen, onClose, bike, onSuccess, pre
 
           {hasPartEx && (
             <div className="grid grid-cols-1 gap-3 rounded-md border p-3 sm:grid-cols-2">
+              {!prefill && (
+                <div className="space-y-3 sm:col-span-2">
+                  {!spokesFill && (
+                    <Button type="button" variant="outline" size="sm" onClick={() => setShowPartExLookup((visible) => !visible)}>
+                      {showPartExLookup ? 'Hide 99spokes search' : 'Search 99spokes & autofill'}
+                    </Button>
+                  )}
+                  {showPartExLookup && !spokesFill && (
+                    <SpokesLookup
+                      confirmLabel="Fill part-exchange details"
+                      onSelect={(payload) => {
+                        setPartEx((current) => ({
+                          ...current,
+                          ...partExchangeAutofill(payload.mapped.bikeFields, payload.size),
+                        }));
+                        setSpokesFill(payload);
+                        setShowPartExLookup(false);
+                        toast.success(`Details filled — ${payload.mapped.components.length} components will be added when the sale is saved`);
+                      }}
+                    />
+                  )}
+                  {spokesFill && (
+                    <div className="flex items-center justify-between gap-2 rounded-md bg-muted/50 px-3 py-2 text-xs text-muted-foreground sm:col-span-2">
+                      <span>Full 99spokes details attached — {spokesFill.mapped.components.length} components will be linked on save.</span>
+                      <Button type="button" variant="ghost" size="sm" onClick={() => setSpokesFill(null)}>Remove full details</Button>
+                    </div>
+                  )}
+                </div>
+              )}
               <div className="space-y-1.5">
                 <Label htmlFor="px-make">Make</Label>
                 <Input id="px-make" value={partEx.make} onChange={(e) => setPartEx({ ...partEx, make: e.target.value })} />
@@ -474,6 +546,10 @@ export default function RecordSaleDialog({ isOpen, onClose, bike, onSuccess, pre
               <div className="space-y-1.5">
                 <Label htmlFor="px-model">Model</Label>
                 <Input id="px-model" value={partEx.model} onChange={(e) => setPartEx({ ...partEx, model: e.target.value })} />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="px-year">Year (optional)</Label>
+                <Input id="px-year" type="number" min="1800" max="2200" value={partEx.year} onChange={(e) => setPartEx({ ...partEx, year: e.target.value })} />
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="px-frame">Frame number (optional)</Label>
@@ -526,11 +602,11 @@ export default function RecordSaleDialog({ isOpen, onClose, bike, onSuccess, pre
 
           <div className="space-y-3">
             <div>
-              <Label>Fulfilment</Label>
+              <Label htmlFor="sale-fulfilment">Fulfilment</Label>
               <p className="text-xs text-muted-foreground">How the customer gets the bike</p>
             </div>
             <Select value={fulfilment} onValueChange={(v) => setFulfilment(v as 'collection' | 'delivery')}>
-              <SelectTrigger>
+              <SelectTrigger id="sale-fulfilment">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -580,6 +656,10 @@ export default function RecordSaleDialog({ isOpen, onClose, bike, onSuccess, pre
                 )}
                 {bookCourier && (
                   <>
+                    <div className="sm:col-span-2">
+                      <Button type="button" variant="outline" size="sm" onClick={copyBuyerAddress}>Copy buyer address</Button>
+                      <p className="mt-1 text-xs text-muted-foreground">Uses the selected buyer's saved address, or the new buyer fields above.</p>
+                    </div>
                     <div className="space-y-1.5 sm:col-span-2">
                       <Label htmlFor="del-street">Delivery street</Label>
                       <Input id="del-street" value={delivery.street} onChange={(e) => setDelivery({ ...delivery, street: e.target.value })} />

@@ -7,7 +7,7 @@ export interface PartExchangeAutofill {
 }
 
 /** Copies the visible fields without touching frame number, allowance or VAT scheme. */
-export function partExchangeAutofill(bikeFields: Record<string, any>, selectedSize?: string | null): PartExchangeAutofill {
+export function partExchangeAutofill(bikeFields: Record<string, unknown>, selectedSize?: string | null): PartExchangeAutofill {
   return {
     make: String(bikeFields.make ?? ''),
     model: String(bikeFields.model ?? ''),
@@ -18,7 +18,7 @@ export function partExchangeAutofill(bikeFields: Record<string, any>, selectedSi
 }
 
 /** Only known, non-sensitive bike columns are accepted by record_bike_sale. */
-export function partExchangeCatalogFields(raw: any, mapped: { bikeFields: Record<string, any>; specValues: Record<string, any> }, size: string | null) {
+export function partExchangeCatalogFields(raw: { id?: string | null }, mapped: { bikeFields: Record<string, unknown>; specValues: Record<string, unknown> }, size: string | null) {
   const { make: _make, model: _model, year: _year, size: _size, colour: _colour, ...extras } = mapped.bikeFields;
   return {
     ...extras,

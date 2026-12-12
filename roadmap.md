@@ -1,5 +1,12 @@
 # Roadmap — production readiness
 
+## Part-exchange lookup and delivery addresses
+- [x] Add 99spokes full-spec autofill and component saving to newly created part-exchange bikes
+- [x] Add buyer-address copying to sale and later delivery booking
+- [x] Pass five mapping/address tests and a phone-sized simulated sale, saved-payload, component-link and delivery check
+- [ ] Verify a live signed-in sale and courier booking (external Supabase session and courier credentials are unavailable here)
+- [ ] Part-exchange courier collection awaits the owner's choice
+
 ## Report margins
 - [x] Confirm Dogma export values and align report VAT calculations with bike profit
 - [x] Pass 14 VAT/report regression tests and a simulated running-app Dogma report check

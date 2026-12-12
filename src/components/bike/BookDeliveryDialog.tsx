@@ -7,39 +7,63 @@ import { Textarea } from '@/components/ui/textarea';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
+import { parseCustomerAddress } from '@/lib/customerAddress';
 
 const empty = { name: '', email: '', phone: '', street: '', city: '', postcode: '', country: 'UK', instructions: '' };
+type Buyer = { name: string | null; email: string | null; phone: string | null; address: string | null };
 
 /** Books a Cycle Courier delivery after the sale, e.g. when the customer switches from collection to delivery. */
 export default function BookDeliveryDialog({ bikeId, onBooked }: { bikeId: string; onBooked: () => void }) {
   const [open, setOpen] = useState(false);
   const [f, setF] = useState(empty);
+  const [buyer, setBuyer] = useState<Buyer | null>(null);
   const [override, setOverride] = useState('');
   const [needsOverride, setNeedsOverride] = useState(false);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     if (!open) return;
+    setBuyer(null);
     (async () => {
       const { data } = await supabase
         .from('invoices')
         .select('external_owners:external_customer_id(name, email, phone, address)')
         .eq('bike_id', bikeId).eq('type', 'sale')
         .order('created_at', { ascending: false }).limit(1).maybeSingle();
-      const c = (data as any)?.external_owners;
+      const c = (data as any)?.external_owners as Buyer | undefined;
       if (!c) return;
-      const parts = String(c.address ?? '').split(/\n|,/).map((s: string) => s.trim()).filter(Boolean);
+      setBuyer(c);
+      const address = parseCustomerAddress(c.address);
       setF((p) => ({
         ...p,
         name: p.name || c.name || '',
         email: p.email || c.email || '',
         phone: p.phone || c.phone || '',
-        street: p.street || parts.slice(0, Math.max(1, parts.length - 2)).join(', '),
-        city: p.city || (parts.length >= 3 ? parts[parts.length - 2] : ''),
-        postcode: p.postcode || (parts.length >= 2 ? parts[parts.length - 1] : ''),
+        street: p.street || address.street,
+        city: p.city || address.city,
+        postcode: p.postcode || address.postcode,
+        country: p.country === 'UK' ? address.country : p.country,
       }));
     })();
   }, [open, bikeId]);
+
+  const copyBuyerDetails = () => {
+    if (!buyer) {
+      toast.warning('No buyer details are saved on the latest sale invoice');
+      return;
+    }
+    const address = parseCustomerAddress(buyer.address);
+    setF((p) => ({
+      ...p,
+      name: buyer.name || '', email: buyer.email || '', phone: buyer.phone || '',
+      ...address,
+    }));
+    if (!address.street || !address.city || !address.postcode) {
+      toast.warning('The buyer address is incomplete — fill in the missing fields');
+    } else {
+      toast.success('Buyer details copied');
+    }
+  };
 
   const set = (k: keyof typeof empty) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
     setF((p) => ({ ...p, [k]: e.target.value }));
@@ -78,13 +102,17 @@ export default function BookDeliveryDialog({ bikeId, onBooked }: { bikeId: strin
       </DialogTrigger>
       <DialogContent className="max-h-[90vh] overflow-y-auto">
         <DialogHeader><DialogTitle>Book delivery instead of collection</DialogTitle></DialogHeader>
+        <Button type="button" variant="outline" size="sm" onClick={copyBuyerDetails} disabled={!buyer}>
+          Copy buyer details &amp; address
+        </Button>
         <div className="grid gap-3 sm:grid-cols-2">
-          <div className="sm:col-span-2"><Label>Customer name</Label><Input value={f.name} onChange={set('name')} /></div>
-          <div><Label>Email</Label><Input type="email" value={f.email} onChange={set('email')} /></div>
-          <div><Label>Phone</Label><Input value={f.phone} onChange={set('phone')} /></div>
-          <div className="sm:col-span-2"><Label>Street</Label><Input value={f.street} onChange={set('street')} /></div>
-          <div><Label>City</Label><Input value={f.city} onChange={set('city')} /></div>
-          <div><Label>Postcode</Label><Input value={f.postcode} onChange={set('postcode')} /></div>
+          <div className="sm:col-span-2"><Label htmlFor="delivery-name">Customer name</Label><Input id="delivery-name" value={f.name} onChange={set('name')} /></div>
+          <div><Label htmlFor="delivery-email">Email</Label><Input id="delivery-email" type="email" value={f.email} onChange={set('email')} /></div>
+          <div><Label htmlFor="delivery-phone">Phone</Label><Input id="delivery-phone" value={f.phone} onChange={set('phone')} /></div>
+          <div className="sm:col-span-2"><Label htmlFor="delivery-street">Street</Label><Input id="delivery-street" value={f.street} onChange={set('street')} /></div>
+          <div><Label htmlFor="delivery-city">City</Label><Input id="delivery-city" value={f.city} onChange={set('city')} /></div>
+          <div><Label htmlFor="delivery-postcode">Postcode</Label><Input id="delivery-postcode" value={f.postcode} onChange={set('postcode')} /></div>
+          <div className="sm:col-span-2"><Label htmlFor="delivery-country">Country</Label><Input id="delivery-country" value={f.country} onChange={set('country')} /></div>
           <div className="sm:col-span-2"><Label>Instructions (optional)</Label><Textarea value={f.instructions} onChange={set('instructions')} /></div>
           {needsOverride && (
             <div className="sm:col-span-2">
