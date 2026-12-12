@@ -4345,6 +4345,7 @@ export type Database = {
         Args: { _invoice: string }
         Returns: undefined
       }
+      fit_stock_groupset: { Args: { p: Json }; Returns: Json }
       fit_stock_part: { Args: { p: Json }; Returns: Json }
       generate_bike_reference:
         | {

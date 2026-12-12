@@ -9,6 +9,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { logActivity } from '@/lib/activity';
 import { tryPostFitPartToQuickBooks } from '@/lib/quickbooks';
 import { tryPostFitPartToXero } from '@/lib/xero';
+import { isGroupsetStockItem } from '@/lib/groupsetStock';
 
 export interface FitSlot {
   slot: string;
@@ -58,7 +59,9 @@ export default function AddPartFromInventoryDialog({ open, onOpenChange, bikeId,
 
   useEffect(() => { if (selected) setValue(selected.cost_price ?? ''); }, [selected]);
 
+  const isGroupset = slot?.slot === 'groupset';
   const filtered = items.filter((p) => {
+    if (isGroupset && !isGroupsetStockItem(p.description)) return false;
     if (!search.trim()) return true;
     const q = search.toLowerCase();
     return p.description?.toLowerCase().includes(q) || p.brand?.toLowerCase().includes(q) || p.part_number?.toLowerCase().includes(q);
@@ -77,7 +80,7 @@ export default function AddPartFromInventoryDialog({ open, onOpenChange, bikeId,
     try {
       const cost = Number(value);
       // One server step: old part back to stock, new part onto the bike, spec slot and history.
-      const { error } = await supabase.rpc('fit_stock_part' as any, {
+      const { error } = await supabase.rpc((isGroupset ? 'fit_stock_groupset' : 'fit_stock_part') as any, {
         p: {
           bike_id: bikeId, part_id: selected.id, cost,
           slot: slot?.slot ?? null, slot_label: slot?.label ?? null, position: slot?.position ?? null,
@@ -115,7 +118,7 @@ export default function AddPartFromInventoryDialog({ open, onOpenChange, bikeId,
           <Input placeholder="Search description, brand or part number…" value={search} onChange={(e) => setSearch(e.target.value)} />
           <div className="border rounded-md max-h-64 overflow-y-auto">
             {filtered.length === 0 ? (
-              <p className="p-4 text-sm text-muted-foreground">No matching parts in stock.</p>
+              <p className="p-4 text-sm text-muted-foreground">{isGroupset ? 'No complete drivetrain or groupset items in stock.' : 'No matching parts in stock.'}</p>
             ) : filtered.map((p) => (
               <button key={p.id} type="button" onClick={() => setSelected(p)}
                 className={`w-full text-left p-3 border-b last:border-b-0 hover:bg-accent ${selected?.id === p.id ? 'bg-accent' : ''}`}>
@@ -134,7 +137,7 @@ export default function AddPartFromInventoryDialog({ open, onOpenChange, bikeId,
               <Label>Cost to fit to bike (£)</Label>
               <Input type="number" step="0.01" min={0} value={value}
                 onChange={(e) => setValue(e.target.value === '' ? '' : parseFloat(e.target.value))} />
-              <p className="text-xs text-muted-foreground mt-1">Added to the bike's parts cost and removed from parts stock.</p>
+              <p className="text-xs text-muted-foreground mt-1">{isGroupset ? 'Added once to the bike\'s parts cost as one groupset, and removed from parts stock.' : 'Added to the bike\'s parts cost and removed from parts stock.'}</p>
             </div>
           )}
           {current && (

@@ -148,6 +148,7 @@ export const SPEC_SECTIONS: SectionDef[] = [
     title: 'Drivetrain',
     path: 'drivetrain',
     slots: [
+      { slot: 'groupset', label: 'Complete groupset', categorySlug: 'groupsets' },
       { slot: 'crank', label: 'Crank', categorySlug: 'crank' },
       { slot: 'cassette', label: 'Cassette', categorySlug: 'cassette' },
       { slot: 'chain', label: 'Chain', categorySlug: 'chain' },
