@@ -2050,6 +2050,62 @@ export type Database = {
           },
         ]
       }
+      investor_accounts: {
+        Row: {
+          business_id: string
+          created_at: string
+          id: string
+          investor_id: string
+          notes: string | null
+          opening_balance: number
+          updated_at: string
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          business_id?: string
+          created_at?: string
+          id?: string
+          investor_id: string
+          notes?: string | null
+          opening_balance?: number
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          business_id?: string
+          created_at?: string
+          id?: string
+          investor_id?: string
+          notes?: string | null
+          opening_balance?: number
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "investor_accounts_business_id_fkey"
+            columns: ["business_id"]
+            isOneToOne: false
+            referencedRelation: "businesses"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "investor_accounts_investor_id_fkey"
+            columns: ["investor_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "investor_accounts_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["user_id"]
+          },
+        ]
+      }
       invoice_counters: {
         Row: {
           business_id: string
@@ -4109,6 +4165,96 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: Json
       }
+      allocate_bike_to_investor: {
+        Args: {
+          _bike_id: string
+          _investor_id: string
+          _profit_share_pct: number
+        }
+        Returns: {
+          accessories_included: string | null
+          acquired_via: string
+          asking_price: number | null
+          barcode: string | null
+          bike_type: string | null
+          break_qb_posting_id: string | null
+          break_qb_sync_error: string | null
+          break_qb_sync_status: string | null
+          break_xero_posting_id: string | null
+          break_xero_sync_error: string | null
+          break_xero_sync_status: string | null
+          business_id: string
+          catalog_data: Json | null
+          catalog_size: string | null
+          catalog_source: string | null
+          catalog_source_id: string | null
+          catalog_synced_at: string | null
+          collection_cost: number | null
+          colour: string | null
+          condition: string | null
+          condition_notes: string | null
+          created_at: string
+          delivery_cost: number | null
+          delivery_method: string | null
+          description: string | null
+          external_owner_id: string | null
+          finance_scheme: Database["public"]["Enums"]["finance_scheme"]
+          frame_material: string | null
+          frame_number: string | null
+          fulfillment_type: string
+          gender: string | null
+          has_accessories: boolean
+          has_dropper: boolean
+          has_rear_shock: boolean
+          has_suspension_fork: boolean
+          id: string
+          intake_date: string
+          investor_id: string | null
+          is_electric: boolean
+          is_export: boolean
+          listing_description: string | null
+          listing_photos: string[]
+          make: string
+          model: string
+          mpn: string | null
+          owner_id: string | null
+          part_exchange_invoice_id: string | null
+          photos: string[] | null
+          profit_share_pct: number | null
+          purchase_cost: number | null
+          purchase_date: string | null
+          purchase_price: number | null
+          purchase_sync_error: string | null
+          purchase_sync_status: string
+          quickbooks_purchase_journal_id: string | null
+          reference: string | null
+          sale_price: number | null
+          serial_number: string | null
+          shopify_delist_required_at: string | null
+          shopify_manual_listed_at: string | null
+          shopify_manual_listed_by: string | null
+          shopify_manual_stale: boolean
+          size: string | null
+          sku: string | null
+          sold_at: string | null
+          source: Database["public"]["Enums"]["bike_source"]
+          spec_values: NonNullable<Json>
+          status: Database["public"]["Enums"]["bike_status"]
+          storage_bay_id: string | null
+          updated_at: string
+          weight_kg: number | null
+          xero_purchase_journal_id: string | null
+          xero_purchase_sync_error: string | null
+          xero_purchase_sync_status: string | null
+          year: number | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "bikes"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       bike_reference_lock_reason: {
         Args: { _bike_id: string; _manual: string; _status: string }
         Returns: string
@@ -4212,6 +4358,29 @@ export type Database = {
       }
       regenerate_bike_reference: { Args: { _bike_id: string }; Returns: string }
       remove_slot_part: { Args: { p: Json }; Returns: Json }
+      set_investor_opening_balance: {
+        Args: {
+          _investor_id: string
+          _notes?: string
+          _opening_balance: number
+        }
+        Returns: {
+          business_id: string
+          created_at: string
+          id: string
+          investor_id: string
+          notes: string | null
+          opening_balance: number
+          updated_at: string
+          updated_by: string | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "investor_accounts"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       strip_component: { Args: { p: Json }; Returns: Json }
     }
     Enums: {
