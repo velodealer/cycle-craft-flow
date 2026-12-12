@@ -103,6 +103,8 @@ export function summariseInvestor(
     activeBikes: active.length,
     soldBikes: sold.length,
     bikeCost: sum(metrics.map((metric) => metric.acquisition)),
+    /** Opening balance less the purchase cost of every bike allocated to the investor. */
+    remainingBalance: openingBalance == null ? null : Math.round((openingBalance - sum(metrics.map((metric) => metric.acquisition))) * 100) / 100,
     totalCost: sum(metrics.map((metric) => metric.totalCost)),
     saleRevenue: sum(sold.map((metric) => metric.revenue)),
     currentAskingValue: sum(active.map((metric) => metric.revenue)),

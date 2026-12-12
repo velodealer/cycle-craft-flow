@@ -42,6 +42,7 @@ export default function InvestorDetailPage() {
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Stat label="Opening balance" value={report.openingBalance == null ? 'Not set' : investorGbp(report.openingBalance)} />
+        <Stat label="Balance remaining" value={report.remainingBalance == null ? 'Not set' : investorGbp(report.remainingBalance)} sub="Opening balance less bike purchase costs" />
         <Stat label="Bike purchase cost" value={investorGbp(report.bikeCost)} sub={`${report.totalBikes} bikes · ${investorGbp(report.totalCost)} total costs`} />
         <Stat label="Realised return" value={investorGbp(report.realisedReturn)} sub={`${investorGbp(report.saleRevenue)} sale revenue`} />
         <Stat label="Realised ROI" value={pct(report.realisedRoi)} sub="Completed sales ÷ opening balance" />
@@ -83,7 +84,7 @@ export default function InvestorDetailPage() {
       </Card>
 
       <StartingBalanceDialog open={editingBalance} onOpenChange={setEditingBalance} investor={report.investor} account={report.account} />
-      <AllocateBikeDialog open={allocating} onOpenChange={setAllocating} investorId={report.investor.user_id} investorName={report.investor.name} />
+      <AllocateBikeDialog open={allocating} onOpenChange={setAllocating} investorId={report.investor.user_id} investorName={report.investor.name} remainingBalance={report.remainingBalance} />
     </div>
   );
 }

@@ -29,11 +29,14 @@ interface Props {
   onOpenChange: (open: boolean) => void;
   investorId: string;
   investorName: string;
+  /** Opening balance less purchase costs already allocated; null when no balance is set. */
+  remainingBalance: number | null;
 }
 
-const money = (value: number | null) => value == null ? 'No asking price' : new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP' }).format(value);
+const gbp = (value: number) => new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP' }).format(value);
+const money = (value: number | null, empty: string) => value == null ? empty : gbp(value);
 
-export default function AllocateBikeDialog({ open, onOpenChange, investorId, investorName }: Props) {
+export default function AllocateBikeDialog({ open, onOpenChange, investorId, investorName, remainingBalance }: Props) {
   const [search, setSearch] = useState('');
   const [bikeId, setBikeId] = useState('');
   const [share, setShare] = useState('50');
@@ -65,6 +68,9 @@ export default function AllocateBikeDialog({ open, onOpenChange, investorId, inv
     const term = search.trim().toLowerCase();
     return (bikesQuery.data ?? []).filter((bike) => !term || `${bike.reference ?? ''} ${bike.make} ${bike.model} ${bike.year ?? ''}`.toLowerCase().includes(term));
   }, [bikesQuery.data, search]);
+
+  const selected = (bikesQuery.data ?? []).find((bike) => bike.id === bikeId);
+  const balanceAfter = remainingBalance == null || !selected ? null : Math.round((remainingBalance - Number(selected.purchase_price ?? 0)) * 100) / 100;
 
   const allocate = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -115,12 +121,25 @@ export default function AllocateBikeDialog({ open, onOpenChange, investorId, inv
                   <BikeThumbnail photos={bike.photos} listingPhotos={bike.listing_photos} alt={`${bike.reference ? `${bike.reference} · ` : ''}${bike.make} ${bike.model}`} className="h-14 w-14 sm:h-16 sm:w-16" />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-medium">{bike.reference ? `${bike.reference} · ` : ''}{bike.make} {bike.model}</span>
-                    <span className="text-xs text-muted-foreground">{bike.year ?? 'Year not recorded'} · {money(bike.asking_price)}</span>
+                    <span className="text-xs text-muted-foreground">{bike.year ?? 'Year not recorded'} · Asking {money(bike.asking_price, 'not set')}</span>
+                    <span className="block text-xs font-medium">Purchase cost {money(bike.purchase_price, 'not recorded')}</span>
                   </span>
                   <Badge variant="outline">{bike.status.replace(/_/g, ' ')}</Badge>
                 </button>
               ))}
             </div>
+          </div>
+          <div className="rounded-md border bg-muted/30 p-3 text-sm" aria-live="polite">
+            {remainingBalance == null ? (
+              <p className="text-muted-foreground">No opening balance set, so the purchase cost can't be taken from a balance yet.</p>
+            ) : (
+              <>
+                <div className="flex justify-between gap-2"><span>Balance available</span><span className="font-medium">{gbp(remainingBalance)}</span></div>
+                {selected && <div className="flex justify-between gap-2"><span>Less purchase cost</span><span className="font-medium">−{gbp(Number(selected.purchase_price ?? 0))}</span></div>}
+                {balanceAfter != null && <div className="mt-1 flex justify-between gap-2 border-t pt-1"><span>Balance after allocation</span><span className={`font-semibold ${balanceAfter < 0 ? 'text-destructive' : ''}`}>{gbp(balanceAfter)}</span></div>}
+                {balanceAfter != null && balanceAfter < 0 && <p role="alert" className="mt-1 text-xs text-destructive">This bike costs more than {investorName}'s remaining balance.</p>}
+              </>
+            )}
           </div>
           <div className="space-y-2">
             <Label htmlFor="allocation-share">Investor's profit share (%)</Label>

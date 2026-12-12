@@ -79,6 +79,7 @@ export default function InvestorsPage() {
                 <ListCard>
                   <div><p className="font-semibold">{report.investor.name}</p><p className="break-all text-xs text-muted-foreground">{report.investor.email}</p></div>
                   <ListCardRow label="Opening balance" value={report.openingBalance == null ? 'Not set' : investorGbp(report.openingBalance)} />
+                  <ListCardRow label="Balance remaining" value={report.remainingBalance == null ? 'Not set' : investorGbp(report.remainingBalance)} />
                   <ListCardRow label="Bikes" value={`${report.activeBikes} active · ${report.soldBikes} sold`} />
                   <ListCardRow label="Bike purchase cost" value={investorGbp(report.bikeCost)} />
                   <ListCardRow label="Realised return / ROI" value={`${investorGbp(report.realisedReturn)} · ${pct(report.realisedRoi)}`} />
@@ -89,11 +90,12 @@ export default function InvestorsPage() {
           </div>
           <div className="hidden rounded-md border md:block">
             <Table>
-              <TableHeader><TableRow><TableHead>Investor</TableHead><TableHead>Opening balance</TableHead><TableHead>Bikes</TableHead><TableHead>Purchase cost</TableHead><TableHead>Realised return</TableHead><TableHead>Realised ROI</TableHead><TableHead>Projected ROI</TableHead></TableRow></TableHeader>
+              <TableHeader><TableRow><TableHead>Investor</TableHead><TableHead>Opening balance</TableHead><TableHead>Remaining</TableHead><TableHead>Bikes</TableHead><TableHead>Purchase cost</TableHead><TableHead>Realised return</TableHead><TableHead>Realised ROI</TableHead><TableHead>Projected ROI</TableHead></TableRow></TableHeader>
               <TableBody>{visible.map((report) => (
                 <TableRow key={report.investor.user_id}>
                   <TableCell><Link className="font-medium hover:underline" to={`/investors/${report.investor.user_id}`}>{report.investor.name}</Link><p className="text-xs text-muted-foreground">{report.investor.email}</p></TableCell>
                   <TableCell>{report.openingBalance == null ? <span className="text-muted-foreground">Not set</span> : investorGbp(report.openingBalance)}</TableCell>
+                  <TableCell>{report.remainingBalance == null ? <span className="text-muted-foreground">Not set</span> : investorGbp(report.remainingBalance)}</TableCell>
                   <TableCell>{report.totalBikes}<p className="text-xs text-muted-foreground">{report.activeBikes} active · {report.soldBikes} sold</p></TableCell>
                   <TableCell>{investorGbp(report.bikeCost)}</TableCell>
                   <TableCell>{investorGbp(report.realisedReturn)}</TableCell>

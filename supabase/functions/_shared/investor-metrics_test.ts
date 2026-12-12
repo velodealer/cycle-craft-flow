@@ -59,3 +59,9 @@ Deno.test('non-VAT-registered dealership does not deduct margin VAT', () => {
   assertEquals(metric.netProfit, 2600);
   assertEquals(metric.investorReturn, 1300);
 });
+
+Deno.test('allocated bike purchase costs come off the opening balance', () => {
+  const summary = summariseInvestor([bike({ purchase_price: 6000 }), bike({ purchase_price: 1500, purchase_cost: null })], {}, 10000);
+  assertEquals(summary.remainingBalance, 2500);
+  assertEquals(summariseInvestor([bike({})], {}, null).remainingBalance, null);
+});
