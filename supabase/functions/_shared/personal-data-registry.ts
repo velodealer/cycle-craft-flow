@@ -1,5 +1,20 @@
 // Minimal inventory entry; this feature introduces no new personal-data columns.
 // Existing export/deletion paths are unchanged.
+export const saleDraftPrivacy = {
+  table: 'sale_drafts',
+  subjectLinks: ['payload.customerId to external_owners.id', 'payload.newCustomer.email', 'payload.newCustomer.phone'],
+  purpose: 'Prepare a potential sale and its proposed part exchanges',
+  lawfulBases: ['steps prior to contract'],
+  erasure: 'delete draft on recorded sale, staff deletion or dealership erasure; abandoned drafts require staff deletion',
+} as const;
+
+export const multiplePartExchangesPrivacy = {
+  table: 'bikes',
+  subjectLinks: ['external_owner_id', 'part_exchange_invoice_id to invoices.external_customer_id'],
+  purpose: 'Record each incoming bike and its individual acquisition allowance',
+  lawfulBases: ['contract', 'legal obligation'],
+  erasure: 'existing invoice and stock retention obligations apply',
+} as const;
 export const invoicePriceSyncPrivacy = {
   table: 'invoices',
   subjectLinks: ['external_customer_id', 'customer_id'],

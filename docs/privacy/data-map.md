@@ -1,5 +1,11 @@
 # Privacy data map
 
+## Potential sale drafts and multiple part exchanges
+
+`sale_drafts.payload` retains the existing buyer contact/address details and sale terms, now including all proposed incoming bikes and their individual allowances. Purpose: prepare a potential sale; lawful basis: steps prior to contract at the buyer's request. List previews retrieve draft existence only, not buyer details. Authorised staff in the same dealership can reopen or delete the draft; failed draft loads cannot overwrite it. Recording the sale removes the draft in the same transaction. Abandoned drafts remain until staff delete them or the dealership is erased; no new automatic retention period is assumed.
+
+Each incoming bike reuses `bikes.part_exchange_invoice_id` and its own `purchase_price`; invoices retain the combined allowance. Purpose: sale, stock acquisition and tax records; lawful bases: contract and legal obligation. Existing invoice/stock retention rules apply. QuickBooks/Xero receive each bike's individual acquisition amount via existing connections. One incoming bike can use the linked Cycle Courier swap; additional bikes are separate collections from the buyer address, only when booking is explicitly requested. No new processor or personal-data field is introduced.
+
 ## Investor balances and reports
 
 `investor_accounts` stores an investor's opening cash balance, an optional balance note, the dealership and the staff member who last updated it. It links to the investor through `profiles.user_id`. Purpose: manage the investment relationship and calculate realised/projected returns; lawful bases: contract and legitimate interests. No new external recipient is introduced.

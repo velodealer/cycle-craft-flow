@@ -1,3 +1,4 @@
+import { fetchAllRows } from '@/lib/fetchAll';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { FileText, Loader2, RefreshCw, Search } from 'lucide-react';
@@ -49,6 +50,7 @@ interface InvoiceRow {
 
   bike_id: string | null;
   bikes: { id: string; make: string; model: string; reference: string | null } | null;
+  incoming_bikes?: { id: string; make: string; model: string; reference: string | null; purchase_price: number | null }[];
   part_exchange_bikes: { id: string; make: string; model: string; reference: string | null } | null;
   external_owners: { name: string } | null;
   parts: { id: string; brand: string | null; description: string } | null;
@@ -86,7 +88,16 @@ export default function InvoicesPage() {
       .select('*, bikes:bike_id(id, make, model, reference), part_exchange_bikes:part_exchange_bike_id(id, make, model, reference), external_owners:external_customer_id(name), parts:part_id(id, brand, description)')
       .order('created_at', { ascending: false });
     if (error) toast.error(error.message);
-    setInvoices((data as unknown as InvoiceRow[]) ?? []);
+    const rows = (data as unknown as InvoiceRow[]) ?? [];
+    if (!error && rows.length) {
+      try {
+        const incoming = await fetchAllRows<any>((from, to) => supabase.from('bikes')
+          .select('id, make, model, reference, purchase_price, part_exchange_invoice_id')
+          .not('part_exchange_invoice_id', 'is', null).order('id').range(from, to) as any);
+        rows.forEach((invoice) => { invoice.incoming_bikes = incoming.filter((bike) => bike.part_exchange_invoice_id === invoice.id); });
+      } catch { toast.error('Could not load all part-exchange bikes. The allowance totals are still shown.'); }
+    }
+    setInvoices(rows);
     setLoading(false);
   }, []);
 
@@ -209,7 +220,7 @@ export default function InvoicesPage() {
                     {Number(inv.part_exchange_value || 0) > 0 && (
                       <p className="mt-1 text-xs text-muted-foreground">
                         Sale {currency(inv.sale_gross ?? inv.gross)} · part exchange −{currency(inv.part_exchange_value ?? 0)}
-                        {inv.part_exchange_bikes ? ` (${inv.part_exchange_bikes.make} ${inv.part_exchange_bikes.model})` : ''}
+                        {inv.incoming_bikes?.length ? ` (${inv.incoming_bikes.map((bike) => `${bike.make} ${bike.model} ${currency(bike.purchase_price ?? 0)}`).join('; ')})` : inv.part_exchange_bikes ? ` (${inv.part_exchange_bikes.make} ${inv.part_exchange_bikes.model})` : ''}
                       </p>
                     )}
                     <p className="mt-1 text-xs text-muted-foreground">
@@ -286,14 +297,11 @@ export default function InvoicesPage() {
                           {Number(inv.part_exchange_value || 0) > 0 && (
                             <p className="text-xs text-muted-foreground">
                               Sale {currency(inv.sale_gross ?? inv.gross)} · PX −{currency(inv.part_exchange_value ?? 0)}
-                              {inv.part_exchange_bikes && (
-                                <>
-                                  {' '}
-                                  <Link className="hover:underline" to={`/bikes/${inv.part_exchange_bikes.id}`}>
-                                    {inv.part_exchange_bikes.reference || `${inv.part_exchange_bikes.make} ${inv.part_exchange_bikes.model}`}
-                                  </Link>
-                                </>
-                              )}
+                              {(inv.incoming_bikes?.length ? inv.incoming_bikes : inv.part_exchange_bikes ? [inv.part_exchange_bikes] : []).map((incoming) => (
+                                <span key={incoming.id} className="block"><Link className="hover:underline" to={`/bikes/${incoming.id}`}>
+                                  {incoming.reference || `${incoming.make} ${incoming.model}`}
+                                </Link>{'purchase_price' in incoming ? ` · ${currency(Number(incoming.purchase_price ?? 0))}` : ''}</span>
+                              ))}
                             </p>
                           )}
                         </TableCell>

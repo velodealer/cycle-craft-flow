@@ -1,3 +1,5 @@
+import SaleDraftActions from '@/components/bike/SaleDraftActions';
+import { useSaleDrafts } from '@/hooks/useSaleDrafts';
 import { useDebounce } from '@/hooks/useDebounce';
 import { Checkbox } from '@/components/ui/checkbox';
 import PrintLabelsButton from '@/components/bike/PrintLabelsButton';
@@ -196,6 +198,9 @@ export default function BikeList({ onEdit, onAdd }: BikeListProps) {
   const pageCount = Math.max(1, Math.ceil(filteredBikes.length / PAGE_SIZE));
   const currentPage = Math.min(page, pageCount);
   const visibleBikes = filteredBikes.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
+  const saleDrafts = useSaleDrafts(visibleBikes.map((bike) => bike.id));
+  const draftActions = (bike: Bike) => saleDrafts.data?.has(bike.id)
+    ? <SaleDraftActions bikeId={bike.id} onChanged={() => { saleDrafts.refetch(); loadBikes(); }} /> : null;
 
   const labelSel = useLabelSelection(filteredBikes.map((b: any) => b.id));
 
@@ -357,6 +362,7 @@ export default function BikeList({ onEdit, onAdd }: BikeListProps) {
           )}
         </div>
 
+        {saleDrafts.isError && <p className="mb-3 text-sm text-destructive">Sale drafts could not be loaded. <Button size="sm" variant="outline" onClick={() => saleDrafts.refetch()}>Retry sale drafts</Button></p>}
         {/* Mobile cards */}
         <div className="space-y-3 md:hidden">
           {filteredBikes.length === 0 ? (
@@ -406,6 +412,7 @@ export default function BikeList({ onEdit, onAdd }: BikeListProps) {
                   label="Sale"
                   value={bike.sale_price ? `£${bike.sale_price.toFixed(2)}` : '-'}
                 />
+                {draftActions(bike)}
                 <ListCardRow label="Added" value={new Date(bike.created_at).toLocaleDateString()} />
 
                 <div className="space-y-1">
@@ -473,6 +480,7 @@ export default function BikeList({ onEdit, onAdd }: BikeListProps) {
                         </div>
                         <div className="id-text">{bikeRef(bike as any)}</div>
                         <div className="mt-1">{getSourceBadge(bike.source)}</div>
+                        {draftActions(bike)}
                         </div>
                       </div>
                     </TableCell>
@@ -505,7 +513,7 @@ export default function BikeList({ onEdit, onAdd }: BikeListProps) {
                   <button type="button" className="shrink-0" onClick={() => onEdit(bike)}><BikeThumbnail photos={bike.photos} listingPhotos={(bike as any).listing_photos} alt={`${bike.make} ${bike.model}`} className="h-14 w-14" /></button>
                   <div className="min-w-0"><div className="flex min-w-0 items-center gap-1"><a href={bikeHref(bike.id)} onClick={(e) => handleTitleClick(e, bike)} className="text-left font-semibold hover:underline">{bike.year ? `${bike.year} ` : ''}{bike.make} {bike.model}</a><button type="button" aria-label={`Open ${bike.make} ${bike.model} in a new tab`} title="Open in new tab" className="shrink-0 rounded p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground" onClick={() => openInNewTab(bike)}><ExternalLink className="h-3.5 w-3.5" /></button></div><div className="id-text">{bikeRef(bike as any)}</div><div className="mt-1 flex flex-wrap gap-2">{getStatusBadge(bike.status)}{getSourceBadge(bike.source)}</div></div>
                 </div>
-                <LocationSelect bikeId={bike.id} value={bike.storage_bay_id} onChange={(bayId) => handleLocationChange(bike.id, bayId)} size="sm" />
+                <div>{draftActions(bike)}<LocationSelect bikeId={bike.id} value={bike.storage_bay_id} onChange={(bayId) => handleLocationChange(bike.id, bayId)} size="sm" /></div>
               </div>
             </ListCard>
           ))}

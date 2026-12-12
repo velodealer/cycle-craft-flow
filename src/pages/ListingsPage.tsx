@@ -1,3 +1,5 @@
+import SaleDraftActions from '@/components/bike/SaleDraftActions';
+import { useSaleDrafts } from '@/hooks/useSaleDrafts';
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
@@ -259,6 +261,7 @@ export default function ListingsPage() {
   const pageCount = Math.max(1, Math.ceil(filteredBikes.length / PAGE_SIZE));
   const currentPage = Math.min(page, pageCount);
   const visibleBikes = filteredBikes.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
+  const saleDrafts = useSaleDrafts(visibleBikes.map((bike) => bike.id));
 
   const ebayConnected = !!ebayStatus?.connected;
   const ebayNeedsReconnect = ebayConnected && !!ebayStatus?.needs_reconnect;
@@ -645,6 +648,7 @@ export default function ListingsPage() {
             </p>
           )}
 
+          {saleDrafts.isError && <p className="mb-3 text-sm text-destructive">Sale drafts could not be loaded. <Button size="sm" variant="outline" onClick={() => saleDrafts.refetch()}>Retry sale drafts</Button></p>}
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
             {visibleBikes.length === 0 ? (
               <div className="md:col-span-2 xl:col-span-3">
@@ -689,6 +693,7 @@ export default function ListingsPage() {
                         .map((c) => `${labelOf(c)} £${applyChannelMarkup(bike.asking_price, channelSettings.markups[c])!.toFixed(2)}`);
                       return [`£${bike.asking_price.toFixed(2)}`, ...extra].join(' · ');
                     })()} />
+                    {saleDrafts.data?.has(bike.id) && <SaleDraftActions bikeId={bike.id} onChanged={() => { saleDrafts.refetch(); setReloadKey((value) => value + 1); }} />}
                     {manualAny && (
                       <label className="flex items-center gap-2 text-sm" onClick={(e) => e.stopPropagation()}>
                         <Checkbox checked={csvSelected.has(bike.id)} onCheckedChange={(v) => toggleCsv(bike.id, v === true)} />

@@ -94,7 +94,12 @@ Deno.serve(async (req) => {
     const bikeId = bikeIdInput ?? invoices[0]?.bike_id;
 
     // Part-exchange bikes taken in on these invoices.
-    const pxBikeIds = invoices.map((i) => i.part_exchange_bike_id).filter(Boolean) as string[];
+    const invoiceIds = invoices.map((invoice) => invoice.id);
+    const { data: linkedIncoming, error: incomingError } = invoiceIds.length
+      ? await supabase.from('bikes').select('id').in('part_exchange_invoice_id', invoiceIds)
+      : { data: [], error: null };
+    if (incomingError) throw new Error('Could not load every part-exchange bike. Nothing has been reversed.');
+    const pxBikeIds = [...new Set([...invoices.map((invoice) => invoice.part_exchange_bike_id).filter(Boolean), ...(linkedIncoming ?? []).map((bike) => bike.id)])] as string[];
     let pxBikes: any[] = [];
     if (pxBikeIds.length) {
       const { data, error: pxErr } = await supabase
@@ -160,7 +165,7 @@ Deno.serve(async (req) => {
 
     for (const inv of invoices) {
       if (inv.part_exchange_bike_id) {
-        const { error: unlinkErr } = await supabase.from('bikes').update({ part_exchange_invoice_id: null }).eq('id', inv.part_exchange_bike_id);
+        const { error: unlinkErr } = await supabase.from('bikes').update({ part_exchange_invoice_id: null }).eq('part_exchange_invoice_id', inv.id);
         if (unlinkErr) throw new Error(unlinkErr.message);
       }
       const { error } = await supabase.from('invoices').delete().eq('id', inv.id);

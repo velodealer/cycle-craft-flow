@@ -22,6 +22,7 @@ import { addressLines, parseCustomerAddress } from '@/lib/customerAddress';
 import { partExchangeAutofill, partExchangeCatalogFields } from '@/lib/partExchangeSpokes';
 import { BIKE_TYPES } from '@/lib/bikeSpec';
 import { bookingFailure } from '@/lib/bookingError';
+import { partExchangeAllowanceTotal, validatePartExchangeAllowances, restorePartExchangeEntries, standalonePartExchangeIds } from '@/lib/salePartExchanges';
 import {
   describeLinkResult,
   saveCatalogBike,
@@ -50,6 +51,17 @@ interface ExternalOwner {
 
 const NEW_CUSTOMER = '__new__';
 
+const emptyPartExchange = (): PartExchangeEntry => ({
+  make: '', model: '', year: '', frame_number: '', size: '', colour: '', bike_type: '', value: '',
+  finance_scheme: 'margin_scheme', bikeId: null, spokesFill: null,
+});
+interface PartExchangeEntry {
+  make: string; model: string; year: string; frame_number: string; size: string; colour: string;
+  bike_type: string; value: string; finance_scheme: 'margin_scheme' | 'vat_qualifying'; bikeId: string | null;
+  spokesFill: { raw: { id?: string | null }; mapped: MappedBike; size: string | null } | null;
+}
+
+
 export default function RecordSaleDialog({ isOpen, onClose, bike, onSuccess, prefill, initialCustomerId }: RecordSaleDialogProps) {
   const { businessId } = useAuth();
   const [customers, setCustomers] = useState<ExternalOwner[]>([]);
@@ -63,18 +75,15 @@ export default function RecordSaleDialog({ isOpen, onClose, bike, onSuccess, pre
   const [savingDraft, setSavingDraft] = useState(false);
 
   const [hasPartEx, setHasPartEx] = useState(false);
-  const [partEx, setPartEx] = useState({
-    make: '',
-    model: '',
-    year: '',
-    frame_number: '',
-    size: '',
-    colour: '',
-    bike_type: '',
-    value: '',
-    finance_scheme: 'margin_scheme' as 'margin_scheme' | 'vat_qualifying',
-  });
-  const [spokesFill, setSpokesFill] = useState<{ raw: { id?: string | null }; mapped: MappedBike; size: string | null } | null>(null);
+  const [partExEntries, setPartExEntries] = useState<PartExchangeEntry[]>([emptyPartExchange()]);
+  const [activePartEx, setActivePartEx] = useState(0);
+  const partEx = partExEntries[activePartEx] || partExEntries[0];
+  const setPartEx = (update: PartExchangeEntry | ((current: PartExchangeEntry) => PartExchangeEntry)) =>
+    setPartExEntries((entries) => entries.map((entry, index) => index === activePartEx ? (typeof update === 'function' ? update(entry) : update) : entry));
+  const spokesFill = partEx.spokesFill;
+  const setSpokesFill = (value: PartExchangeEntry['spokesFill']) => setPartEx((current) => ({ ...current, spokesFill: value }));
+  const [loadingDraft, setLoadingDraft] = useState(false);
+  const [draftLoadFailed, setDraftLoadFailed] = useState(false);
   const [showPartExLookup, setShowPartExLookup] = useState(false);
   const [collectPartEx, setCollectPartEx] = useState(false);
   const [partExPickup, setPartExPickup] = useState({ street: '', city: '', postcode: '', country: 'UK', instructions: '' });
@@ -105,10 +114,21 @@ export default function RecordSaleDialog({ isOpen, onClose, bike, onSuccess, pre
 
   useEffect(() => {
     if (!isOpen) return;
+    setDraftLoadFailed(false);
     setIsExport(Boolean(bike?.is_export));
     setSalePrice(bike?.sale_price != null ? String(bike.sale_price) : bike?.asking_price != null ? String(bike.asking_price) : '');
     setCustomerId(initialCustomerId || NEW_CUSTOMER);
-    setSpokesFill(null);
+    setActivePartEx(0);
+    setPartExEntries([emptyPartExchange()]);
+    setHasPartEx(false);
+    setNewCustomer({ name: '', email: '', phone: '', address: '', line1: '', line2: '', city: '', postcode: '', country: 'UK' });
+    setSaleDate(new Date().toISOString().slice(0, 10));
+    setNotes('');
+    setOverrideReason('');
+    setFulfilment('collection');
+    setChargeDelivery(true);
+    setBookCourier(true);
+    setDelivery({ street: '', city: '', postcode: '', country: 'UK', instructions: '' });
     setShowPartExLookup(false);
     setCollectPartEx(false);
     setPartExPickup({ street: '', city: '', postcode: '', country: 'UK', instructions: '' });
@@ -129,18 +149,20 @@ export default function RecordSaleDialog({ isOpen, onClose, bike, onSuccess, pre
     if (prefill) {
       if (prefill.customerId) setCustomerId(prefill.customerId);
       setHasPartEx(true);
-      setPartEx((p) => ({ ...p, make: prefill.make, model: prefill.model, value: String(prefill.value) }));
+      setPartExEntries([{ ...emptyPartExchange(), bikeId: prefill.partExBikeId, make: prefill.make, model: prefill.model, value: String(prefill.value) }]);
       supabase.from('bikes').select('bike_type').eq('id', prefill.partExBikeId).maybeSingle()
         .then(({ data }) => {
-          if (data?.bike_type) setPartEx((current) => ({ ...current, bike_type: data.bike_type }));
+          if (data?.bike_type) setPartExEntries((entries) => entries.map((entry, index) => index === 0 ? { ...entry, bike_type: data.bike_type } : entry));
         });
     } else if (bike?.id) {
-      supabase
+      setLoadingDraft(true);
+      Promise.resolve(supabase
         .from('sale_drafts')
         .select('payload')
         .eq('bike_id', bike.id)
-        .maybeSingle()
-        .then(({ data }) => {
+        .maybeSingle())
+        .then(({ data, error }) => {
+          if (error) throw error;
           const d = data?.payload as any;
           if (!d) return;
           if (d.customerId) setCustomerId(d.customerId);
@@ -150,8 +172,8 @@ export default function RecordSaleDialog({ isOpen, onClose, bike, onSuccess, pre
           if (d.notes !== undefined) setNotes(d.notes);
           if (d.isExport !== undefined) setIsExport(d.isExport);
           if (d.hasPartEx !== undefined) setHasPartEx(d.hasPartEx);
-          if (d.partEx) setPartEx((current) => ({ ...current, ...d.partEx }));
-          if (d.spokesFill) setSpokesFill(d.spokesFill);
+          setPartExEntries(restorePartExchangeEntries(d, emptyPartExchange));
+          if (d.overrideReason) setOverrideReason(d.overrideReason);
           if (d.collectPartEx !== undefined) setCollectPartEx(d.collectPartEx);
           if (d.partExPickup) setPartExPickup(d.partExPickup);
           if (d.fulfilment) setFulfilment(d.fulfilment);
@@ -159,7 +181,8 @@ export default function RecordSaleDialog({ isOpen, onClose, bike, onSuccess, pre
           if (d.chargeDelivery !== undefined) setChargeDelivery(d.chargeDelivery);
           if (d.bookCourier !== undefined) setBookCourier(d.bookCourier);
           if (d.delivery) setDelivery(d.delivery);
-        });
+        }).catch((error) => { setDraftLoadFailed(true); toast.error(`Could not load the saved sale draft: ${error.message}. Close and reopen to retry; your draft has not been changed.`); })
+        .finally(() => setLoadingDraft(false));
     }
   }, [isOpen, bike?.id, bike?.is_export, bike?.sale_price, bike?.asking_price, initialCustomerId]);
 
@@ -171,8 +194,8 @@ export default function RecordSaleDialog({ isOpen, onClose, bike, onSuccess, pre
     notes,
     isExport,
     hasPartEx,
-    partEx,
-    spokesFill,
+    partExchanges: partExEntries,
+    overrideReason,
     collectPartEx,
     partExPickup,
     fulfilment,
@@ -206,7 +229,7 @@ export default function RecordSaleDialog({ isOpen, onClose, bike, onSuccess, pre
 
   const totals = useMemo(() => {
     const gross = Number(salePrice) || 0;
-    const pxValue = hasPartEx ? Number(partEx.value) || 0 : 0;
+    const pxValue = hasPartEx ? partExchangeAllowanceTotal(partExEntries.map((entry) => entry.value)) : 0;
     const deliveryFee = fulfilment === 'delivery' && chargeDelivery ? Number(deliveryCharge) || 0 : 0;
     const balance = Math.max(0, gross + deliveryFee - pxValue);
     if (!vatRegistered || exportSale) {
@@ -248,7 +271,7 @@ export default function RecordSaleDialog({ isOpen, onClose, bike, onSuccess, pre
       invoiceVat: gross + deliveryFee - net,
       marginVat: 0,
     };
-  }, [salePrice, isMargin, vatRegistered, exportSale, bike?.purchase_price, hasPartEx, partEx.value, fulfilment, chargeDelivery, deliveryCharge]);
+  }, [salePrice, isMargin, vatRegistered, exportSale, bike?.purchase_price, hasPartEx, partExEntries, fulfilment, chargeDelivery, deliveryCharge]);
 
 
   const copyBuyerAddress = () => {
@@ -287,20 +310,14 @@ export default function RecordSaleDialog({ isOpen, onClose, bike, onSuccess, pre
       return;
     }
     if (hasPartEx) {
-      if (!partEx.make.trim() || !partEx.model.trim()) {
-        toast.error('Enter the part exchange bike make and model');
+      if (partExEntries.some((entry) => !entry.make.trim() || !entry.model.trim())) {
+        toast.error('Enter the make and model for every part-exchange bike');
         return;
       }
-      if (!(Number(partEx.value) > 0)) {
-        toast.error('Enter the part exchange allowance');
-        return;
-      }
-      if (Number(partEx.value) > gross) {
-        toast.error('The part exchange allowance cannot exceed the sale price');
-        return;
-      }
-      if (collectPartEx && !partEx.bike_type) {
-        toast.error('Choose the part-exchange bike type for the courier');
+      const allowanceError = validatePartExchangeAllowances(partExEntries.map((entry) => entry.value), gross);
+      if (allowanceError) { toast.error(allowanceError); return; }
+      if (collectPartEx && partExEntries.some((entry) => !entry.bike_type)) {
+        toast.error('Choose a bike type for every part-exchange collection');
         return;
       }
       if (standalonePartExCollection && (!partExPickup.street.trim() || !partExPickup.city.trim() || !partExPickup.postcode.trim())) {
@@ -346,26 +363,32 @@ export default function RecordSaleDialog({ isOpen, onClose, bike, onSuccess, pre
           absorbed_delivery: absorbedDelivery,
           note: notes.trim(),
           part_exchange_value: hasPartEx ? Number(totals.pxValue.toFixed(2)) : null,
-          part_exchange_bike_id: hasPartEx ? prefill?.partExBikeId ?? null : null,
-          part_exchange: hasPartEx && !prefill ? {
-            make: partEx.make.trim(), model: partEx.model.trim(), year: partEx.year,
-            frame_number: partEx.frame_number.trim(), size: partEx.size.trim(), colour: partEx.colour.trim(),
-            bike_type: partEx.bike_type,
-            finance_scheme: partEx.finance_scheme,
-            ...(spokesFill ? partExchangeCatalogFields(spokesFill.raw, spokesFill.mapped, spokesFill.size) : {}),
-          } : null,
+          part_exchanges: hasPartEx ? partExEntries.map((entry) => ({
+            bike_id: entry.bikeId,
+            value: Number(Number(entry.value).toFixed(2)),
+            bike: entry.bikeId ? null : {
+              make: entry.make.trim(), model: entry.model.trim(), year: entry.year,
+              frame_number: entry.frame_number.trim(), size: entry.size.trim(), colour: entry.colour.trim(),
+              bike_type: entry.bike_type, finance_scheme: entry.finance_scheme,
+              ...(entry.spokesFill ? partExchangeCatalogFields(entry.spokesFill.raw, entry.spokesFill.mapped, entry.spokesFill.size) : {}),
+            },
+          })) : [],
         },
       });
       if (saleError) throw saleError;
       const r = result as any;
       const invoice = { id: r.invoice_id as string, invoice_number: r.invoice_number as string };
-      const partExBikeId: string | null = r.part_exchange_bike_id ?? null;
+      const partExBikeIds: string[] = r.part_exchange_bike_ids ?? (r.part_exchange_bike_id ? [r.part_exchange_bike_id] : []);
+      const partExBikeId = partExBikeIds[0] ?? null;
       const externalCustomerId: string | null = r.customer_id ?? null;
 
-      if (partExBikeId && spokesFill && !prefill) {
+      for (const [index, incomingBikeId] of partExBikeIds.entries()) {
+        const entry = partExEntries[index];
+        const attachment = entry?.spokesFill;
+        if (!attachment || entry.bikeId) continue;
         try {
-          await saveCatalogBike(spokesFill.raw, spokesFill.mapped);
-          const link = await upsertComponentsForBike(partExBikeId, spokesFill.mapped.components);
+          await saveCatalogBike(attachment.raw, attachment.mapped);
+          const link = await upsertComponentsForBike(incomingBikeId, attachment.mapped.components);
           if (link.failed.length) {
             toast.warning(`Part exchange saved, but some parts were not added: ${describeLinkResult(link)}`);
           } else {
@@ -408,14 +431,14 @@ export default function RecordSaleDialog({ isOpen, onClose, bike, onSuccess, pre
         const xr = await trySyncXeroInvoice(invoice.id);
         if (!xr.ok) toast.warning(`Saved, but Xero sync failed: ${xr.error}`);
         else if (!xr.skipped) toast.success('Invoice synced to Xero');
-        if (partExBikeId) {
-          const xp = await tryPostXeroPurchase(partExBikeId);
+        for (const incomingBikeId of partExBikeIds) {
+          const xp = await tryPostXeroPurchase(incomingBikeId);
           if (!xp.ok) toast.warning(`Part exchange bike created, but its Xero stock posting failed: ${xp.error}`);
         }
       }
 
-      if (partExBikeId) {
-        const result = await tryPostPurchase(partExBikeId);
+      for (const incomingBikeId of partExBikeIds) {
+        const result = await tryPostPurchase(incomingBikeId);
         if (!result.ok) {
           toast.warning(`Part exchange bike created, but its stock posting failed: ${result.error}`);
         }
@@ -437,7 +460,7 @@ export default function RecordSaleDialog({ isOpen, onClose, bike, onSuccess, pre
             override_reason: overrideReason.trim() || undefined,
             ...(linkedPartExDelivery ? {
               part_exchange_bike_id: partExBikeId,
-              part_exchange_type: partEx.bike_type,
+              part_exchange_type: partExEntries[0].bike_type,
             } : {}),
           },
         });
@@ -454,20 +477,23 @@ export default function RecordSaleDialog({ isOpen, onClose, bike, onSuccess, pre
         }
       }
 
-      if (standalonePartExCollection && partExBikeId) {
+      const standaloneIds = standalonePartExchangeIds(partExBikeIds, collectPartEx, linkedPartExDelivery);
+      for (const incomingBikeId of standaloneIds) {
+        const incomingEntry = partExEntries[partExBikeIds.indexOf(incomingBikeId)];
+        const pickup = linkedPartExDelivery ? delivery : partExPickup;
         const chosen = customers.find((c) => c.id === externalCustomerId);
         const { data: collection, error: collectionError } = await supabase.functions.invoke('create-collection-order', {
           body: {
-            bike_id: partExBikeId,
+            bike_id: incomingBikeId,
             sender_name: chosen?.name ?? newCustomer.name.trim(),
             sender_email: chosen?.email ?? newCustomer.email.trim(),
             sender_phone: chosen?.phone ?? newCustomer.phone.trim(),
-            address_street: partExPickup.street.trim(),
-            address_city: partExPickup.city.trim(),
-            address_postcode: partExPickup.postcode.trim(),
-            address_country: partExPickup.country.trim() || 'UK',
-            delivery_instructions: partExPickup.instructions.trim(),
-            bike_type: partEx.bike_type,
+            address_street: pickup.street.trim(),
+            address_city: pickup.city.trim(),
+            address_postcode: pickup.postcode.trim(),
+            address_country: pickup.country.trim() || 'UK',
+            delivery_instructions: pickup.instructions.trim(),
+            bike_type: incomingEntry.bike_type,
           },
         });
         const failure = await bookingFailure(collection, collectionError);
@@ -498,7 +524,8 @@ export default function RecordSaleDialog({ isOpen, onClose, bike, onSuccess, pre
           </DialogDescription>
         </DialogHeader>
 
-        <div className="space-y-4">
+        {loadingDraft && <p role="status" className="text-sm text-muted-foreground">Loading saved sale details…</p>}
+        <fieldset disabled={loadingDraft || submitting || savingDraft || draftLoadFailed} className="space-y-4 min-w-0">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="space-y-1.5">
               <Label htmlFor="sale-price">{vatRegistered ? 'Sale price (inc. VAT)' : 'Sale price'}</Label>
@@ -575,14 +602,25 @@ export default function RecordSaleDialog({ isOpen, onClose, bike, onSuccess, pre
           <div className="flex items-center justify-between gap-3">
             <div>
               <Label htmlFor="part-ex-toggle">Part exchange</Label>
-              <p className="text-xs text-muted-foreground">Take a bike in against this sale</p>
+              <p className="text-xs text-muted-foreground">Take one or more bikes in against this sale</p>
             </div>
             <Switch id="part-ex-toggle" checked={hasPartEx} onCheckedChange={setHasPartEx} disabled={!!prefill} />
           </div>
 
           {hasPartEx && (
             <div className="grid grid-cols-1 gap-3 rounded-md border p-3 sm:grid-cols-2">
-              {!prefill && (
+              <div className="space-y-2 sm:col-span-2">
+                <p className="text-sm font-medium">{partExEntries.length} incoming bike{partExEntries.length === 1 ? '' : 's'} · total allowance £{totals.pxValue.toFixed(2)}</p>
+                <div className="flex flex-wrap gap-2">
+                  {partExEntries.map((entry, index) => <Button type="button" key={index} size="sm" variant={activePartEx === index ? 'default' : 'outline'} onClick={() => { setActivePartEx(index); setShowPartExLookup(false); }} aria-pressed={activePartEx === index}>Part exchange bike {index + 1}</Button>)}
+                  <Button type="button" size="sm" variant="secondary" onClick={() => { setPartExEntries((entries) => [...entries, emptyPartExchange()]); setActivePartEx(partExEntries.length); setShowPartExLookup(false); }}>Add another part-exchange bike</Button>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-sm">Editing bike {activePartEx + 1}{partEx.make ? ` · ${partEx.make} ${partEx.model}` : ''}</p>
+                  {partExEntries.length > 1 && !partEx.bikeId && <Button type="button" size="sm" variant="ghost" onClick={() => { setPartExEntries((entries) => entries.filter((_, index) => index !== activePartEx)); setActivePartEx(0); setShowPartExLookup(false); }}>Remove this bike</Button>}
+                </div>
+              </div>
+              {!partEx.bikeId && (
                 <div className="space-y-3 sm:col-span-2">
                   {!spokesFill && (
                     <Button type="button" variant="outline" size="sm" onClick={() => setShowPartExLookup((visible) => !visible)}>
@@ -673,7 +711,7 @@ export default function RecordSaleDialog({ isOpen, onClose, bike, onSuccess, pre
                 </Select>
                 </>}
                 <p className="text-xs text-muted-foreground">
-                  The bike is created at intake status so it can be completed later.
+                  Each incoming bike is created at intake status with its own allowance as its purchase price.
                 </p>
               </div>
 
@@ -788,7 +826,7 @@ export default function RecordSaleDialog({ isOpen, onClose, bike, onSuccess, pre
 
               {collectPartEx && linkedPartExDelivery && (
                 <p className="rounded-md bg-muted/50 p-3 text-xs text-muted-foreground sm:col-span-2">
-                  The collection uses the buyer’s delivery address. Cycle Courier books the delivery and return together with separate tracking numbers.
+                  The first incoming bike uses a linked return with the delivery (bike swap). Any additional bikes are booked as separate collections from the same buyer address, each with its own tracking.
                 </p>
               )}
 
@@ -884,15 +922,15 @@ export default function RecordSaleDialog({ isOpen, onClose, bike, onSuccess, pre
               </div>
             )}
           </div>
-        </div>
+        </fieldset>
 
         <DialogFooter className="flex-col gap-2 sm:flex-row">
           <Button variant="outline" onClick={onClose} disabled={submitting || savingDraft}>Cancel</Button>
-          <Button variant="secondary" onClick={handleSaveDraft} disabled={submitting || savingDraft}>
+          <Button variant="secondary" onClick={handleSaveDraft} disabled={submitting || savingDraft || loadingDraft || draftLoadFailed}>
             {savingDraft && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
             Save as draft
           </Button>
-          <Button onClick={handleSubmit} disabled={submitting || savingDraft}>
+          <Button onClick={handleSubmit} disabled={submitting || savingDraft || loadingDraft || draftLoadFailed}>
             {submitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
             Record sale
           </Button>

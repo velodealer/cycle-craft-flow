@@ -869,7 +869,7 @@ export default function BikeDetailView({
           )}
 
           {/* Saved sale draft */}
-          {!inspectionMode && saleDraft && bike.status !== 'sold' && (
+          {!inspectionMode && saleDraft && hasRole('admin', 'owner', 'accountant') && !['sold', 'collected', 'delivered'].includes(bike.status) && (
             <Card>
               <CardHeader>
                 <CardTitle className="text-base">Sale draft saved</CardTitle>
