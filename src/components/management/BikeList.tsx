@@ -4,6 +4,7 @@ import PrintLabelsButton from '@/components/bike/PrintLabelsButton';
 import { useLabelSelection } from '@/hooks/useLabelSelection';
 import { bikeRef } from '@/lib/bikeReference';
 import { useState, useEffect, useMemo } from 'react';
+import { inRange, matchesMissing, buyPrice, sellPrice, type MissingField } from '@/lib/bikeListFilters';
 import { fetchAllRows } from '@/lib/fetchAll';
 import { bikeStatusFilter, DEFAULT_BIKE_STATUS_FILTER } from '@/lib/bikeStockFilter';
 import { bikeOwnershipSummary } from '@/lib/bikeOwnershipSummary';
@@ -42,6 +43,7 @@ interface Bike {
   frame_number: string | null;
   serial_number?: string | null;
   size?: string | null;
+  purchase_date?: string | null;
 }
 
 // Sizes are stored as free text in mixed formats ("54cm", "54", "M - 54", "Large").
@@ -96,6 +98,11 @@ export default function BikeList({ onEdit, onAdd }: BikeListProps) {
   const [sourceFilter, setSourceFilter] = useState('all');
   const [locationFilter, setLocationFilter] = useState('all');
   const [sizeFilter, setSizeFilter] = useState('all');
+  const [missingFilter, setMissingFilter] = useState<MissingField>('all');
+  const [buyMin, setBuyMin] = useState('');
+  const [buyMax, setBuyMax] = useState('');
+  const [sellMin, setSellMin] = useState('');
+  const [sellMax, setSellMax] = useState('');
   const [page, setPage] = useState(1);
   const { bays } = useStorageBays();
 
@@ -104,7 +111,7 @@ export default function BikeList({ onEdit, onAdd }: BikeListProps) {
       const data = await fetchAllRows<Bike>((from, to) => {
         let query = supabase
           .from('bikes')
-          .select('id, reference, make, model, year, status, source, asking_price, purchase_price, purchase_cost, sale_price, created_at, photos, storage_bay_id, frame_number, serial_number, size')
+          .select('id, reference, make, model, year, status, source, asking_price, purchase_price, purchase_cost, sale_price, created_at, photos, storage_bay_id, frame_number, serial_number, size, purchase_date')
           .order('created_at', { ascending: false })
           .order('id');
         const filter = bikeStatusFilter(statusFilter);
@@ -131,7 +138,7 @@ export default function BikeList({ onEdit, onAdd }: BikeListProps) {
 
   useEffect(() => {
     setPage(1);
-  }, [searchTerm, statusFilter, sourceFilter, locationFilter, sizeFilter]);
+  }, [searchTerm, statusFilter, sourceFilter, locationFilter, sizeFilter, missingFilter, buyMin, buyMax, sellMin, sellMax]);
 
   const bayName = (id: string | null) => {
     if (!id) return null;
@@ -178,7 +185,10 @@ export default function BikeList({ onEdit, onAdd }: BikeListProps) {
         ? !(bike.size || '').trim()
         : canonicalSize(bike.size) === sizeFilter);
 
-    return matchesSearch && matchesLocation && matchesSize;
+    return matchesSearch && matchesLocation && matchesSize
+      && matchesMissing(bike, missingFilter)
+      && inRange(buyPrice(bike), buyMin, buyMax)
+      && inRange(sellPrice(bike), sellMin, sellMax);
   });
 
   const ownershipSummary = bikeOwnershipSummary(filteredBikes);
@@ -251,7 +261,8 @@ export default function BikeList({ onEdit, onAdd }: BikeListProps) {
           <div className="relative sm:col-span-2 xl:col-span-2">
             <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
             <Input
-              placeholder="Search bikes..."
+              placeholder="Search bike ID, make, model or serial"
+              aria-label="Search bikes"
               value={searchInput}
               onChange={(e) => setSearchInput(e.target.value)}
               className="pl-10"
@@ -316,6 +327,34 @@ export default function BikeList({ onEdit, onAdd }: BikeListProps) {
               ))}
             </SelectContent>
           </Select>
+          <Select value={missingFilter} onValueChange={(v) => setMissingFilter(v as MissingField)}>
+            <SelectTrigger className="w-full" aria-label="Missing details">
+              <SelectValue placeholder="Missing details" />
+            </SelectTrigger>
+            <SelectContent className="bg-popover z-50">
+              <SelectItem value="all">Any details</SelectItem>
+              <SelectItem value="any">Missing anything</SelectItem>
+              <SelectItem value="purchase_date">Missing purchase date</SelectItem>
+              <SelectItem value="purchase_price">Missing purchase price</SelectItem>
+              <SelectItem value="asking_price">Missing asking price</SelectItem>
+              <SelectItem value="photos">Missing photos</SelectItem>
+              <SelectItem value="serial">Missing serial number</SelectItem>
+              <SelectItem value="size">Missing size</SelectItem>
+            </SelectContent>
+          </Select>
+          <fieldset className="grid grid-cols-2 gap-2 sm:col-span-1 xl:col-span-2">
+            <legend className="sr-only">Buy price range</legend>
+            <Input type="number" inputMode="decimal" min="0" aria-label="Buy price from (£)" placeholder="Buy £ from" value={buyMin} onChange={(e) => setBuyMin(e.target.value)} />
+            <Input type="number" inputMode="decimal" min="0" aria-label="Buy price to (£)" placeholder="Buy £ to" value={buyMax} onChange={(e) => setBuyMax(e.target.value)} />
+          </fieldset>
+          <fieldset className="grid grid-cols-2 gap-2 sm:col-span-1 xl:col-span-2">
+            <legend className="sr-only">Sell price range</legend>
+            <Input type="number" inputMode="decimal" min="0" aria-label="Sell price from (£)" placeholder="Sell £ from" value={sellMin} onChange={(e) => setSellMin(e.target.value)} />
+            <Input type="number" inputMode="decimal" min="0" aria-label="Sell price to (£)" placeholder="Sell £ to" value={sellMax} onChange={(e) => setSellMax(e.target.value)} />
+          </fieldset>
+          {(missingFilter !== 'all' || buyMin || buyMax || sellMin || sellMax || searchInput || sourceFilter !== 'all' || locationFilter !== 'all' || sizeFilter !== 'all') && (
+            <Button variant="ghost" className="w-full" onClick={() => { setMissingFilter('all'); setBuyMin(''); setBuyMax(''); setSellMin(''); setSellMax(''); setSearchInput(''); setSourceFilter('all'); setLocationFilter('all'); setSizeFilter('all'); }}>Clear filters</Button>
+          )}
         </div>
 
         {/* Mobile cards */}
