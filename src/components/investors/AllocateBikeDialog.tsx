@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Bike, Loader2, Search } from 'lucide-react';
+import { Loader2, Search } from 'lucide-react';
+import BikeThumbnail from '@/components/bike/BikeThumbnail';
 import { supabase } from '@/integrations/supabase/client';
 import { fetchAllRows } from '@/lib/fetchAll';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -19,6 +20,8 @@ interface OwnedBike {
   status: string;
   asking_price: number | null;
   purchase_price: number | null;
+  photos: string[] | null;
+  listing_photos: string[] | null;
 }
 
 interface Props {
@@ -42,7 +45,7 @@ export default function AllocateBikeDialog({ open, onOpenChange, investorId, inv
     enabled: open,
     queryFn: () => fetchAllRows<OwnedBike>((from, to) => supabase
       .from('bikes')
-      .select('id, reference, make, model, year, status, asking_price, purchase_price')
+      .select('id, reference, make, model, year, status, asking_price, purchase_price, photos, listing_photos')
       .eq('source', 'owned')
       .is('sold_at', null)
       .not('status', 'in', '(sold,collected,delivered,split_for_parts)')
@@ -109,7 +112,7 @@ export default function AllocateBikeDialog({ open, onOpenChange, investorId, inv
               {!bikesQuery.isLoading && !bikesQuery.error && filtered.length === 0 && <p className="p-4 text-sm text-muted-foreground">No matching dealership-owned unsold bikes.</p>}
               {filtered.map((bike) => (
                 <button key={bike.id} type="button" role="radio" aria-checked={bikeId === bike.id} onClick={() => setBikeId(bike.id)} className={`flex w-full items-center gap-3 border-b p-3 text-left last:border-b-0 ${bikeId === bike.id ? 'bg-accent' : 'hover:bg-muted/50'}`}>
-                  <Bike className="h-4 w-4 shrink-0 text-muted-foreground" />
+                  <BikeThumbnail photos={bike.photos} listingPhotos={bike.listing_photos} alt={`${bike.reference ? `${bike.reference} · ` : ''}${bike.make} ${bike.model}`} className="h-14 w-14 sm:h-16 sm:w-16" />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-medium">{bike.reference ? `${bike.reference} · ` : ''}{bike.make} {bike.model}</span>
                     <span className="text-xs text-muted-foreground">{bike.year ?? 'Year not recorded'} · {money(bike.asking_price)}</span>
