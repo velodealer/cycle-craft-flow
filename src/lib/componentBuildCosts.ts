@@ -23,6 +23,18 @@ export function componentBuildCostPayload(entries: readonly ComponentBuildCostEn
   return Object.fromEntries(entries.map((entry) => [entry.bikeComponentId, parseCost(entry.value)]));
 }
 
+/** Section saves include only that section's linked components, leaving other drafts untouched. */
+export function componentBuildCostsForSlots(
+  drafts: Record<string, string>,
+  components: Record<string, { id?: string }>,
+  slots: readonly string[],
+): Record<string, number | null> {
+  return componentBuildCostPayload(slots.flatMap((slot) => {
+    const id = components[slot]?.id;
+    return id ? [{ bikeComponentId: id, value: drafts[slot] ?? '' }] : [];
+  }));
+}
+
 export function summariseComponentBuildCosts(values: readonly string[]): ComponentBuildCostSummary {
   let enteredCount = 0;
   let total = 0;

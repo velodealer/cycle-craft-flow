@@ -22,7 +22,7 @@ import SpokesApplyDialog from './SpokesApplyDialog';
 import SpokesFullSpec from './SpokesFullSpec';
 import { mapSpokesBike, upsertComponentsForBike, describeLinkResult } from '@/lib/spokes';
 import { logActivity } from '@/lib/activity';
-import { componentBuildCostPayload, summariseComponentBuildCosts } from '@/lib/componentBuildCosts';
+import { componentBuildCostsForSlots, summariseComponentBuildCosts } from '@/lib/componentBuildCosts';
 import {
   BIKE_TYPES, FRAME_MATERIALS, GENDERS, CONDITIONS,
   SPEC_SECTIONS, applyTypeDefaults, getAtPath, setAtPath,
@@ -146,25 +146,66 @@ export default function BikeSpecificationSection({ bike, onUpdate, canSeeCosts =
   };
 
   const saveSection = async (sectionId: string) => {
+    let costs: Record<string, number | null> = {};
+    try {
+      if (canSeeCosts) {
+        const slots = SPEC_SECTIONS.find((section) => section.id === sectionId)?.slots || [];
+        costs = componentBuildCostsForSlots(costDrafts, componentDetails, slots.map((slot) => slot.slot));
+      }
+    } catch (error) {
+      toast({ title: 'Check the component costs', description: (error as Error).message, variant: 'destructive' });
+      return;
+    }
     setSavingSection(sectionId);
-    const { error } = await supabase
-      .from('bikes')
-      .update({ spec_values: draft.spec_values || {} })
-      .eq('id', bike.id);
-    setSavingSection(null);
-    if (error) { toast({ title: 'Save failed', description: error.message, variant: 'destructive' }); return; }
-    toast({ title: 'Specification saved' });
-    onUpdate();
+    let specificationSaved = false;
+    try {
+      const { error } = await supabase
+        .from('bikes')
+        .update({ spec_values: draft.spec_values || {} })
+        .eq('id', bike.id);
+      if (error) throw error;
+      specificationSaved = true;
+      const hasCosts = Object.keys(costs).length > 0;
+      const purchasePrice = hasCosts ? await persistBuildCosts(costs) : undefined;
+      toast({
+        title: hasCosts ? 'Specification and build costs saved' : 'Specification saved',
+        description: hasCosts ? purchasePriceMessage(purchasePrice) : undefined,
+      });
+      onUpdate();
+    } catch (error) {
+      toast({
+        title: specificationSaved ? 'Specification saved, but build costs could not be saved' : 'Save failed',
+        description: `${(error as Error).message}${specificationSaved ? ' Your cost entries are still here. Press Save again to retry.' : ''}`,
+        variant: 'destructive',
+      });
+    } finally {
+      setSavingSection(null);
+    }
+  };
+
+  const purchasePriceMessage = (purchasePrice: number | null) => purchasePrice == null
+    ? 'All costs cleared. Purchase price can now be edited manually.'
+    : `Purchase price synced to ${formatGbp(Number(purchasePrice))}.`;
+
+  const persistBuildCosts = async (costs: Record<string, number | null>) => {
+    const { data: purchasePrice, error } = await supabase.rpc('save_bike_component_costs', {
+      _bike_id: bike.id,
+      _costs: costs,
+    });
+    if (error) throw error;
+    logActivity(bike.id, {
+      kind: 'cost',
+      action: 'component_build_costs_updated',
+      summary: 'Component build costs saved',
+      detail: { component_costs: costs, purchase_price: purchasePrice },
+    });
+    return purchasePrice;
   };
 
   const saveBuildCosts = async () => {
     let costs: Record<string, number | null>;
     try {
-      costs = componentBuildCostPayload(
-        Object.entries(costDrafts)
-          .map(([slot, value]) => ({ bikeComponentId: componentDetails[slot]?.id as string | undefined, value }))
-          .filter((entry): entry is { bikeComponentId: string; value: string } => !!entry.bikeComponentId),
-      );
+      costs = componentBuildCostsForSlots(costDrafts, componentDetails, Object.keys(costDrafts));
     } catch (error) {
       toast({ title: 'Check the component costs', description: (error as Error).message, variant: 'destructive' });
       return;
@@ -174,29 +215,15 @@ export default function BikeSpecificationSection({ bike, onUpdate, canSeeCosts =
       return;
     }
     setSavingCosts(true);
-    const { data: purchasePrice, error } = await supabase.rpc('save_bike_component_costs', {
-      _bike_id: bike.id,
-      _costs: costs,
-    });
-    setSavingCosts(false);
-    if (error) {
-      toast({ title: 'Could not save component build costs', description: error.message, variant: 'destructive' });
-      return;
+    try {
+      const purchasePrice = await persistBuildCosts(costs);
+      toast({ title: 'Component build costs saved', description: purchasePriceMessage(purchasePrice) });
+      onUpdate();
+    } catch (error) {
+      toast({ title: 'Could not save component build costs', description: (error as Error).message, variant: 'destructive' });
+    } finally {
+      setSavingCosts(false);
     }
-    logActivity(bike.id, {
-      kind: 'cost',
-      action: 'component_build_costs_updated',
-      summary: `Component build costs saved (${buildCostSummary.enteredCount} entered; total ${formatGbp(buildCostSummary.total)})`,
-      detail: { component_costs: costs, purchase_price: purchasePrice },
-    });
-    toast({
-      title: 'Component build costs saved',
-      description: purchasePrice == null
-        ? 'All costs cleared. Purchase price can now be edited manually.'
-        : `Purchase price synced to ${formatGbp(Number(purchasePrice))}.`,
-    });
-    await reloadComponents();
-    onUpdate();
   };
 
   const onSlotChange = async (slot: SlotDef, componentId: string | null) => {
@@ -321,13 +348,13 @@ export default function BikeSpecificationSection({ bike, onUpdate, canSeeCosts =
                 type="button"
                 size="sm"
                 onClick={saveBuildCosts}
-                disabled={savingCosts || !Object.keys(componentDetails).length}
+                disabled={savingCosts || savingSection !== null || !Object.keys(componentDetails).length}
               >
                 {savingCosts ? 'Saving…' : 'Save build costs'}
               </Button>
             </div>
             <p className="text-xs text-muted-foreground">
-              Enter costs against the fitted components below. Once any cost is saved, the bike’s purchase price automatically equals this total.
+              Enter costs against the fitted components below. Save each section to save its costs too, or use Save build costs to save all costs. Saved costs automatically set the bike’s purchase price.
             </p>
           </div>
         )}
@@ -510,7 +537,7 @@ export default function BikeSpecificationSection({ bike, onUpdate, canSeeCosts =
                                       step="0.01"
                                       placeholder="Not entered"
                                       value={costDrafts[slot.slot] ?? ''}
-                                      disabled={savingCosts}
+                                      disabled={savingCosts || savingSection !== null}
                                       onChange={(event) => setCostDrafts((drafts) => ({
                                         ...drafts,
                                         [slot.slot]: event.target.value,
@@ -532,7 +559,7 @@ export default function BikeSpecificationSection({ bike, onUpdate, canSeeCosts =
                     </div>
                   )}
                   <div className="flex justify-end">
-                    <Button onClick={() => saveSection(s.id)} disabled={savingSection === s.id}>
+                    <Button onClick={() => saveSection(s.id)} disabled={savingSection !== null || savingCosts}>
                       {savingSection === s.id ? 'Saving…' : `Save ${s.title.toLowerCase()}`}
                     </Button>
                   </div>

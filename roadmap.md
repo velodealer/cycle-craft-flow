@@ -12,6 +12,8 @@
 - [x] Verify +£250 parts and £250 total costs in simulated desktop/phone checks; 12 regression tests passed
 
 ## Component build costs
+- [x] Save each specification section’s component costs with its section Save button; preserve other unsaved section costs
+- [x] Seven cost-rule tests and simulated desktop/phone checks passed for section saving, clearing, draft preservation and failed-save retry
 - [x] Add manager-only fitted-component build costs and transactional saving
 - [x] Sync purchase price from component totals and prevent conflicting manual or quote-build edits
 - [x] Add specification cost inputs, build total and pricing explanations
