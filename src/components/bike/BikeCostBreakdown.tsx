@@ -10,7 +10,8 @@ interface Props {
   strippedInventoryValue?: number;
 }
 
-const formatCurrency = (amount: number | null) => (amount ? `£${amount.toFixed(2)}` : '-');
+const formatCurrency = (amount: number | null) => (amount != null ? `£${amount.toFixed(2)}` : '-');
+const costContribution = (amount: number) => `${amount < 0 ? '−' : '+'} ${formatCurrency(Math.abs(amount))}`;
 
 const Row = ({ label, value, negative, bold, muted, sub }: { label: string; value: string; negative?: boolean; bold?: boolean; muted?: boolean; sub?: string }) => (
   <div className="flex justify-between items-baseline py-1.5 border-b last:border-b-0 text-sm">
@@ -73,18 +74,19 @@ export default function BikeCostBreakdown({ bike, partsCost, jobsCost, strippedI
     <div className="mt-6">
       <h4 className="text-sm font-semibold mb-2">Cost & profit breakdown</h4>
       <p className="text-xs text-muted-foreground mb-3">{isSold ? 'Realised — based on sale price' : 'Estimated — based on listed asking price'}</p>
+      <p className="text-xs text-muted-foreground mb-3">Costs marked + add to the bike's total cost. Credits marked − reduce it. Total costs are then deducted from the {isSold ? 'sale' : 'asking'} price to calculate profit.</p>
       <div className="space-y-0">
         <Row label={isSold ? 'Sale price' : 'Asking price'} value={formatCurrency(revenue)} bold />
         <Row
           label="Acquisition cost"
-          value={`− ${formatCurrency(acquisition)}`}
+          value={costContribution(acquisition)}
           muted
           sub={bike.purchase_price_from_components ? 'Total of fitted component build costs' : undefined}
         />
-        <Row label="Collection cost" value={`− ${formatCurrency(collectionCost)}`} muted />
-        <Row label="Delivery cost" value={`− ${formatCurrency(deliveryCost)}`} muted />
-        <Row label="Parts" value={`− ${formatCurrency(partsCost)}`} muted />
-        <Row label="Labour / jobs" value={`− ${formatCurrency(jobsCost)}`} muted />
+        <Row label="Collection cost" value={costContribution(collectionCost)} muted />
+        <Row label="Delivery cost" value={costContribution(deliveryCost)} muted />
+        <Row label="Parts" value={costContribution(partsCost)} muted />
+        <Row label="Labour / jobs" value={costContribution(jobsCost)} muted />
         <Row label="Total costs" value={formatCurrency(totalCost)} bold />
         <Row label="Gross profit" value={formatCurrency(gross)} bold negative={gross < 0} />
         {isExport && <Row label="VAT (export — zero-rated)" value="£0.00" muted sub="No VAT charged to the customer; supplier costs above include VAT" />}

@@ -18,6 +18,15 @@ Deno.test('VAT-unregistered export has no purchase reclaim', () => {
   assertEquals(buildBikeRows(fixture(), false)[0].margin, 973.95);
 });
 
+Deno.test('A £250 wheelset fitted from stock adds £250 to bike costs, not a credit', () => {
+  const data = fixture({ purchase_price: null, delivery_cost: 0 });
+  data.parts = [{ bike_id: 'dogma', cost_price: 250, quantity: 1, type: 'secondhand_stripped' }] as any;
+  const [row] = buildBikeRows(data, false);
+  assertEquals(row.partsCost, 250);
+  assertEquals(row.totalCost, 250);
+  assertEquals(row.margin, 11325);
+});
+
 Deno.test('Domestic VAT qualifying sale deducts sale VAT and reclaims purchase VAT', () => {
   const [row] = buildBikeRows(fixture({ is_export: false, sale_price: 1200, purchase_price: 600, delivery_cost: 0 }));
   assertEquals(row.margin, 500);

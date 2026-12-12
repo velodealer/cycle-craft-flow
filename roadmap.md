@@ -1,5 +1,10 @@
 # Roadmap — production readiness
 
+## Fitted wheelset cost display
+- [x] Confirm BPS-SPE-DBJS has a positive £250 wheelset cost and no stock-return credit
+- [x] Show costs as additions to total cost, with an explanation of the separate profit deduction
+- [x] Verify +£250 parts and £250 total costs in simulated desktop/phone checks; 12 regression tests passed
+
 ## Component build costs
 - [x] Add manager-only fitted-component build costs and transactional saving
 - [x] Sync purchase price from component totals and prevent conflicting manual or quote-build edits
