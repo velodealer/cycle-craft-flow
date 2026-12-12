@@ -168,7 +168,7 @@ Deno.serve(async (req) => {
       ],
       deliveryInstructions: instructions,
       requiresSignature: true,
-      ...(partExchange ? { part_exchange: partExchange } : {}),
+      ...(partExchange ? { part_exchange: partExchange, isBikeSwap: true } : { isBikeSwap: false }),
     };
 
 
