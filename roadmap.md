@@ -1,5 +1,12 @@
 # Roadmap — production readiness
 
+## Sale drafts and multiple part exchanges
+- [ ] Add draft reopen/delete actions to Bikes and Listings
+- [ ] Save multiple incoming bikes transactionally with summed allowances, preserving old drafts and single-bike callers
+- [ ] Process every incoming bike for specifications, stock accounting, invoice display and sale reversal
+- [ ] Preserve one linked courier swap and book additional bikes as separate collections
+- [ ] Verify money rules, draft reopen/delete and multiple-bike sale on phone and desktop
+
 ## Complete groupset fitting
 - [x] Add a Complete groupset option in Drivetrain that fits one stripped drivetrain/groupset stock item at a single cost
 - [x] Block overlapping individual drivetrain/brake parts; keep the groupset description in step
