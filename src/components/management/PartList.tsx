@@ -336,11 +336,11 @@ export default function PartList({ onEdit, onAdd }: PartListProps) {
                           </Button>
                         )}
                         {part.stock_status === 'in_stock' && (
-                          <Button variant="outline" size="sm" onClick={() => openSell(part)}>
+                          <Button variant="outline" size="sm" aria-label="Record sale" onClick={() => openSell(part)}>
                             <Banknote className="h-4 w-4" />
                           </Button>
                         )}
-                        <Button variant="outline" size="sm" onClick={() => onEdit(part)}>
+                        <Button variant="outline" size="sm" aria-label="Edit part" onClick={() => onEdit(part)}>
                           <Edit className="h-4 w-4" />
                         </Button>
                       </div>

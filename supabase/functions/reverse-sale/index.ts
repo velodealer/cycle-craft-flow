@@ -7,6 +7,7 @@ import { logBikeActivity } from '../_shared/activity.ts';
 import { getXeroAuth, xeroFetch } from '../_shared/xero.ts';
 import { assertTenantRow } from '../_shared/tenant.ts';
 import { partExchangeBikeIds } from '../_shared/part-exchange-links.ts';
+import { incomingPartReversalBlocked } from '../_shared/exchange-stock.ts';
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
@@ -96,6 +97,16 @@ Deno.serve(async (req) => {
 
     // Part-exchange bikes taken in on these invoices.
     const invoiceIds = invoices.map((invoice) => invoice.id);
+    const { data: pxParts, error: partsError } = invoiceIds.length
+      ? await supabase.from('parts').select('id, description, bike_id, stock_status, quickbooks_purchase_journal_id, xero_purchase_journal_id').in('part_exchange_invoice_id', invoiceIds)
+      : { data: [], error: null };
+    if (partsError) throw new Error('Could not load incoming parts. Nothing has been reversed.');
+    if (incomingPartReversalBlocked(pxParts ?? [])) return json({ error: 'An incoming part has already been fitted, reserved or sold. Resolve that stock movement before reversing this sale.' }, 409);
+    if ((pxParts ?? []).length) {
+      const { data: laterSales, error } = await supabase.from('invoices').select('id').in('part_id', pxParts!.map((part) => part.id));
+      if (error) throw new Error('Could not check incoming-part sales. Nothing has been reversed.');
+      if (laterSales?.length) return json({ error: 'An incoming part has a later sale invoice. Resolve that sale first.' }, 409);
+    }
     const { data: linkedIncoming, error: incomingError } = invoiceIds.length
       ? await supabase.from('bikes').select('id').in('part_exchange_invoice_id', invoiceIds)
       : { data: [], error: null };
@@ -115,16 +126,16 @@ Deno.serve(async (req) => {
     // ---- QuickBooks first: if the ledger cannot be reversed, nothing is deleted.
     const needsQbo =
       invoices.some((i) => i.quickbooks_invoice_id || i.quickbooks_journal_id) ||
-      pxBikes.some((b) => b.quickbooks_purchase_journal_id);
+      [...pxBikes, ...(pxParts ?? [])].some((b) => b.quickbooks_purchase_journal_id);
 
     if (needsQbo) {
-      const { accessToken, realmId } = await getQboAuth(supabase);
+      const { accessToken, realmId } = await getQboAuth(supabase, invoices[0]?.business_id);
       const fetcher: Fetcher = (path, init) => qboFetch(accessToken, realmId, path, init);
       for (const inv of invoices) {
         if (inv.quickbooks_journal_id) await deleteJournal(fetcher, inv.quickbooks_journal_id);
         if (inv.quickbooks_invoice_id) await voidInvoice(fetcher, inv.quickbooks_invoice_id);
       }
-      for (const px of pxBikes) {
+      for (const px of [...pxBikes, ...(pxParts ?? [])]) {
         if (px.quickbooks_purchase_journal_id) await deleteJournal(fetcher, px.quickbooks_purchase_journal_id);
       }
     }
@@ -132,7 +143,7 @@ Deno.serve(async (req) => {
     // ---- Xero next: void the invoice, journals and part-exchange credit notes.
     const needsXero =
       invoices.some((i) => i.xero_invoice_id || i.xero_journal_id) ||
-      pxBikes.some((b) => b.xero_purchase_journal_id);
+      [...pxBikes, ...(pxParts ?? [])].some((b) => b.xero_purchase_journal_id);
     if (needsXero) {
       const businessId = invoices[0]?.business_id;
       if (!businessId) throw new Error('Could not work out which dealership this sale belongs to');
@@ -145,7 +156,7 @@ Deno.serve(async (req) => {
           throw new Error(`Xero could not void ${kind.replace(/s$/, '').toLowerCase()} ${id}: ${(e as Error).message}`);
         }
       };
-      for (const px of pxBikes) {
+      for (const px of [...pxBikes, ...(pxParts ?? [])]) {
         const j = px.xero_purchase_journal_id as string | null;
         if (j?.startsWith('CN:')) await voidDoc('CreditNotes', 'CreditNoteID', j.slice(3));
         else if (j) await voidDoc('ManualJournals', 'ManualJournalID', j);
@@ -164,6 +175,11 @@ Deno.serve(async (req) => {
       }
     }
 
+    for (const part of pxParts ?? []) {
+      const { error } = await supabase.from('parts').delete().eq('id', part.id);
+      if (error) throw new Error(`Accounting reversed, but clearing an incoming part failed: ${error.message}`);
+    }
+
     for (const inv of invoices) {
       if (inv.part_exchange_bike_id) {
         const { error: unlinkErr } = await supabase.from('bikes').update({ part_exchange_invoice_id: null }).eq('part_exchange_invoice_id', inv.id);
@@ -171,6 +187,10 @@ Deno.serve(async (req) => {
       }
       const { error } = await supabase.from('invoices').delete().eq('id', inv.id);
       if (error) throw new Error(error.message);
+      if (inv.type === 'part_sale' && inv.part_id) {
+        const { error: partError } = await supabase.from('parts').update({ stock_status: 'in_stock', sale_price: null }).eq('id', inv.part_id);
+        if (partError) throw new Error(`Invoice reversed, but restoring the sold part failed: ${partError.message}`);
+      }
     }
 
     for (const px of pxBikes) {
@@ -225,6 +245,7 @@ Deno.serve(async (req) => {
       ok: true,
       invoices_deleted: invoices.length,
       part_exchange_bikes_deleted: pxBikes.length,
+      part_exchange_parts_deleted: (pxParts ?? []).length,
       bike_id: bikeId ?? null,
       new_status: bikeId ? newStatus : null,
     });

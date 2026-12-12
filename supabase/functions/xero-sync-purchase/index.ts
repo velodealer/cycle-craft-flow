@@ -7,6 +7,8 @@ import {
 } from '../_shared/xero.ts';
 import { purchaseJournalLines } from '../_shared/xero-postings.ts';
 import { assertTenantRow } from '../_shared/tenant.ts';
+import { z } from 'npm:zod@3';
+import { exchangeStockPurchase, exchangeStockAccount } from '../_shared/exchange-stock.ts';
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
@@ -24,18 +26,23 @@ Deno.serve(async (req) => {
   }
 
   let bikeId: string | undefined;
+  let stockTable: 'parts' | 'bikes' = 'bikes';
   try {
-    const body = await req.json().catch(() => ({}));
-    bikeId = typeof body.bike_id === 'string' && UUID_RE.test(body.bike_id) ? body.bike_id : undefined;
-    try { await assertTenantRow(supabase, req, 'bikes', bikeId); } catch (e) { return new Response(JSON.stringify({ error: (e as Error).message }), { status: (e as { status?: number }).status ?? 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }); }
+    const parsed = z.object({ bike_id: z.string().uuid().optional(), part_id: z.string().uuid().optional() }).refine((v) => !!v.bike_id !== !!v.part_id, 'Supply one bike or part').safeParse(await req.json().catch(() => null));
+    if (!parsed.success) return json({ error: parsed.error.flatten() }, 400);
+    stockTable = parsed.data.part_id ? 'parts' : 'bikes';
+    bikeId = parsed.data.part_id || parsed.data.bike_id;
+    try { await assertTenantRow(supabase, req, stockTable, bikeId); } catch (e) { return new Response(JSON.stringify({ error: (e as Error).message }), { status: (e as { status?: number }).status ?? 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }); }
     if (!bikeId) return json({ error: 'bike_id is required' }, 400);
 
-    const { data: bike, error } = await supabase.from('bikes')
-      .select('id, business_id, reference, make, model, frame_number, purchase_price, purchase_date, acquired_via, part_exchange_invoice_id, xero_purchase_journal_id')
+    const { data: bike, error } = await supabase.from(stockTable)
+      .select(stockTable === 'parts' ? 'id, business_id, brand, description, cost_price, created_at, part_exchange_invoice_id, xero_purchase_journal_id' : 'id, business_id, reference, make, model, frame_number, purchase_price, purchase_date, acquired_via, part_exchange_invoice_id, xero_purchase_journal_id')
       .eq('id', bikeId).maybeSingle();
     if (error) throw new Error(error.message);
     if (!bike || (bike as any).business_id !== businessId) return json({ error: 'Bike not found' }, 404);
-    const b = bike as any;
+    const b = exchangeStockPurchase(bike, stockTable);
+    if (stockTable === 'parts' && !b.part_exchange_invoice_id) return json({ error: 'Only incoming part-exchange parts use this stock posting' }, 400);
+    if (stockTable === 'parts' && b.xero_purchase_journal_id) return json({ ok: true, skipped: 'Stock posting already recorded', journal_id: b.xero_purchase_journal_id });
 
     // Only dealerships that connected Xero post to it.
     const { data: integ, error: iErr } = await supabase.from('integrations').select('is_active')
@@ -45,7 +52,7 @@ Deno.serve(async (req) => {
 
     const amount = round2(Number(b.purchase_price || 0));
     if (!(amount > 0)) {
-      await supabase.from('bikes').update({ xero_purchase_sync_status: 'skipped', xero_purchase_sync_error: null }).eq('id', bikeId);
+      if (stockTable === 'bikes') await supabase.from('bikes').update({ xero_purchase_sync_status: 'skipped', xero_purchase_sync_error: null }).eq('id', bikeId);
       return json({ ok: true, skipped: 'No purchase price to post' });
     }
 
@@ -53,7 +60,7 @@ Deno.serve(async (req) => {
     const call = (p: string, init?: RequestInit) => xeroFetch(auth, p, init);
     const accounts = auth.settings.accounts ?? {};
     const reference = b.reference || b.id;
-    const label = `Bike purchase ${reference} — ${[b.make, b.model].filter(Boolean).join(' ')}`;
+    const label = `${stockTable === 'parts' ? 'Part' : 'Bike'} purchase ${reference} — ${[b.make, b.model].filter(Boolean).join(' ')}`;
     const date = (b.purchase_date || new Date().toISOString()).slice(0, 10);
     const existing: string | null = b.xero_purchase_journal_id;
     let recorded: string;
@@ -62,10 +69,11 @@ Deno.serve(async (req) => {
       if (!accounts.stock) throw new Error('Xero account mapping is incomplete (Stock account is required)');
       if (!b.part_exchange_invoice_id) throw new Error('This part-exchange bike is not linked to a sale invoice, so the credit cannot be posted.');
       const { data: inv, error: invErr } = await supabase.from('invoices')
-        .select('invoice_number, xero_invoice_id, external_owners:external_customer_id(name, email, phone, address)')
+        .select('invoice_number, customer_name, status, xero_invoice_id, external_owners:external_customer_id(name, email, phone, address)')
         .eq('id', b.part_exchange_invoice_id).maybeSingle();
       if (invErr) throw new Error(invErr.message);
-      const customer = (inv as any)?.external_owners;
+      if (stockTable === 'parts' && inv?.status === 'paid') return json({ ok: true, skipped: 'Paid sale left unchanged' });
+      const customer = (inv as any)?.external_owners || { name: (inv as any)?.customer_name || 'Part sales' };
       if (!customer?.name) throw new Error('The linked sale invoice has no customer, so the credit cannot be posted.');
       const contactId = await findOrCreateContact(call, customer);
       const cn: Record<string, unknown> = {
@@ -75,7 +83,7 @@ Deno.serve(async (req) => {
         Status: 'AUTHORISED',
         LineAmountTypes: 'NoTax',
         Reference: `${stockInRef(reference)} · part exchange on ${(inv as any)?.invoice_number ?? ''}`.slice(0, 255),
-        LineItems: [{ Description: `Part exchange allowance — ${label}`, Quantity: 1, UnitAmount: amount, AccountCode: accounts.stock, TaxType: 'NONE' }],
+        LineItems: [{ Description: `Part exchange allowance — ${label}`, Quantity: 1, UnitAmount: amount, AccountCode: exchangeStockAccount(stockTable, accounts), TaxType: 'NONE' }],
       };
       if (existing?.startsWith('CN:')) cn.CreditNoteID = existing.slice(3);
       const res = await call('/CreditNotes', { method: 'POST', body: JSON.stringify({ CreditNotes: [cn] }) });
@@ -103,7 +111,7 @@ Deno.serve(async (req) => {
       recorded = id;
     }
 
-    const { error: recErr } = await supabase.from('bikes').update({
+    const { error: recErr } = await supabase.from(stockTable).update(stockTable === 'parts' ? { xero_purchase_journal_id: recorded } : {
       xero_purchase_journal_id: recorded, xero_purchase_sync_status: 'synced', xero_purchase_sync_error: null,
     }).eq('id', bikeId);
     if (recErr) {
@@ -114,7 +122,7 @@ Deno.serve(async (req) => {
   } catch (e) {
     const message = (e as Error).message;
     console.error('xero-sync-purchase error', message);
-    if (bikeId) await supabase.from('bikes').update({ xero_purchase_sync_status: 'failed', xero_purchase_sync_error: message }).eq('id', bikeId);
+    if (bikeId && stockTable === 'bikes') await supabase.from('bikes').update({ xero_purchase_sync_status: 'failed', xero_purchase_sync_error: message }).eq('id', bikeId);
     await logXeroError(supabase, 'purchase.sync', bikeId ?? null, message, (e as { status?: number }).status ?? null);
     return json({ error: message }, 500);
   }

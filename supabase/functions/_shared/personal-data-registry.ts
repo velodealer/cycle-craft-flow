@@ -1,5 +1,10 @@
 // Minimal inventory entry; this feature introduces no new personal-data columns.
 // Existing export/deletion paths are unchanged.
+export const mixedStockExchangePrivacy = {
+  table: 'parts', subjectLinks: ['part_exchange_invoice_id to invoices.external_customer_id or customer_name'],
+  purpose: 'Stock acquisition and exchange sale records', lawfulBases: ['contract', 'legal obligation'],
+  erasure: 'existing accounting retention obligations apply; no new customer fields',
+} as const;
 export const saleDraftPrivacy = {
   table: 'sale_drafts',
   subjectLinks: ['payload.customerId to external_owners.id', 'payload.newCustomer.email', 'payload.newCustomer.phone'],

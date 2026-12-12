@@ -13,14 +13,17 @@ import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { logActivity, money } from '@/lib/activity';
 import { toast } from 'sonner';
-import { syncInvoice, tryPostPurchase } from '@/lib/quickbooks';
-import { trySyncXeroInvoice, tryPostXeroPurchase } from '@/lib/xero';
+import { syncInvoice } from '@/lib/quickbooks';
+import { trySyncXeroInvoice } from '@/lib/xero';
 import { emailInvoice, invoicePath } from '@/lib/invoiceEmail';
 import { useVatRegistered } from '@/hooks/useVatRegistered';
 import SpokesLookup from '@/components/management/SpokesLookup';
 import { addressLines, parseCustomerAddress } from '@/lib/customerAddress';
 import { partExchangeAutofill, partExchangeCatalogFields } from '@/lib/partExchangeSpokes';
 import { BIKE_TYPES } from '@/lib/bikeSpec';
+import IncomingExchangeItems from '@/components/management/IncomingExchangeItems';
+import { exchangeAllowance, exchangeItemError, exchangePayload, type IncomingExchangeItem } from '@/lib/mixedPartExchange';
+import { syncExchangePurchases } from '@/lib/exchangePurchases';
 import { bookingFailure } from '@/lib/bookingError';
 import { partExchangeAllowanceTotal, validatePartExchangeAllowances, restorePartExchangeEntries, standalonePartExchangeIds } from '@/lib/salePartExchanges';
 import {
@@ -75,6 +78,7 @@ export default function RecordSaleDialog({ isOpen, onClose, bike, onSuccess, pre
   const [savingDraft, setSavingDraft] = useState(false);
 
   const [hasPartEx, setHasPartEx] = useState(false);
+  const [incomingParts, setIncomingParts] = useState<IncomingExchangeItem[]>([]);
   const [partExEntries, setPartExEntries] = useState<PartExchangeEntry[]>([emptyPartExchange()]);
   const [activePartEx, setActivePartEx] = useState(0);
   const partEx = partExEntries[activePartEx] || partExEntries[0];
@@ -123,6 +127,7 @@ export default function RecordSaleDialog({ isOpen, onClose, bike, onSuccess, pre
     setActivePartEx(0);
     setPartExEntries([emptyPartExchange()]);
     setHasPartEx(false);
+    setIncomingParts([]);
     setNewCustomer({ name: '', email: '', phone: '', address: '', line1: '', line2: '', city: '', postcode: '', country: 'UK' });
     setSaleDate(new Date().toISOString().slice(0, 10));
     setNotes('');
@@ -180,6 +185,7 @@ export default function RecordSaleDialog({ isOpen, onClose, bike, onSuccess, pre
           if (d.notes !== undefined) setNotes(d.notes);
           if (d.isExport !== undefined) setIsExport(d.isExport);
           if (d.hasPartEx !== undefined) setHasPartEx(d.hasPartEx);
+          if (Array.isArray(d.incomingParts)) setIncomingParts(d.incomingParts);
           setPartExEntries(restorePartExchangeEntries(d, emptyPartExchange));
           if (d.overrideReason) setOverrideReason(d.overrideReason);
           if (d.collectPartEx !== undefined) setCollectPartEx(d.collectPartEx);
@@ -204,6 +210,7 @@ export default function RecordSaleDialog({ isOpen, onClose, bike, onSuccess, pre
     isExport,
     hasPartEx,
     partExchanges: partExEntries,
+    incomingParts,
     overrideReason,
     collectPartEx,
     partExPickup,
@@ -238,7 +245,7 @@ export default function RecordSaleDialog({ isOpen, onClose, bike, onSuccess, pre
 
   const totals = useMemo(() => {
     const gross = Number(salePrice) || 0;
-    const pxValue = hasPartEx ? partExchangeAllowanceTotal(partExEntries.map((entry) => entry.value)) : 0;
+    const pxValue = (hasPartEx ? partExchangeAllowanceTotal(partExEntries.map((entry) => entry.value)) : 0) + exchangeAllowance(incomingParts);
     const deliveryFee = fulfilment === 'delivery' && chargeDelivery ? Number(deliveryCharge) || 0 : 0;
     const balance = Math.max(0, gross + deliveryFee - pxValue);
     if (!vatRegistered || exportSale) {
@@ -280,7 +287,7 @@ export default function RecordSaleDialog({ isOpen, onClose, bike, onSuccess, pre
       invoiceVat: gross + deliveryFee - net,
       marginVat: 0,
     };
-  }, [salePrice, isMargin, vatRegistered, exportSale, bike?.purchase_price, hasPartEx, partExEntries, fulfilment, chargeDelivery, deliveryCharge]);
+  }, [salePrice, isMargin, vatRegistered, exportSale, bike?.purchase_price, hasPartEx, partExEntries, incomingParts, fulfilment, chargeDelivery, deliveryCharge]);
 
 
   const copyBuyerAddress = () => {
@@ -342,6 +349,8 @@ export default function RecordSaleDialog({ isOpen, onClose, bike, onSuccess, pre
     }
 
 
+    const incomingError = exchangeItemError(incomingParts, hasPartEx ? partExEntries.map((entry) => entry.value) : [], Number(salePrice));
+    if (incomingError) return toast.error(incomingError);
     setSubmitting(true);
     try {
       // One server step: customer, part-ex bike, invoice number, invoice, bike
@@ -350,8 +359,9 @@ export default function RecordSaleDialog({ isOpen, onClose, bike, onSuccess, pre
       const issuedAt = new Date(`${saleDate}T12:00:00Z`).toISOString();
       const absorbedDelivery = fulfilment === 'delivery' && !chargeDelivery ? Number(deliveryCharge) || 0 : 0;
       const isNewCustomer = customerId === NEW_CUSTOMER;
-      const { data: result, error: saleError } = await supabase.rpc('record_bike_sale' as any, {
+      const { data: result, error: saleError } = await supabase.rpc('record_stock_sale' as any, {
         p: {
+          kind: 'bike',
           bike_id: bike.id,
           customer_id: isNewCustomer ? null : customerId || null,
           new_customer: isNewCustomer ? {
@@ -372,6 +382,7 @@ export default function RecordSaleDialog({ isOpen, onClose, bike, onSuccess, pre
           absorbed_delivery: absorbedDelivery,
           note: notes.trim(),
           part_exchange_value: hasPartEx ? Number(totals.pxValue.toFixed(2)) : null,
+          part_exchange_parts: exchangePayload(incomingParts).parts,
           part_exchanges: hasPartEx ? partExEntries.map((entry) => ({
             bike_id: entry.bikeId,
             value: Number(Number(entry.value).toFixed(2)),
@@ -440,18 +451,8 @@ export default function RecordSaleDialog({ isOpen, onClose, bike, onSuccess, pre
         const xr = await trySyncXeroInvoice(invoice.id);
         if (!xr.ok) toast.warning(`Saved, but Xero sync failed: ${xr.error}`);
         else if (!xr.skipped) toast.success('Invoice synced to Xero');
-        for (const incomingBikeId of partExBikeIds) {
-          const xp = await tryPostXeroPurchase(incomingBikeId);
-          if (!xp.ok) toast.warning(`Part exchange bike created, but its Xero stock posting failed: ${xp.error}`);
-        }
       }
-
-      for (const incomingBikeId of partExBikeIds) {
-        const result = await tryPostPurchase(incomingBikeId);
-        if (!result.ok) {
-          toast.warning(`Part exchange bike created, but its stock posting failed: ${result.error}`);
-        }
-      }
+      for (const note of await syncExchangePurchases(invoice.id)) toast.warning(note);
 
       if (fulfilment === 'delivery' && bookCourier) {
         const chosen = customers.find((c) => c.id === externalCustomerId);
@@ -611,7 +612,7 @@ export default function RecordSaleDialog({ isOpen, onClose, bike, onSuccess, pre
           <div className="flex items-center justify-between gap-3">
             <div>
               <Label htmlFor="part-ex-toggle">Part exchange</Label>
-              <p className="text-xs text-muted-foreground">Take one or more bikes in against this sale</p>
+              <p className="text-xs text-muted-foreground">Take one or more bikes in against this sale; add incoming parts below</p>
             </div>
             <Switch id="part-ex-toggle" checked={hasPartEx} onCheckedChange={setHasPartEx} disabled={!!prefill} />
           </div>
@@ -729,6 +730,8 @@ export default function RecordSaleDialog({ isOpen, onClose, bike, onSuccess, pre
           )}
 
           <Separator />
+
+          <IncomingExchangeItems items={incomingParts} onChange={setIncomingParts} allowBikes={false} disabled={submitting || loadingDraft || draftLoadFailed} />
 
           <div className="space-y-3" role="group" aria-label="Delivery and collection">
             <div>
@@ -905,7 +908,7 @@ export default function RecordSaleDialog({ isOpen, onClose, bike, onSuccess, pre
                 <span>£{totals.invoiceVat.toFixed(2)}</span>
               </div>
             )}
-            {hasPartEx && (
+            {(hasPartEx || incomingParts.length > 0) && (
               <div className="flex justify-between">
                 <span className="text-muted-foreground">Part exchange allowance</span>
                 <span>−£{totals.pxValue.toFixed(2)}</span>
@@ -920,7 +923,7 @@ export default function RecordSaleDialog({ isOpen, onClose, bike, onSuccess, pre
               </div>
             )}
             <div className="flex justify-between font-medium">
-              <span>{hasPartEx ? 'Balance due' : 'Invoice total'}</span>
+              <span>{hasPartEx || incomingParts.length > 0 ? 'Balance due' : 'Invoice total'}</span>
               <span>£{totals.balance.toFixed(2)}</span>
             </div>
 

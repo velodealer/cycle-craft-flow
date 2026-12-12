@@ -1,5 +1,9 @@
 # Privacy data map
 
+## Mixed stock exchanges
+
+Incoming parts now link to the existing sale invoice through `parts.part_exchange_invoice_id`; bikes reuse their existing sale link. Individual item allowances become acquisition costs and the combined allowance reduces cash due, not the VAT sale value. Purpose: fulfil the exchange contract and maintain stock/tax records; lawful bases: contract and legal obligation. Existing dealership access and accounting retention apply. No new customer contact fields or processors are introduced; QuickBooks and Xero receive item descriptions and allowances through existing connections. Customer-facing invoices expose only the combined allowance, not internal acquisition links or stock details. Existing export/erasure rules retain financial records where legally required.
+
 ## Part-exchange invoice balance display
 
 The existing invoice's combined part-exchange allowance is included in its token-protected customer-safe response to calculate and explain the balance due. Purpose and lawful basis: fulfil the sale contract. No incoming-bike identifiers, costs or additional buyer details are exposed; no public request writes to QuickBooks. Existing permissions and accounting retention remain unchanged.

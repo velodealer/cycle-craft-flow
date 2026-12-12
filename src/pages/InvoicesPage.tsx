@@ -9,6 +9,7 @@ import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { supabase } from '@/integrations/supabase/client';
 import { stockOutDocNumber, syncInvoice, reverseSale } from '@/lib/quickbooks';
+import { syncExchangePurchases } from '@/lib/exchangePurchases';
 import { trySyncXeroInvoice, getXeroStatus } from '@/lib/xero';
 import { toast } from 'sonner';
 import { Trash2 } from 'lucide-react';
@@ -33,6 +34,7 @@ interface InvoiceRow {
   invoice_number: string;
   type: string;
   status: string;
+  customer_name?: string | null;
   net: number;
   gross: number;
   sale_gross: number | null;
@@ -51,6 +53,7 @@ interface InvoiceRow {
   bike_id: string | null;
   bikes: { id: string; make: string; model: string; reference: string | null } | null;
   incoming_bikes?: { id: string; make: string; model: string; reference: string | null; purchase_price: number | null }[];
+  incoming_parts?: { id: string; description: string; brand: string | null; cost_price: number | null }[];
   part_exchange_bikes: { id: string; make: string; model: string; reference: string | null } | null;
   external_owners: { name: string } | null;
   parts: { id: string; brand: string | null; description: string } | null;
@@ -95,6 +98,8 @@ export default function InvoicesPage() {
           .select('id, make, model, reference, purchase_price, part_exchange_invoice_id')
           .not('part_exchange_invoice_id', 'is', null).order('id').range(from, to) as any);
         rows.forEach((invoice) => { invoice.incoming_bikes = incoming.filter((bike) => bike.part_exchange_invoice_id === invoice.id); });
+        const incomingParts = await fetchAllRows<any>((from, to) => supabase.from('parts').select('id, description, brand, cost_price, part_exchange_invoice_id').not('part_exchange_invoice_id', 'is', null).order('id').range(from, to) as any);
+        rows.forEach((invoice) => { invoice.incoming_parts = incomingParts.filter((part) => part.part_exchange_invoice_id === invoice.id); });
       } catch { toast.error('Could not load all part-exchange bikes. The allowance totals are still shown.'); }
     }
     setInvoices(rows);
@@ -123,6 +128,7 @@ export default function InvoicesPage() {
     setSyncingId(id);
     try {
       await syncInvoice(id);
+      for (const note of await syncExchangePurchases(id, 'all', 'quickbooks')) toast.warning(note);
       toast.success('Invoice synced to QuickBooks');
     } catch (e) {
       toast.error((e as Error).message);
@@ -138,6 +144,7 @@ export default function InvoicesPage() {
     if (!r.ok) toast.error(r.error);
     else if (r.skipped) toast.info(r.skipped);
     else toast.success('Invoice synced to Xero');
+    if (r.ok && !r.skipped) for (const note of await syncExchangePurchases(id, 'all', 'xero')) toast.warning(note);
     setSyncingId(null);
     load();
   };
@@ -207,7 +214,7 @@ export default function InvoicesPage() {
                     <div className="flex items-start justify-between gap-2">
                       <div>
                         <Link to={`/invoices/${inv.id}`} className="font-medium hover:underline">{inv.invoice_number}</Link>
-                        <p className="text-sm text-muted-foreground">{inv.external_owners?.name ?? '—'}</p>
+                        <p className="text-sm text-muted-foreground">{inv.external_owners?.name ?? inv.customer_name ?? '—'}</p>
                       </div>
                       <SyncBadge status={inv.sync_status} />
                     </div>
@@ -221,6 +228,7 @@ export default function InvoicesPage() {
                       <p className="mt-1 text-xs text-muted-foreground">
                         Sale {currency(inv.sale_gross ?? inv.gross)} · part exchange −{currency(inv.part_exchange_value ?? 0)}
                         {inv.incoming_bikes?.length ? ` (${inv.incoming_bikes.map((bike) => `${bike.make} ${bike.model} ${currency(bike.purchase_price ?? 0)}`).join('; ')})` : inv.part_exchange_bikes ? ` (${inv.part_exchange_bikes.make} ${inv.part_exchange_bikes.model})` : ''}
+                        {inv.incoming_parts?.map((part) => <span key={part.id} className="block">{[part.brand, part.description].filter(Boolean).join(' ')} · {currency(part.cost_price ?? 0)}</span>)}
                       </p>
                     )}
                     <p className="mt-1 text-xs text-muted-foreground">
@@ -247,7 +255,7 @@ export default function InvoicesPage() {
                           {inv.xero_invoice_id ? 'Re-sync Xero' : 'Sync Xero'}
                         </Button>
                       )}
-                      {isAdmin && inv.type !== 'part_sale' && (
+                      {isAdmin && (
                         <Button
                           size="sm"
                           variant="ghost"
@@ -285,7 +293,7 @@ export default function InvoicesPage() {
                       <TableRow key={inv.id}>
                         <TableCell className="font-medium"><Link to={`/invoices/${inv.id}`} className="hover:underline">{inv.invoice_number}</Link></TableCell>
                         <TableCell>{inv.issued_at ? new Date(inv.issued_at).toLocaleDateString('en-GB') : '—'}</TableCell>
-                        <TableCell>{inv.external_owners?.name ?? '—'}</TableCell>
+                        <TableCell>{inv.external_owners?.name ?? inv.customer_name ?? '—'}</TableCell>
                         <TableCell>
                           {inv.type === 'part_sale' ? (
                             <span>Part · {[inv.parts?.brand, inv.parts?.description].filter(Boolean).join(' — ') || '—'}</span>
@@ -302,6 +310,7 @@ export default function InvoicesPage() {
                                   {incoming.reference || `${incoming.make} ${incoming.model}`}
                                 </Link>{'purchase_price' in incoming ? ` · ${currency(Number(incoming.purchase_price ?? 0))}` : ''}</span>
                               ))}
+                              {inv.incoming_parts?.map((part) => <span key={part.id} className="block">{[part.brand, part.description].filter(Boolean).join(' ')} · {currency(part.cost_price ?? 0)}</span>)}
                             </p>
                           )}
                         </TableCell>
@@ -335,7 +344,7 @@ export default function InvoicesPage() {
                                 {inv.xero_invoice_id ? 'Re-sync Xero' : 'Sync Xero'}
                               </Button>
                             )}
-                            {isAdmin && inv.type !== 'part_sale' && (
+                            {isAdmin && (
                               <Button
                                 size="sm"
                                 variant="ghost"
@@ -368,9 +377,9 @@ export default function InvoicesPage() {
                 <p>This reverses the whole sale:</p>
                 <ul className="list-disc space-y-1 pl-5">
                   <li>The QuickBooks invoice is voided and the stock-out journal deleted.</li>
-                  <li>The bike goes back into stock as Awaiting listing, with its sale price cleared.</li>
+                  <li>{toDelete?.type === 'part_sale' ? 'The sold part returns to stock.' : 'The bike goes back into stock as Awaiting listing, with its sale price cleared.'}</li>
                   {Number(toDelete?.part_exchange_value || 0) > 0 && (
-                    <li>The part-exchange bike taken in on this sale is deleted along with its stock posting.</li>
+                    <li>Incoming part-exchange bikes and parts are removed with their stock postings. Parts already fitted or sold block reversal.</li>
                   )}
                   <li>Any booked delivery for this sale is cancelled.</li>
                 </ul>

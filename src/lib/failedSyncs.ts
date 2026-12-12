@@ -1,6 +1,7 @@
 import { supabase } from '@/integrations/supabase/client';
 import { syncInvoice, syncBikePurchase, syncBreakToQuickBooks, tryPostFitPartToQuickBooks } from '@/lib/quickbooks';
 import { trySyncXeroInvoice, tryPostXeroPurchase, tryPostBreakToXero, tryPostFitPartToXero } from '@/lib/xero';
+import { syncExchangePurchases } from '@/lib/exchangePurchases';
 
 export type SyncSystem = 'QuickBooks' | 'Xero';
 export type SyncKind = 'invoice' | 'stock_in' | 'break' | 'fit_part';
@@ -73,7 +74,11 @@ export async function listFailedSyncs(): Promise<FailedSync[]> {
 export async function retryFailedSync(s: FailedSync): Promise<string | null> {
   try {
     if (s.system === 'QuickBooks') {
-      if (s.kind === 'invoice') await syncInvoice(s.id);
+      if (s.kind === 'invoice') {
+        await syncInvoice(s.id);
+        const notes = await syncExchangePurchases(s.id, 'all', 'quickbooks');
+        if (notes.length) return notes.join('; ');
+      }
       else if (s.kind === 'stock_in') await syncBikePurchase(s.id);
       else if (s.kind === 'break') await syncBreakToQuickBooks(s.id);
       else {
@@ -87,6 +92,10 @@ export async function retryFailedSync(s: FailedSync): Promise<string | null> {
       : s.kind === 'stock_in' ? await tryPostXeroPurchase(s.id)
       : s.kind === 'break' ? await tryPostBreakToXero(s.id)
       : await tryPostFitPartToXero(s.id);
+    if (r.ok && !r.skipped && s.kind === 'invoice') {
+      const notes = await syncExchangePurchases(s.id, 'all', 'xero');
+      if (notes.length) return notes.join('; ');
+    }
     return r.ok ? null : r.error || 'Failed';
   } catch (e) {
     return (e as Error).message;

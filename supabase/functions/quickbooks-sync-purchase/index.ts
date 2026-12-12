@@ -17,6 +17,8 @@ import {
 import { purchaseFundingAccount } from '../_shared/quickbooks-lines.ts';
 import { findAccountsReceivableAccount, findOrCreateCustomer } from '../_shared/quickbooks-names.ts';
 import { assertTenantRow } from '../_shared/tenant.ts';
+import { z } from 'npm:zod@3';
+import { exchangeStockPurchase, exchangeStockAccount } from '../_shared/exchange-stock.ts';
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
@@ -35,35 +37,41 @@ Deno.serve(async (req) => {
   }
 
   let bikeId: string | undefined;
+  let stockTable: 'parts' | 'bikes' = 'bikes';
   try {
-    const body = await req.json().catch(() => ({}));
-    bikeId = typeof body.bike_id === 'string' ? body.bike_id : undefined;
-    try { await assertTenantRow(supabase, req, 'bikes', bikeId); } catch (e) { return new Response(JSON.stringify({ error: (e as Error).message }), { status: (e as { status?: number }).status ?? 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }); }
+    const parsed = z.object({ bike_id: z.string().uuid().optional(), part_id: z.string().uuid().optional() }).refine((v) => !!v.bike_id !== !!v.part_id, 'Supply one bike or part').safeParse(await req.json().catch(() => null));
+    if (!parsed.success) return json({ error: parsed.error.flatten() }, 400);
+    stockTable = parsed.data.part_id ? 'parts' : 'bikes';
+    bikeId = parsed.data.part_id || parsed.data.bike_id;
+    try { await assertTenantRow(supabase, req, stockTable, bikeId); } catch (e) { return new Response(JSON.stringify({ error: (e as Error).message }), { status: (e as { status?: number }).status ?? 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }); }
     if (!bikeId) return json({ error: 'bike_id is required' }, 400);
 
-    const { data: bike, error: bikeError } = await supabase
-      .from('bikes')
-      .select('id, reference, make, model, frame_number, intake_date, purchase_price, purchase_date, acquired_via, part_exchange_invoice_id, quickbooks_purchase_journal_id')
+    const { data: row, error: bikeError } = await supabase
+      .from(stockTable)
+      .select(stockTable === 'parts' ? 'id, business_id, brand, description, cost_price, created_at, part_exchange_invoice_id, quickbooks_purchase_journal_id' : 'id, business_id, reference, make, model, frame_number, intake_date, purchase_price, purchase_date, acquired_via, part_exchange_invoice_id, quickbooks_purchase_journal_id')
       .eq('id', bikeId)
       .maybeSingle();
     if (bikeError) throw new Error(bikeError.message);
-    if (!bike) return json({ error: 'Bike not found' }, 404);
+    if (!row) return json({ error: 'Stock item not found' }, 404);
+    const bike = exchangeStockPurchase(row, stockTable);
+    if (stockTable === 'parts' && !bike.part_exchange_invoice_id) return json({ error: 'Only incoming part-exchange parts use this stock posting' }, 400);
+    if (stockTable === 'parts' && bike.quickbooks_purchase_journal_id) return json({ ok: true, skipped: 'Stock posting already recorded', journal_id: bike.quickbooks_purchase_journal_id });
 
     const amount = Number(bike.purchase_price || 0);
     if (!(amount > 0)) {
-      await supabase.from('bikes')
+      if (stockTable === 'bikes') await supabase.from('bikes')
         .update({ purchase_sync_status: 'skipped', purchase_sync_error: null })
         .eq('id', bikeId);
       return json({ ok: true, skipped: 'No purchase price to post' });
     }
 
-    const { accessToken, realmId, settings } = await getQboAuth(supabase);
+    const { accessToken, realmId, settings } = await getQboAuth(supabase, bike.business_id);
     const accounts = ((settings as QboSettings).accounts ?? {});
     if (!accounts.stock) {
       throw new Error('QuickBooks account mapping is incomplete (Stock and purchase funding accounts are required)');
     }
     // The company's QuickBooks version may have changed since the last sync.
-    const capabilities = await ensureCapabilities(supabase, settings as QboSettings);
+    const capabilities = await ensureCapabilities(supabase, settings as QboSettings, false, bike.business_id);
     requireCapability(capabilities, { journalEntries: true, accounts: ['stock'] });
 
     const isPartExchange = (bike as any).acquired_via === 'part_exchange';
@@ -72,7 +80,7 @@ Deno.serve(async (req) => {
 
     const reference = bike.reference || bike.id;
     const docNumber = `STK-IN-${reference}`.slice(0, 21);
-    const label = `Bike purchase ${reference} — ${[bike.make, bike.model].filter(Boolean).join(' ')}`;
+    const label = `${stockTable === 'parts' ? 'Part' : 'Bike'} purchase ${reference} — ${[bike.make, bike.model].filter(Boolean).join(' ')}`;
 
     // Part exchange: credit Accounts Receivable against the sale customer so the
     // allowance settles part of their (full-value) invoice — no clearing account.
@@ -85,11 +93,12 @@ Deno.serve(async (req) => {
       }
       const { data: pxInvoice, error: pxError } = await supabase
         .from('invoices')
-        .select('invoice_number, external_owners:external_customer_id(name, email, phone, address)')
+        .select('invoice_number, customer_name, status, external_owners:external_customer_id(name, email, phone, address)')
         .eq('id', invoiceId)
         .maybeSingle();
       if (pxError) throw new Error(pxError.message);
-      const customer: any = (pxInvoice as any)?.external_owners;
+      if (stockTable === 'parts' && pxInvoice?.status === 'paid') return json({ ok: true, skipped: 'Paid sale left unchanged' });
+      const customer: any = (pxInvoice as any)?.external_owners || { name: (pxInvoice as any)?.customer_name || 'Part sales' };
       if (!customer?.name) {
         throw new Error('The linked sale invoice has no customer, so the AR credit cannot be posted.');
       }
@@ -124,7 +133,7 @@ Deno.serve(async (req) => {
           Description: label,
           Amount: amount,
           DetailType: 'JournalEntryLineDetail',
-          JournalEntryLineDetail: { PostingType: 'Debit', AccountRef: { value: accounts.stock } },
+          JournalEntryLineDetail: { PostingType: 'Debit', AccountRef: { value: exchangeStockAccount(stockTable, accounts) } },
         },
         {
           Description: isPartExchange
@@ -159,10 +168,8 @@ Deno.serve(async (req) => {
     });
     const journalId = result?.JournalEntry?.Id;
 
-    const { error: recErr } = await supabase.from('bikes').update({
-      quickbooks_purchase_journal_id: journalId,
-      purchase_sync_status: 'synced',
-      purchase_sync_error: null,
+    const { error: recErr } = await supabase.from(stockTable).update(stockTable === 'parts' ? { quickbooks_purchase_journal_id: journalId } : {
+      quickbooks_purchase_journal_id: journalId, purchase_sync_status: 'synced', purchase_sync_error: null,
     }).eq('id', bikeId);
     // Posted but not recorded: returning here (not via catch) stops it being marked for retry and double-posted.
     if (recErr) {
@@ -183,7 +190,7 @@ Deno.serve(async (req) => {
         'Check Settings → Integrations → QuickBooks for the feature or account that is missing, then retry. ' +
         `QuickBooks said: ${message}`;
     }
-    if (bikeId) {
+    if (bikeId && stockTable === 'bikes') {
       await supabase.from('bikes')
         .update({ purchase_sync_status: pending ? 'pending_feature' : 'failed', purchase_sync_error: message })
         .eq('id', bikeId);

@@ -2653,8 +2653,10 @@ export type Database = {
           listing_description: string | null
           listing_photos: string[]
           listing_title: string | null
+          part_exchange_invoice_id: string | null
           part_number: string | null
           quantity: number
+          quickbooks_purchase_journal_id: string | null
           sale_price: number | null
           shopify_inventory_item_id: string | null
           shopify_last_error: string | null
@@ -2667,6 +2669,7 @@ export type Database = {
           stripped_from_bike_id: string | null
           type: Database["public"]["Enums"]["part_type"]
           updated_at: string
+          xero_purchase_journal_id: string | null
         }
         ComputedFields: never
         Insert: {
@@ -2696,8 +2699,10 @@ export type Database = {
           listing_description?: string | null
           listing_photos?: string[]
           listing_title?: string | null
+          part_exchange_invoice_id?: string | null
           part_number?: string | null
           quantity?: number
+          quickbooks_purchase_journal_id?: string | null
           sale_price?: number | null
           shopify_inventory_item_id?: string | null
           shopify_last_error?: string | null
@@ -2710,6 +2715,7 @@ export type Database = {
           stripped_from_bike_id?: string | null
           type: Database["public"]["Enums"]["part_type"]
           updated_at?: string
+          xero_purchase_journal_id?: string | null
         }
         Update: {
           bike_id?: string | null
@@ -2738,8 +2744,10 @@ export type Database = {
           listing_description?: string | null
           listing_photos?: string[]
           listing_title?: string | null
+          part_exchange_invoice_id?: string | null
           part_number?: string | null
           quantity?: number
+          quickbooks_purchase_journal_id?: string | null
           sale_price?: number | null
           shopify_inventory_item_id?: string | null
           shopify_last_error?: string | null
@@ -2752,6 +2760,7 @@ export type Database = {
           stripped_from_bike_id?: string | null
           type?: Database["public"]["Enums"]["part_type"]
           updated_at?: string
+          xero_purchase_journal_id?: string | null
         }
         Relationships: [
           {
@@ -2766,6 +2775,13 @@ export type Database = {
             columns: ["business_id"]
             isOneToOne: false
             referencedRelation: "businesses"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "parts_part_exchange_invoice_id_fkey"
+            columns: ["part_exchange_invoice_id"]
+            isOneToOne: false
+            referencedRelation: "invoices"
             referencedColumns: ["id"]
           },
           {
@@ -4414,6 +4430,7 @@ export type Database = {
         }
         Returns: Json
       }
+      record_stock_sale: { Args: { p: Json }; Returns: Json }
       regenerate_bike_reference: { Args: { _bike_id: string }; Returns: string }
       remove_slot_part: { Args: { p: Json }; Returns: Json }
       save_bike_component_costs: {

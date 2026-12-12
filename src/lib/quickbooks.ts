@@ -138,6 +138,7 @@ export interface ReverseSaleResult {
   ok: true;
   invoices_deleted: number;
   part_exchange_bikes_deleted: number;
+  part_exchange_parts_deleted?: number;
   bike_id: string | null;
   new_status: string | null;
 }

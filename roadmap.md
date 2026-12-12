@@ -1,10 +1,11 @@
 # Roadmap — production readiness
 
 ## Stock parts and mixed part exchanges
-- [ ] Fix blank bike references when creating or editing stock parts; check the running form
-- [ ] Accept incoming parts and bikes against either sale type, with individual allowances and reduced invoice balances
-- [ ] Keep acquisitions, accounting and sale reversal linked; preserve bike-sale drafts and courier behaviour
-- [ ] Run regression tests and desktop/phone sale checks
+- [x] Fix blank bike references on creation and editing; running-form simulations verify null relations
+- [x] Accept incoming parts and bikes against either sale type, with individual allowances and reduced invoice balances
+- [x] Keep acquisitions, accounting retries and sale reversal linked; preserve bike-sale drafts and bike-only courier behaviour
+- [x] Thirty-five regression tests and simulated desktop/phone saves, mixed sales, failed-save retry, draft restoration, invoice balances and reversal confirmation passed
+- [ ] Verify a real signed-in stock save, exchange transaction and QuickBooks/Xero posting (external Supabase cannot mint an agent session; simulations place no real sales)
 
 ## Part-exchange invoice balance
 - [x] Confirm BPS-INV-007215 saved £1,000 PX against £3,049, while QuickBooks/public view still asks £3,049

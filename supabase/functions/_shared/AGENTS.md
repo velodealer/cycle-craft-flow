@@ -3,6 +3,7 @@
 - Public invoice balances cap QuickBooks' unapplied balance at full sale less the saved combined PX allowance and known cash payments; never subtract applied credits twice or write to accounting from public reads.
 
 - Multiple part exchanges are enumerated by bikes.part_exchange_invoice_id; invoices.part_exchange_bike_id is only the first/legacy pointer, and reversal merges both via part-exchange-links.ts so no acquired bike or stock journal is skipped.
+- Incoming parts use parts.part_exchange_invoice_id and their own cost_price; purchase posting accepts exactly one bike_id or part_id, preserves recorded part journals on retry, and reversal blocks parts already moved or sold before touching accounting.
 
 - Delivery overrides resolve profiles by Auth user_id, use all active same-dealership staff roles, and record profile IDs as actors; missing reasons or manager roles remain blocked.
 - Booking callers read non-2xx response JSON through src/lib/bookingError.ts, so provider and deferred-job reasons survive the SDK's generic error.

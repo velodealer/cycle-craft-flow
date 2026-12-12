@@ -11,6 +11,9 @@ import { syncInvoice } from '@/lib/quickbooks';
 import { trySyncXeroInvoice } from '@/lib/xero';
 import { invoicePath } from '@/lib/invoiceEmail';
 import { toast } from 'sonner';
+import IncomingExchangeItems from './IncomingExchangeItems';
+import { exchangeAllowance, exchangeItemError, exchangePayload, type IncomingExchangeItem } from '@/lib/mixedPartExchange';
+import { syncExchangePurchases } from '@/lib/exchangePurchases';
 
 export interface SellablePart {
   id: string;
@@ -37,6 +40,7 @@ export default function RecordPartSaleDialog({ part, open, onOpenChange, onDone 
   const [saleDate, setSaleDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [submitting, setSubmitting] = useState(false);
   const [isExport, setIsExport] = useState(false);
+  const [incoming, setIncoming] = useState<IncomingExchangeItem[]>([]);
 
   useEffect(() => {
     if (part && open) {
@@ -45,6 +49,7 @@ export default function RecordPartSaleDialog({ part, open, onOpenChange, onDone 
       setSaleDate(new Date().toISOString().slice(0, 10));
       setScheme('vat_qualifying');
       setIsExport(false);
+      setIncoming([]);
     }
   }, [part, open]);
 
@@ -59,18 +64,18 @@ export default function RecordPartSaleDialog({ part, open, onOpenChange, onDone 
   const submit = async () => {
     if (!part) return;
     if (!(gross > 0)) return toast.error('Enter a sale price above zero');
+    const incomingError = exchangeItemError(incoming, [], gross);
+    if (incomingError) return toast.error(incomingError);
     setSubmitting(true);
     try {
       // Server works out VAT from the dealership's own setting, creates the
       // invoice and marks the part sold in one step.
-      const { data: result, error: saleError } = await supabase.rpc('record_part_sale' as any, {
-        _part_id: part.id,
-        _gross: Number(gross.toFixed(2)),
-        _scheme: scheme,
-        _is_export: isExport,
-        _customer_name: customerName.trim() || null,
-        _sale_date: saleDate,
-      });
+      const exchanges = exchangePayload(incoming);
+      const { data: result, error: saleError } = await supabase.rpc('record_stock_sale', { p: {
+        kind: 'part', part_id: part.id, sale_gross: Number(gross.toFixed(2)), finance_scheme: scheme,
+        is_export: isExport, customer_name: customerName.trim() || null, issued_at: `${saleDate}T12:00:00Z`,
+        part_exchange_parts: exchanges.parts, part_exchanges: exchanges.bikes,
+      } });
       if (saleError) throw saleError;
       const invoice = result as { invoice_id: string; invoice_number: string } as any;
       invoice.id = invoice.invoice_id;
@@ -90,6 +95,7 @@ export default function RecordPartSaleDialog({ part, open, onOpenChange, onDone 
       const xr = await trySyncXeroInvoice(invoice.id);
       if (!xr.ok) toast.warning(`Saved, but Xero sync failed: ${xr.error}`);
       else if (!xr.skipped) toast.success('Invoice synced to Xero');
+      for (const note of await syncExchangePurchases(invoice.id)) toast.warning(note);
 
       // Take it off eBay/Shopify if it was listed there.
       const { data: dl } = await supabase.functions.invoke('sync-part-listing', {
@@ -110,7 +116,7 @@ export default function RecordPartSaleDialog({ part, open, onOpenChange, onDone 
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md">
+      <DialogContent className="max-w-md max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Record part sale</DialogTitle>
         </DialogHeader>
@@ -176,7 +182,10 @@ export default function RecordPartSaleDialog({ part, open, onOpenChange, onDone 
             <div className="flex justify-between"><span>Gross</span><span>{money(gross)}</span></div>
             <div className="flex justify-between"><span>VAT</span><span>{money(marginVat + standardVat)}</span></div>
             <div className="flex justify-between font-medium"><span>Net</span><span>{money(net)}</span></div>
+            <div className="flex justify-between"><span>Part exchange allowance</span><span>−{money(exchangeAllowance(incoming))}</span></div>
+            <div className="flex justify-between font-medium"><span>Balance due</span><span>{money(Math.max(0, gross - exchangeAllowance(incoming)))}</span></div>
           </div>
+          <IncomingExchangeItems items={incoming} onChange={setIncoming} disabled={submitting} />
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={submitting}>Cancel</Button>
