@@ -256,6 +256,7 @@ export default function BikeList({ onEdit, onAdd }: BikeListProps) {
                     <dd className="text-lg font-semibold tabular-nums">{formatValue(group.value)}</dd>
                   </div>
                 </dl>
+                {group.source === 'customer_consignment' && <p className="mt-2 text-xs text-muted-foreground">Cost price = asking price − all bike costs − agreed commission.</p>}
                 {group.missingPurchaseCount > 0 && <p className="mt-2 text-xs text-muted-foreground">{group.missingPurchaseCount} {group.missingPurchaseCount === 1 ? 'bike has' : 'bikes have'} no purchase cost</p>}
                 {group.unpricedCount > 0 && <p className="mt-2 text-xs text-muted-foreground">{group.unpricedCount} {group.unpricedCount === 1 ? 'bike has' : 'bikes have'} no asking price</p>}
               </section>

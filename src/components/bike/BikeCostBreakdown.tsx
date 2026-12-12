@@ -81,7 +81,7 @@ export default function BikeCostBreakdown({ bike, partsCost, jobsCost, strippedI
           label="Acquisition cost"
           value={costContribution(acquisition)}
           muted
-          sub={bike.purchase_price_from_components ? 'Total of fitted component build costs' : undefined}
+          sub={bike.source === 'customer_consignment' ? 'Calculated from asking price less all bike costs and agreed commission; agreement deductions are not added again.' : bike.purchase_price_from_components ? 'Total of fitted component build costs' : undefined}
         />
         <Row label="Collection cost" value={costContribution(collectionCost)} muted />
         <Row label="Delivery cost" value={costContribution(deliveryCost)} muted />

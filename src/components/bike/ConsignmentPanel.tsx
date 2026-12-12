@@ -11,7 +11,7 @@ import { portalMoney, portalRequest, type ConsignorBike, type PortalSlot } from 
 import { supabase } from '@/integrations/supabase/client';
 import ConsignorPortalControls from '@/components/management/ConsignorPortalControls';
 
-export default function ConsignmentPanel({ bikeId, ownerId }: { bikeId: string; ownerId: string }) {
+export default function ConsignmentPanel({ bikeId, ownerId, onUpdate }: { bikeId: string; ownerId: string; onUpdate: () => void }) {
   const [bike, setBike] = useState<ConsignorBike | null>(null);
   const [busy, setBusy] = useState(true);
   const [draft, setDraft] = useState({ reserve: '', type: 'percentage', value: '', deductions: '', description: '', update: '' });
@@ -30,7 +30,7 @@ export default function ConsignmentPanel({ bikeId, ownerId }: { bikeId: string; 
     setBusy(true);
     try {
       await portalRequest(action === 'pay' ? { action, bike_id: bikeId, reference } : { action, bike_id: bikeId, agreement: { reserve_price: draft.reserve.trim() ? Number(draft.reserve) : null, commission_type: draft.type, commission_value: Number(draft.value), agreed_deductions: Number(draft.deductions), deduction_description: draft.description, public_update: draft.update } });
-      await load(); toast({ title: action === 'pay' ? 'Consignor payout recorded' : 'Agreement and customer update saved' });
+      await load(); onUpdate(); toast({ title: action === 'pay' ? 'Consignor payout recorded' : 'Agreement and customer update saved' });
     } catch (e) { toast({ title: 'Could not save', description: (e as Error).message, variant: 'destructive' }); }
     finally { setBusy(false); }
   };

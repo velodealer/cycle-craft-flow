@@ -1,5 +1,7 @@
 # Sale preparation
 
+- Consigned purchase prices are derived by database triggers from asking price, recorded bike costs and the matching private agreement; price inputs stay read-only and agreement saves refresh the bike so all list/report consumers use the stored result. Agreement deductions are not an extra prep cost.
+
 - Internal list thumbnails use BikeThumbnail with listing_photos and photos; keep thumbnail fallback separate from marketplace publishing, which never uses intake photos.
 
 - SaleDraftActions is shared by Bikes and Listings; list queries load only draft existence, and reopening loads the full bike as the signed-in caller to avoid displaying buyer details in inventory lists.

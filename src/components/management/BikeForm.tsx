@@ -768,11 +768,13 @@ export default function BikeForm({ bike, onSuccess, onCancel }: BikeFormProps) {
                           placeholder="0.00" 
                           value={field.value ?? ''}
                           onChange={e => field.onChange(e.target.value ? parseFloat(e.target.value) : undefined)}
-                          disabled={bike?.purchase_price_from_components}
+                          disabled={form.watch('source') === 'customer_consignment' || bike?.purchase_price_from_components}
                         />
                       </FormControl>
                       <FormDescription>
-                        {bike?.purchase_price_from_components
+                        {form.watch('source') === 'customer_consignment'
+                          ? 'Calculated automatically from asking price less all bike costs and agreed commission. An asking price and agreement are required.'
+                          : bike?.purchase_price_from_components
                           ? 'Calculated from fitted component build costs on the bike specification'
                           : 'Cost to acquire the bike'}
                       </FormDescription>

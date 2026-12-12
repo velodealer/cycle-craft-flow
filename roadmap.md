@@ -9,7 +9,9 @@
 - [x] Thirty-two regression tests and simulated desktop/phone stock, archive, All Statuses and report totals passed; existing dashboard stage totals already exclude split bikes
 
 ## Consignment cost price
-- [ ] Calculate customer-consignment cost as asking price minus costs minus agreed commission (waiting for owner to choose all bike costs or agreed deductions only)
+- [x] Calculate customer-consignment cost as asking price minus all bike costs minus agreed commission; exclude repeated agreement deductions and preserve missing prices
+- [x] Recalculate existing consignment bikes and keep bike, agreement, parts, labour and fitted-component cost edits synchronised in the database
+- [ ] Verify live calculations and automatic update rules, plus simulated desktop/phone list and price editor checks
 
 ## Stock parts and mixed part exchanges
 - [x] Fix blank bike references on creation and editing; running-form simulations verify null relations

@@ -4351,6 +4351,18 @@ export type Database = {
         }
         Returns: Json
       }
+      consignment_cost_price: {
+        Args: {
+          _asking: number
+          _collection: number
+          _commission_type: string
+          _commission_value: number
+          _delivery: number
+          _labour: number
+          _parts: number
+        }
+        Returns: number
+      }
       current_business_id: { Args: Record<PropertyKey, never>; Returns: string }
       current_business_status: {
         Args: Record<PropertyKey, never>
