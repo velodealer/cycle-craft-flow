@@ -5,7 +5,8 @@
 - [x] Add buyer-address copying to sale and later delivery booking
 - [x] Pass five mapping/address tests and a phone-sized simulated sale, saved-payload, component-link and delivery check
 - [ ] Verify a live signed-in sale and courier booking (external Supabase session and courier credentials are unavailable here)
-- [ ] Part-exchange courier collection awaits the owner's choice
+- [x] Add optional part-exchange courier collection, using Cycle Courier's linked return leg with outbound delivery or a standalone inbound collection
+- [x] Pass seven mapping/autofill tests and phone-sized linked/standalone browser checks with intercepted courier responses; no real orders placed
 
 ## Report margins
 - [x] Confirm Dogma export values and align report VAT calculations with bike profit

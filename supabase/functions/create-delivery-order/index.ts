@@ -3,7 +3,8 @@
 import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { notifyLogistics } from '../_shared/email.ts';
-import { cycleCourierFetch, extractTrackingNumber, extractParty, friendlyCourierError } from '../_shared/cycle-courier.ts';
+import { cycleCourierFetch, extractCourierStatus, extractTrackingNumber, extractParty, friendlyCourierError } from '../_shared/cycle-courier.ts';
+import { cycleCourierPartExchange, extractPartExchangeReturn } from '../_shared/cycle-courier-part-exchange.ts';
 import { logBikeActivity } from '../_shared/activity.ts';
 import { assertTenantRow } from '../_shared/tenant.ts';
 import { handoverAllowed } from '../_shared/handover.ts';
@@ -36,6 +37,13 @@ Deno.serve(async (req) => {
     const bikeId = typeof body.bike_id === 'string' ? body.bike_id.trim() : '';
     try { await assertTenantRow(supabase, req, 'bikes', bikeId); } catch (e) { return new Response(JSON.stringify({ error: (e as Error).message }), { status: (e as { status?: number }).status ?? 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }); }
     if (!UUID_RE.test(bikeId)) return json({ error: 'A valid bike_id is required' }, 400);
+    const partExchangeBikeId = typeof body.part_exchange_bike_id === 'string' ? body.part_exchange_bike_id.trim() : '';
+    const partExchangeType = typeof body.part_exchange_type === 'string' ? body.part_exchange_type.trim() : '';
+    if (partExchangeBikeId && !UUID_RE.test(partExchangeBikeId)) return json({ error: 'A valid part_exchange_bike_id is required' }, 400);
+    if (partExchangeType.length > 50) return json({ error: 'The part-exchange bike type is invalid' }, 400);
+    if (partExchangeBikeId) {
+      try { await assertTenantRow(supabase, req, 'bikes', partExchangeBikeId); } catch (e) { return json({ error: (e as Error).message }, (e as { status?: number }).status ?? 403); }
+    }
 
     const receiver = {
       name: String(body.receiver_name ?? '').trim(),
@@ -59,6 +67,29 @@ Deno.serve(async (req) => {
       .maybeSingle();
     if (bikeError) throw new Error(bikeError.message);
     if (!bike) return json({ error: 'Bike not found' }, 404);
+
+    let partExchange: ReturnType<typeof cycleCourierPartExchange> = null;
+    let partExchangeBike: any = null;
+    if (partExchangeBikeId) {
+      const [{ data: incoming, error: incomingError }, { data: saleLink, error: saleLinkError }] = await Promise.all([
+        supabase.from('bikes')
+          .select('id, business_id, make, model, bike_type, is_electric, weight_kg, purchase_price, acquired_via')
+          .eq('id', partExchangeBikeId).maybeSingle(),
+        supabase.from('invoices').select('id')
+          .eq('bike_id', bikeId).eq('part_exchange_bike_id', partExchangeBikeId)
+          .neq('status', 'cancelled').limit(1).maybeSingle(),
+      ]);
+      if (incomingError) throw new Error(incomingError.message);
+      if (saleLinkError) throw new Error(saleLinkError.message);
+      if (!incoming || incoming.business_id !== bike.business_id || !saleLink) {
+        return json({ error: 'The part-exchange bike is not linked to this sale' }, 400);
+      }
+      partExchangeBike = incoming;
+      partExchange = cycleCourierPartExchange(incoming, partExchangeType);
+      if (!partExchange) {
+        return json({ error: 'Choose a valid bike type for the part-exchange bike before booking its collection' }, 400);
+      }
+    }
 
     // Deferred workshop jobs must be done before handover, unless an owner/admin overrides with a reason.
     const { data: deferredJobs, error: jobsErr } = await supabase
@@ -117,6 +148,7 @@ Deno.serve(async (req) => {
     const orderPayload = {
       customerOrderNumber: bike.reference || bike.id,
       customer_side: 'sender',
+      bikeQuantity: 1,
       receiver: {
         name: receiver.name,
         email: receiver.email,
@@ -134,6 +166,7 @@ Deno.serve(async (req) => {
       ],
       deliveryInstructions: instructions,
       requiresSignature: true,
+      ...(partExchange ? { part_exchange: partExchange } : {}),
     };
 
 
@@ -208,7 +241,79 @@ Deno.serve(async (req) => {
       orderId,
     });
 
-    return json({ ok: true, delivery_id: delivery.id, order_id: orderId, tracking_number: trackingNumber });
+    let partExchangeCollectionId: string | null = null;
+    let partExchangeOrderId: string | null = null;
+    let partExchangeTrackingNumber: string | null = null;
+    let partExchangeError: string | null = null;
+    if (partExchangeBike) {
+      const returnOrder = extractPartExchangeReturn(responsePayload);
+      const returnOrderId = returnOrder?.id ?? returnOrder?.orderId ?? returnOrder?.order_id;
+      if (!returnOrder || !returnOrderId) {
+        partExchangeError = 'Delivery booked, but Cycle Courier did not return the linked part-exchange collection. Check its dashboard before retrying.';
+        console.error('Cycle Courier part-exchange return missing', { orderId, partExchangeBikeId });
+      } else {
+        partExchangeOrderId = String(returnOrderId);
+        partExchangeTrackingNumber = extractTrackingNumber(returnOrder);
+        const returnSender = extractParty(returnOrder, 'sender');
+        const returnReceiver = extractParty(returnOrder, 'receiver');
+        const { data: returnCollection, error: returnError } = await supabase.from('bike_collections').upsert({
+          bike_id: partExchangeBikeId,
+          direction: 'inbound',
+          status: extractCourierStatus(returnOrder) || 'scheduled',
+          business_id: bike.business_id,
+          order_id: partExchangeOrderId,
+          tracking_number: partExchangeTrackingNumber,
+          sender_name: returnSender.name ?? receiver.name,
+          sender_email: returnSender.email ?? receiver.email ?? '',
+          sender_phone: returnSender.phone ?? receiver.phone ?? '',
+          address_street: returnSender.street ?? receiver.street,
+          address_city: returnSender.city ?? receiver.city,
+          address_postcode: returnSender.postcode ?? receiver.postcode,
+          address_country: returnSender.country ?? receiver.country,
+          receiver_name: returnReceiver.name ?? shopSide.name,
+          receiver_email: returnReceiver.email ?? shopSide.email,
+          receiver_phone: returnReceiver.phone ?? shopSide.phone,
+          receiver_street: returnReceiver.street ?? shopSide.street,
+          receiver_city: returnReceiver.city ?? shopSide.city,
+          receiver_postcode: returnReceiver.postcode ?? shopSide.postcode,
+          receiver_country: returnReceiver.country ?? shopSide.country,
+          delivery_instructions: returnOrder.delivery_instructions ?? returnOrder.deliveryInstructions ?? null,
+          scheduled_date: returnOrder.scheduledDate ?? returnOrder.scheduled_date ?? null,
+          error_message: null,
+        }, { onConflict: 'order_id,bike_id' }).select('id').single();
+        if (returnError || !returnCollection) {
+          partExchangeError = 'The courier booked both movements, but the return tracking could not be saved. Refresh logistics or contact support.';
+          console.error('Failed to save part-exchange return:', returnError?.message);
+        } else {
+          partExchangeCollectionId = returnCollection.id;
+          await supabase.from('bikes').update({ status: 'awaiting_collection' }).eq('id', partExchangeBikeId);
+          await logBikeActivity(partExchangeBikeId, {
+            kind: 'logistics',
+            action: 'part_exchange_collection_booked',
+            summary: `Part-exchange collection booked with Cycle Courier (${extractCourierStatus(returnOrder) || 'scheduled'})`,
+            detail: { order_id: partExchangeOrderId, tracking_number: partExchangeTrackingNumber, outbound_order_id: orderId ?? null },
+            actorLabel: 'Cycle Courier',
+          });
+          await notifyLogistics(supabase as any, partExchangeBikeId, {
+            direction: 'inbound',
+            status: `part-exchange return booked (${extractCourierStatus(returnOrder) || 'scheduled'})`,
+            trackingNumber: partExchangeTrackingNumber,
+            orderId: partExchangeOrderId,
+          });
+        }
+      }
+    }
+
+    return json({
+      ok: true,
+      delivery_id: delivery.id,
+      order_id: orderId,
+      tracking_number: trackingNumber,
+      part_exchange_collection_id: partExchangeCollectionId,
+      part_exchange_order_id: partExchangeOrderId,
+      part_exchange_tracking_number: partExchangeTrackingNumber,
+      part_exchange_error: partExchangeError,
+    });
   } catch (e) {
     const message = (e as Error).message;
     console.error('create-delivery-order error', message);

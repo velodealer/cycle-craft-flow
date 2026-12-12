@@ -2,6 +2,7 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.57.4';
 import { notifyLogistics } from '../_shared/email.ts';
 import { cycleCourierFetch, extractTrackingNumber, extractParty, friendlyCourierError } from '../_shared/cycle-courier.ts';
+import { cycleCourierBikeType } from '../_shared/cycle-courier-part-exchange.ts';
 import { logBikeActivity } from '../_shared/activity.ts';
 import { assertTenantRow } from '../_shared/tenant.ts';
 
@@ -28,8 +29,14 @@ serve(async (req) => {
       address_street,
       address_city,
       address_postcode,
-      delivery_instructions
+      address_country,
+      delivery_instructions,
+      bike_type,
     } = await req.json();
+
+    if (![bike_id, sender_name, address_street, address_city, address_postcode].every((value) => typeof value === 'string' && value.trim())) {
+      return new Response(JSON.stringify({ success: false, error: 'Bike, sender name, street, city and postcode are required' }), { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+    }
 
     try { await assertTenantRow(supabase, req, 'bikes', bike_id || '00000000-0000-0000-0000-000000000000'); } catch (e) { return new Response(JSON.stringify({ success: false, error: (e as Error).message }), { status: (e as { status?: number }).status ?? 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }); }
     console.log('Creating collection order for bike:', bike_id);
@@ -37,7 +44,7 @@ serve(async (req) => {
     // 1. Get bike details
     const { data: bike, error: bikeError } = await supabase
       .from('bikes')
-      .select('id, reference, make, model, frame_number, year, sale_price, asking_price, business_id')
+      .select('id, reference, make, model, frame_number, year, sale_price, asking_price, purchase_price, bike_type, is_electric, weight_kg, business_id')
       .eq('id', bike_id)
       .single();
 
@@ -62,6 +69,7 @@ serve(async (req) => {
         address_street,
         address_city,
         address_postcode,
+        address_country: address_country || 'UK',
         delivery_instructions,
         status: 'pending',
         business_id: (bike as any)?.business_id ?? null
@@ -82,10 +90,12 @@ serve(async (req) => {
     // 3. Prepare order payload. The delivery side is the dealer themselves —
     // `customer_side` tells Cycle Courier to fill it in from the address saved
     // on the connected account, so we never send a shop address.
-    const bikeValue = bike.sale_price || bike.asking_price || 1000;
+    const bikeValue = bike.purchase_price || bike.sale_price || bike.asking_price || 1000;
+    const courierBikeType = cycleCourierBikeType({ ...bike, bike_type: bike_type || bike.bike_type });
     const orderPayload = {
       customerOrderNumber: bike.reference || bike.id,
       customer_side: 'receiver',
+      bikeQuantity: 1,
       sender: {
         name: sender_name,
         email: sender_email,
@@ -94,7 +104,7 @@ serve(async (req) => {
           street: address_street,
           city: address_city,
           zipCode: address_postcode,
-          country: 'UK'
+          country: address_country || 'UK'
         }
       },
       bikes: [
@@ -103,7 +113,8 @@ serve(async (req) => {
           model: bike.model,
           frameNumber: bike.frame_number || 'N/A',
           year: bike.year || new Date().getFullYear(),
-          value: bikeValue
+          value: bikeValue,
+          ...(courierBikeType ? { type: courierBikeType } : {}),
         }
       ],
       deliveryInstructions: delivery_instructions || '',
@@ -235,7 +246,7 @@ serve(async (req) => {
     return new Response(
       JSON.stringify({ 
         success: false, 
-        error: error.message || 'Internal server error' 
+        error: (error as Error).message || 'Internal server error'
       }),
       { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
     );

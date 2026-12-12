@@ -20,6 +20,7 @@ import { useVatRegistered } from '@/hooks/useVatRegistered';
 import SpokesLookup from '@/components/management/SpokesLookup';
 import { addressLines, parseCustomerAddress } from '@/lib/customerAddress';
 import { partExchangeAutofill, partExchangeCatalogFields } from '@/lib/partExchangeSpokes';
+import { BIKE_TYPES } from '@/lib/bikeSpec';
 import {
   describeLinkResult,
   saveCatalogBike,
@@ -68,11 +69,14 @@ export default function RecordSaleDialog({ isOpen, onClose, bike, onSuccess, pre
     frame_number: '',
     size: '',
     colour: '',
+    bike_type: '',
     value: '',
     finance_scheme: 'margin_scheme' as 'margin_scheme' | 'vat_qualifying',
   });
   const [spokesFill, setSpokesFill] = useState<{ raw: { id?: string | null }; mapped: MappedBike; size: string | null } | null>(null);
   const [showPartExLookup, setShowPartExLookup] = useState(false);
+  const [collectPartEx, setCollectPartEx] = useState(false);
+  const [partExPickup, setPartExPickup] = useState({ street: '', city: '', postcode: '', country: 'UK', instructions: '' });
 
   const [fulfilment, setFulfilment] = useState<'collection' | 'delivery'>('collection');
   const [deliveryCharge, setDeliveryCharge] = useState('75');
@@ -105,6 +109,8 @@ export default function RecordSaleDialog({ isOpen, onClose, bike, onSuccess, pre
     setCustomerId(initialCustomerId || NEW_CUSTOMER);
     setSpokesFill(null);
     setShowPartExLookup(false);
+    setCollectPartEx(false);
+    setPartExPickup({ street: '', city: '', postcode: '', country: 'UK', instructions: '' });
     supabase
       .from('external_owners')
       .select('id, name, email, phone, address')
@@ -123,6 +129,10 @@ export default function RecordSaleDialog({ isOpen, onClose, bike, onSuccess, pre
       if (prefill.customerId) setCustomerId(prefill.customerId);
       setHasPartEx(true);
       setPartEx((p) => ({ ...p, make: prefill.make, model: prefill.model, value: String(prefill.value) }));
+      supabase.from('bikes').select('bike_type').eq('id', prefill.partExBikeId).maybeSingle()
+        .then(({ data }) => {
+          if (data?.bike_type) setPartEx((current) => ({ ...current, bike_type: data.bike_type }));
+        });
     } else if (bike?.id) {
       supabase
         .from('sale_drafts')
@@ -141,6 +151,8 @@ export default function RecordSaleDialog({ isOpen, onClose, bike, onSuccess, pre
           if (d.hasPartEx !== undefined) setHasPartEx(d.hasPartEx);
           if (d.partEx) setPartEx((current) => ({ ...current, ...d.partEx }));
           if (d.spokesFill) setSpokesFill(d.spokesFill);
+          if (d.collectPartEx !== undefined) setCollectPartEx(d.collectPartEx);
+          if (d.partExPickup) setPartExPickup(d.partExPickup);
           if (d.fulfilment) setFulfilment(d.fulfilment);
           if (d.deliveryCharge !== undefined) setDeliveryCharge(d.deliveryCharge);
           if (d.chargeDelivery !== undefined) setChargeDelivery(d.chargeDelivery);
@@ -160,6 +172,8 @@ export default function RecordSaleDialog({ isOpen, onClose, bike, onSuccess, pre
     hasPartEx,
     partEx,
     spokesFill,
+    collectPartEx,
+    partExPickup,
     fulfilment,
     deliveryCharge,
     chargeDelivery,
@@ -247,6 +261,20 @@ export default function RecordSaleDialog({ isOpen, onClose, bike, onSuccess, pre
     }
   };
 
+  const copyPartExBuyerAddress = () => {
+    const chosen = customers.find((customer) => customer.id === customerId);
+    const address = parseCustomerAddress(chosen ? chosen.address : addressLines(newCustomer), chosen ? 'UK' : newCustomer.country || 'UK');
+    setPartExPickup((current) => ({ ...current, ...address }));
+    if (!address.street || !address.city || !address.postcode) {
+      toast.warning('The buyer address is incomplete — fill in the missing fields');
+    } else {
+      toast.success('Buyer address copied for part-exchange collection');
+    }
+  };
+
+  const linkedPartExDelivery = hasPartEx && collectPartEx && fulfilment === 'delivery' && bookCourier;
+  const standalonePartExCollection = hasPartEx && collectPartEx && !linkedPartExDelivery;
+
   const handleSubmit = async () => {
     const gross = Number(salePrice);
     if (!gross || gross <= 0) {
@@ -268,6 +296,14 @@ export default function RecordSaleDialog({ isOpen, onClose, bike, onSuccess, pre
       }
       if (Number(partEx.value) > gross) {
         toast.error('The part exchange allowance cannot exceed the sale price');
+        return;
+      }
+      if (collectPartEx && !partEx.bike_type) {
+        toast.error('Choose the part-exchange bike type for the courier');
+        return;
+      }
+      if (standalonePartExCollection && (!partExPickup.street.trim() || !partExPickup.city.trim() || !partExPickup.postcode.trim())) {
+        toast.error('Enter the part-exchange collection street, city and postcode');
         return;
       }
     }
@@ -313,6 +349,7 @@ export default function RecordSaleDialog({ isOpen, onClose, bike, onSuccess, pre
           part_exchange: hasPartEx && !prefill ? {
             make: partEx.make.trim(), model: partEx.model.trim(), year: partEx.year,
             frame_number: partEx.frame_number.trim(), size: partEx.size.trim(), colour: partEx.colour.trim(),
+            bike_type: partEx.bike_type,
             finance_scheme: partEx.finance_scheme,
             ...(spokesFill ? partExchangeCatalogFields(spokesFill.raw, spokesFill.mapped, spokesFill.size) : {}),
           } : null,
@@ -397,12 +434,44 @@ export default function RecordSaleDialog({ isOpen, onClose, bike, onSuccess, pre
             receiver_country: delivery.country.trim() || 'UK',
             delivery_instructions: delivery.instructions.trim(),
             override_reason: overrideReason.trim() || undefined,
+            ...(linkedPartExDelivery ? {
+              part_exchange_bike_id: partExBikeId,
+              part_exchange_type: partEx.bike_type,
+            } : {}),
           },
         });
         if (bookingError || (booking as any)?.error) {
           toast.warning(`Sale saved, but the delivery booking failed: ${(booking as any)?.error ?? bookingError?.message}`);
         } else {
-          toast.success('Delivery booked with Cycle Courier Co');
+          toast.success(linkedPartExDelivery
+            ? 'Delivery and part-exchange collection booked with Cycle Courier Co'
+            : 'Delivery booked with Cycle Courier Co');
+          if ((booking as any)?.part_exchange_error) {
+            toast.warning((booking as any).part_exchange_error);
+          }
+        }
+      }
+
+      if (standalonePartExCollection && partExBikeId) {
+        const chosen = customers.find((c) => c.id === externalCustomerId);
+        const { data: collection, error: collectionError } = await supabase.functions.invoke('create-collection-order', {
+          body: {
+            bike_id: partExBikeId,
+            sender_name: chosen?.name ?? newCustomer.name.trim(),
+            sender_email: chosen?.email ?? newCustomer.email.trim(),
+            sender_phone: chosen?.phone ?? newCustomer.phone.trim(),
+            address_street: partExPickup.street.trim(),
+            address_city: partExPickup.city.trim(),
+            address_postcode: partExPickup.postcode.trim(),
+            address_country: partExPickup.country.trim() || 'UK',
+            delivery_instructions: partExPickup.instructions.trim(),
+            bike_type: partEx.bike_type,
+          },
+        });
+        if (collectionError || (collection as any)?.error) {
+          toast.warning(`Sale saved, but the part-exchange collection failed: ${(collection as any)?.error ?? collectionError?.message}`);
+        } else {
+          toast.success('Part-exchange collection booked with Cycle Courier Co');
         }
       }
 
@@ -563,6 +632,15 @@ export default function RecordSaleDialog({ isOpen, onClose, bike, onSuccess, pre
                 <Label htmlFor="px-colour">Colour (optional)</Label>
                 <Input id="px-colour" value={partEx.colour} onChange={(e) => setPartEx({ ...partEx, colour: e.target.value })} />
               </div>
+              <div className="space-y-1.5 sm:col-span-2">
+                <Label htmlFor="px-type">Bike type {collectPartEx ? '' : '(optional)'}</Label>
+                <Select value={partEx.bike_type} onValueChange={(value) => setPartEx({ ...partEx, bike_type: value })}>
+                  <SelectTrigger id="px-type"><SelectValue placeholder="Choose a bike type" /></SelectTrigger>
+                  <SelectContent>
+                    {BIKE_TYPES.map((type) => <SelectItem key={type.value} value={type.value}>{type.label}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              </div>
               <div className="space-y-1.5">
                 <Label htmlFor="px-value">Part exchange allowance</Label>
                 <Input
@@ -595,6 +673,52 @@ export default function RecordSaleDialog({ isOpen, onClose, bike, onSuccess, pre
                   The bike is created at intake status so it can be completed later.
                 </p>
               </div>
+
+              <div className="flex items-center justify-between gap-3 border-t pt-3 sm:col-span-2">
+                <div>
+                  <Label htmlFor="collect-part-ex">Book part-exchange collection</Label>
+                  <p className="text-xs text-muted-foreground">
+                    {linkedPartExDelivery
+                      ? 'A linked Cycle Courier return brings this bike back from the buyer'
+                      : 'Cycle Courier collects the incoming bike from the seller'}
+                  </p>
+                </div>
+                <Switch id="collect-part-ex" checked={collectPartEx} onCheckedChange={setCollectPartEx} />
+              </div>
+
+              {collectPartEx && linkedPartExDelivery && (
+                <p className="rounded-md bg-muted/50 p-3 text-xs text-muted-foreground sm:col-span-2">
+                  The collection uses the buyer’s delivery address. Cycle Courier books the delivery and return together with separate tracking numbers.
+                </p>
+              )}
+
+              {collectPartEx && standalonePartExCollection && (
+                <>
+                  <div className="sm:col-span-2">
+                    <Button type="button" variant="outline" size="sm" onClick={copyPartExBuyerAddress}>Copy buyer address</Button>
+                  </div>
+                  <div className="space-y-1.5 sm:col-span-2">
+                    <Label htmlFor="px-pickup-street">Collection street</Label>
+                    <Input id="px-pickup-street" value={partExPickup.street} onChange={(e) => setPartExPickup({ ...partExPickup, street: e.target.value })} />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="px-pickup-city">City</Label>
+                    <Input id="px-pickup-city" value={partExPickup.city} onChange={(e) => setPartExPickup({ ...partExPickup, city: e.target.value })} />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="px-pickup-postcode">Postcode</Label>
+                    <Input id="px-pickup-postcode" value={partExPickup.postcode} onChange={(e) => setPartExPickup({ ...partExPickup, postcode: e.target.value })} />
+                  </div>
+                  <div className="space-y-1.5 sm:col-span-2">
+                    <Label htmlFor="px-pickup-country">Country</Label>
+                    <Input id="px-pickup-country" value={partExPickup.country} onChange={(e) => setPartExPickup({ ...partExPickup, country: e.target.value })} />
+                  </div>
+                  <div className="space-y-1.5 sm:col-span-2">
+                    <Label htmlFor="px-pickup-instructions">Collection instructions (optional)</Label>
+                    <Textarea id="px-pickup-instructions" rows={2} value={partExPickup.instructions} onChange={(e) => setPartExPickup({ ...partExPickup, instructions: e.target.value })} />
+                  </div>
+                </>
+              )}
             </div>
           )}
 

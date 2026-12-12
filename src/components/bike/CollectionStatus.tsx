@@ -71,6 +71,7 @@ export function CollectionStatus({ bikeId, direction = 'inbound', onUpdate, embe
               address_street: collection.address_street,
               address_city: collection.address_city,
               address_postcode: collection.address_postcode,
+              address_country: collection.address_country,
               delivery_instructions: collection.delivery_instructions,
             },
           });
