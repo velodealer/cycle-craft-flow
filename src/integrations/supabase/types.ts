@@ -4386,6 +4386,14 @@ export type Database = {
         Returns: string
       }
       current_profile_id: { Args: Record<PropertyKey, never>; Returns: string }
+      dealership_investors: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          email: string
+          name: string
+          user_id: string
+        }[]
+      }
       enqueue_invoice_price_sync: {
         Args: { _invoice: string }
         Returns: undefined
@@ -4435,6 +4443,10 @@ export type Database = {
           sale_gross: number
           total: number
         }[]
+      }
+      is_dealership_investor: {
+        Args: { _investor_id: string }
+        Returns: boolean
       }
       is_investor_for_bike: { Args: { _bike_id: string }; Returns: boolean }
       is_super_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
