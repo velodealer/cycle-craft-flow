@@ -25,7 +25,7 @@ import {
 import { Link, NavLink, useLocation } from "react-router-dom";
 import { useAuth } from "@/hooks/useAuth";
 import { CLEANING_ROLES } from '@/lib/cleaningAccess';
-import { INVESTOR_REPORT_ROLES } from '@/lib/investorAccess';
+import { isInvestorOnly, INVESTOR_REPORT_ROLES } from '@/lib/investorAccess';
 
 import {
   Sidebar,
@@ -123,10 +123,10 @@ const investorItems: NavItem[] = [
 export function AppSidebar() {
   const { state, setOpen, setOpenMobile, isMobile } = useSidebar();
   const location = useLocation();
-  const { profile, hasRole } = useAuth();
+  const { profile, hasRole, roles } = useAuth();
   const currentPath = location.pathname;
 
-  const isInvestor = profile?.role === 'investor';
+  const isInvestor = isInvestorOnly(roles);
 
   const groups = navGroups
     .map((group) => ({
@@ -211,7 +211,7 @@ export function AppSidebar() {
           </SidebarGroup>
         )}
 
-        {isInvestor && (
+        {hasRole('investor') && (
           <SidebarGroup>
             <SidebarGroupLabel className="px-4 py-2 label-text text-sidebar-foreground/60">
               Investor Portal

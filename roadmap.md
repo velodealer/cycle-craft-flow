@@ -1,5 +1,13 @@
 # Roadmap — production readiness
 
+## Multi-role investors
+- [x] Confirm Sulayman holds mechanic and investor roles; identify primary-only directory, allocation and balance checks
+- [x] Use a shared dealership-scoped investor directory for Investors, bike creation/editing and Excel imports; preserve staff access alongside My Investments
+- [x] Update investor allocation/balance validation and manager visibility without changing staff roles or financial records
+- [x] Confirm live Sulayman membership, scoped function grants and anonymous denial; three role-rule tests and desktop/phone directory, detail, action-limit and dual-role navigation simulations passed
+- [ ] Verify real signed-in directory, balance and allocation calls (external Supabase cannot mint an agent session)
+
+
 ## Bike details in part-sale exchanges
 - [x] Add 99spokes lookup and optional frame/year/size/colour/type fields to incoming bikes against part sales
 - [x] Preserve entered details and VAT/allowances; attach full catalogue specifications and components to the acquired bike

@@ -6,6 +6,7 @@ import { summariseInvestor, type InvestorBikeCosts, type InvestorMetricBike, typ
 import { useAuth } from '@/hooks/useAuth';
 import { useVatRegistered } from '@/hooks/useVatRegistered';
 import { INVESTOR_REPORT_ROLES } from '@/lib/investorAccess';
+import { loadInvestorDirectory } from '@/lib/investorDirectory';
 
 export interface InvestorDirectoryProfile {
   user_id: string;
@@ -38,13 +39,7 @@ export function useInvestorReports() {
     enabled: Boolean(businessId) && allowed && !vatLoading,
     queryFn: async (): Promise<InvestorReport[]> => {
       const [investors, accounts, bikes, jobs, parts] = await Promise.all([
-        fetchAllRows<InvestorDirectoryProfile>((from, to) => supabase
-          .from('profiles')
-          .select('user_id, name, email')
-          .eq('role', 'investor')
-          .is('deleted_at', null)
-          .order('name')
-          .range(from, to)),
+        loadInvestorDirectory(),
         fetchAllRows<InvestorAccount>((from, to) => supabase
           .from('investor_accounts')
           .select('investor_id, opening_balance, notes, updated_at')

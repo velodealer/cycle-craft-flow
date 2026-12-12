@@ -1,5 +1,5 @@
 import { assertEquals } from 'jsr:@std/assert';
-import { canManageInvestors, canViewInvestorReports } from '../../../src/lib/investorAccess.ts';
+import { canManageInvestors, canViewInvestorReports, isInvestorOnly } from '../../../src/lib/investorAccess.ts';
 
 Deno.test('owners, admins and accountants can view investor reports; other roles cannot', () => {
   assertEquals(canViewInvestorReports(['admin']), true);
@@ -16,4 +16,11 @@ Deno.test('only owners and admins can manage balances and allocations', () => {
   assertEquals(canManageInvestors(['accountant']), false);
   assertEquals(canManageInvestors(['investor']), false);
   assertEquals(canManageInvestors(['mechanic', 'owner']), true);
+});
+
+Deno.test('staff with an investor role retain staff screens while investor-only accounts use the portal', () => {
+  assertEquals(isInvestorOnly(['investor']), true);
+  assertEquals(isInvestorOnly(['mechanic', 'investor']), false);
+  assertEquals(isInvestorOnly(['investor', 'owner']), false);
+  assertEquals(isInvestorOnly([]), false);
 });

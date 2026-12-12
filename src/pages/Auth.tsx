@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Navigate } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
+import { isInvestorOnly } from '@/lib/investorAccess';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -11,7 +12,7 @@ import { VeloDealerLogo } from '@/components/brand/VeloDealerLogo';
 import { PasswordFields } from '@/components/PasswordFields';
 
 export default function Auth() {
-  const { user, profile, signIn, signUp } = useAuth();
+  const { user, roles, signIn, signUp } = useAuth();
   const { toast } = useToast();
   const [loading, setLoading] = useState(false);
   const [resetEmail, setResetEmail] = useState('');
@@ -48,7 +49,7 @@ export default function Auth() {
   };
 
   if (user) {
-    return <Navigate to={profile?.role === "investor" ? "/investor" : "/dashboard"} replace />;
+    return <Navigate to={isInvestorOnly(roles) ? "/investor" : "/dashboard"} replace />;
   }
 
   const handleSignIn = async (e: React.FormEvent<HTMLFormElement>) => {

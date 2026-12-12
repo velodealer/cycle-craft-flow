@@ -1,3 +1,4 @@
+import { isInvestorOnly } from '@/lib/investorAccess';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { ArrowRight, Menu, User, LogOut } from 'lucide-react';
@@ -48,11 +49,11 @@ export function usePageMeta(title: string, description: string) {
 }
 
 export function PublicHeader() {
-  const { user, profile, signOut } = useAuth();
+  const { user, profile, signOut, roles } = useAuth();
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
 
-  const homePath = profile?.role === 'investor' ? '/investor' : '/dashboard';
+  const homePath = isInvestorOnly(roles) ? '/investor' : '/dashboard';
 
   const go = (path: string) => {
     setOpen(false);

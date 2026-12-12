@@ -4444,10 +4444,6 @@ export type Database = {
           total: number
         }[]
       }
-      is_dealership_investor: {
-        Args: { _investor_id: string }
-        Returns: boolean
-      }
       is_investor_for_bike: { Args: { _bike_id: string }; Returns: boolean }
       is_super_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
       link_bike_components: {

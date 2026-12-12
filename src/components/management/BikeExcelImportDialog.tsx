@@ -1,3 +1,4 @@
+import { loadInvestorDirectory } from '@/lib/investorDirectory';
 import { useEffect, useRef, useState } from 'react';
 import { FileSpreadsheet, Loader2, Plus } from 'lucide-react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
@@ -52,7 +53,7 @@ export default function BikeExcelImportDialog({ open, onOpenChange, onImported }
     let active = true;
     Promise.all([
       fetchAllRows<Person>((from, to) => supabase.from('external_owners').select('id, name').eq('business_id', businessId).order('name').order('id').range(from, to)),
-      fetchAllRows<{ user_id: string; name: string }>((from, to) => supabase.from('profiles').select('user_id, name').eq('business_id', businessId).eq('role', 'investor').is('deleted_at', null).order('name').order('id').range(from, to)),
+      loadInvestorDirectory(),
     ]).then(([o, i]) => { if (active) { setOwners(o); setInvestors(i.map(p => ({ id: p.user_id, name: p.name }))); } })
       .catch(() => { if (active) setError('Could not load owners and investors. Close and reopen to retry.'); });
     return () => { active = false; };

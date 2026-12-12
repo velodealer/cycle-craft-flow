@@ -22,6 +22,8 @@ Each incoming bike reuses `bikes.part_exchange_invoice_id` and its own `purchase
 
 ## Investor balances and reports
 
+The investor directory includes active staff holding investor as any of their roles, not just their primary role. A signed-in owner, admin or accountant sees only their dealership's investor names, emails and account IDs; the public directory operation uses caller permissions and the role-membership helper is kept outside the exposed API. Purpose and lawful basis remain investor relationship administration (contract and legitimate interests). No new personal fields, external services or retention changes are introduced.
+
 `investor_accounts` stores an investor's opening cash balance, an optional balance note, the dealership and the staff member who last updated it. It links to the investor through `profiles.user_id`. Purpose: manage the investment relationship and calculate realised/projected returns; lawful bases: contract and legitimate interests. No new external recipient is introduced.
 
 Only the investor and authorised owner/admin/accountant roles in the same dealership can read balances; only owners/admins can change them. Investor bikes, parts and jobs are used to calculate returns. Balances are included in dealership data exports and cascade on investor-profile or dealership deletion, subject to any applicable financial-record retention obligations.

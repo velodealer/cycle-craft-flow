@@ -1,3 +1,4 @@
+import { loadInvestorDirectory } from '@/lib/investorDirectory';
 import { useEffect, useState } from 'react';
 import PurchaseVatFields from './PurchaseVatFields';
 import { hidesFinancials } from '@/lib/staffRoles';
@@ -151,13 +152,11 @@ export default function BikeForm({ bike, onSuccess, onCancel }: BikeFormProps) {
   };
 
   const loadInvestors = async () => {
-    const { data, error } = await supabase
-      .from('profiles')
-      .select('user_id, name, email')
-      .eq('role', 'investor' as any)
-      .is('deleted_at', null)
-      .order('name');
-    if (!error && data) setInvestors(data as any);
+    try {
+      setInvestors(await loadInvestorDirectory());
+    } catch (error) {
+      toast({ title: 'Could not load investors', description: (error as Error).message, variant: 'destructive' });
+    }
   };
 
   useEffect(() => {
