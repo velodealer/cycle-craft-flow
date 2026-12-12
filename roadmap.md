@@ -4,7 +4,7 @@
 - [x] Confirm Sulayman holds mechanic and investor roles; identify primary-only directory, allocation and balance checks
 - [x] Use a shared dealership-scoped investor directory for Investors, bike creation/editing and Excel imports; preserve staff access alongside My Investments
 - [x] Update investor allocation/balance validation and manager visibility without changing staff roles or financial records
-- [x] Confirm live Sulayman membership, scoped function grants and anonymous denial; three role-rule tests and desktop/phone directory, detail, action-limit and dual-role navigation simulations passed
+- [x] Live read-only directory regressions passed for single inclusion, tenant/removed-staff isolation and manager-only access; scoped grants, anonymous denial, three role tests and desktop/phone directory, detail and dual-role navigation simulations passed
 - [ ] Verify real signed-in directory, balance and allocation calls (external Supabase cannot mint an agent session)
 
 
