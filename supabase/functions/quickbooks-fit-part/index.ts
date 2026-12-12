@@ -1,5 +1,7 @@
 // Posts a part fitted to a bike: Dr stock / Cr parts stock for the part's cost
 // (read server-side). No-op when no Parts stock account is mapped.
+import { purchaseVat } from '../_shared/purchase-vat.ts';
+import { isVatRegistered } from '../_shared/xero.ts';
 import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
 import {
   serviceClient, requireUser, getQboAuth, qboFetch, logIntegrationError, qboErrorInfo,
@@ -27,7 +29,7 @@ Deno.serve(async (req) => {
     const reverse = body.reverse === true;
 
     const { data: part, error } = await supabase.from('parts')
-      .select('id, business_id, bike_id, description, brand, cost_price, fit_qb_posting_id, stock_status, stripped_from_bike_id, bikes:bike_id(reference)')
+      .select('id, business_id, bike_id, description, brand, cost_price, purchase_vat_treatment, fit_qb_posting_id, stock_status, stripped_from_bike_id, bikes:bike_id(reference)')
       .eq('id', partId).maybeSingle();
     if (error) throw new Error(error.message);
     if (!part || part.business_id !== profile.business_id) return json({ error: 'Part not found' }, 404);
@@ -39,13 +41,13 @@ Deno.serve(async (req) => {
       if (part.fit_qb_posting_id) return json({ ok: true, skipped: 'Already posted' });
     }
 
-    const { data: integ } = await supabase.from('integrations').select('is_active').eq('name', 'quickbooks').maybeSingle();
+    const { data: integ } = await supabase.from('integrations').select('is_active').eq('name', 'quickbooks').eq('business_id', part.business_id).maybeSingle();
     if (!integ?.is_active) return json({ ok: true, skipped: 'QuickBooks is not connected' });
 
-    const { accessToken, realmId, settings } = await getQboAuth(supabase);
+    const { accessToken, realmId, settings } = await getQboAuth(supabase, part.business_id);
     const ref = (part as any).bikes?.reference || (part.bike_id ?? '').slice(0, 8) || 'STOCK';
     const description = `${[part.brand, part.description].filter(Boolean).join(' ')} → ${ref}`;
-    const fitLines = buildFitPartLines(Number(part.cost_price || 0), settings.accounts ?? {}, description);
+    const fitLines = buildFitPartLines(purchaseVat(Number(part.cost_price || 0), part.purchase_vat_treatment, await isVatRegistered(supabase, part.business_id)).netCost, settings.accounts ?? {}, description);
     const lines = reverse
       ? fitLines.map((l: any) => ({ ...l, Description: String(l.Description ?? '').replace('Part fitted to bike', 'Part returned to stock'),
           JournalEntryLineDetail: { ...l.JournalEntryLineDetail, PostingType: l.JournalEntryLineDetail?.PostingType === 'Debit' ? 'Credit' : 'Debit' } }))

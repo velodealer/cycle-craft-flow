@@ -40,7 +40,7 @@ export default function BikeCostBreakdown({ bike, partsCost, jobsCost, strippedI
   const gross = revenue - totalCost;
   // Export sales are zero-rated: no VAT is charged and input VAT is reclaimed,
   // so profit is simply the full sale amount minus costs (ex VAT).
-  const { isMargin, isStandardVat, outputVat: vat, inputVat, netVat } = bikeVat({ scheme: bike.finance_scheme, revenue, acquisition, vatRegistered, isExport });
+  const { isMargin, isStandardVat, outputVat: vat, inputVat, netVat } = bikeVat({ scheme: bike.finance_scheme, revenue, acquisition, vatRegistered, isExport, purchaseTreatment: bike.purchase_vat_treatment });
   const net = gross - netVat;
   const margin = revenue > 0 ? (net / revenue) * 100 : null;
   const markupRoi = totalCost > 0 ? (net / totalCost) * 100 : null;
@@ -85,7 +85,7 @@ export default function BikeCostBreakdown({ bike, partsCost, jobsCost, strippedI
         />
         <Row label="Collection cost" value={costContribution(collectionCost)} muted />
         <Row label="Delivery cost" value={costContribution(deliveryCost)} muted />
-        <Row label="Parts" value={costContribution(partsCost)} muted />
+        <Row label="Parts (after purchase VAT reclaim)" value={costContribution(partsCost)} muted />
         <Row label="Labour / jobs" value={costContribution(jobsCost)} muted />
         <Row label="Total costs" value={formatCurrency(totalCost)} bold />
         <Row label="Gross profit" value={formatCurrency(gross)} bold negative={gross < 0} />

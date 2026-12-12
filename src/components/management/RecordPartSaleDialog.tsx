@@ -1,3 +1,4 @@
+import { purchaseVat } from '@/lib/purchaseVat';
 import { useEffect, useState } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
@@ -21,6 +22,9 @@ export interface SellablePart {
   brand: string | null;
   cost_price: number | null;
   sale_price: number | null;
+  purchase_vat_treatment?: string | null;
+  finance_scheme?: string | null;
+  type?: string;
 }
 
 interface Props {
@@ -47,7 +51,7 @@ export default function RecordPartSaleDialog({ part, open, onOpenChange, onDone 
       setPrice(part.sale_price ? String(part.sale_price) : '');
       setCustomerName('');
       setSaleDate(new Date().toISOString().slice(0, 10));
-      setScheme('vat_qualifying');
+      setScheme((part.finance_scheme ?? (part.type?.startsWith('secondhand') ? 'margin_scheme' : 'vat_qualifying')) as typeof scheme);
       setIsExport(false);
       setIncoming([]);
     }
@@ -66,6 +70,7 @@ export default function RecordPartSaleDialog({ part, open, onOpenChange, onDone 
     if (!(gross > 0)) return toast.error('Enter a sale price above zero');
     const incomingError = exchangeItemError(incoming, [], gross);
     if (incomingError) return toast.error(incomingError);
+    if (part.purchase_vat_treatment === 'standard_20' && scheme === 'margin_scheme') return toast.error('A standard-VAT purchase cannot use margin-scheme resale');
     setSubmitting(true);
     try {
       // Server works out VAT from the dealership's own setting, creates the
@@ -146,7 +151,7 @@ export default function RecordPartSaleDialog({ part, open, onOpenChange, onDone 
                 <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="vat_qualifying">Standard 20% VAT</SelectItem>
-                  <SelectItem value="margin_scheme">Margin scheme (secondhand)</SelectItem>
+                  <SelectItem value="margin_scheme" disabled={part?.purchase_vat_treatment === 'standard_20'}>Margin scheme (secondhand)</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -182,6 +187,8 @@ export default function RecordPartSaleDialog({ part, open, onOpenChange, onDone 
             <div className="flex justify-between"><span>Gross</span><span>{money(gross)}</span></div>
             <div className="flex justify-between"><span>VAT</span><span>{money(marginVat + standardVat)}</span></div>
             <div className="flex justify-between font-medium"><span>Net</span><span>{money(net)}</span></div>
+            <div className="flex justify-between"><span>Purchase VAT reclaimed</span><span>{money(purchaseVat(cost, part?.purchase_vat_treatment, vatRegistered).inputVat)}</span></div>
+            <div className="flex justify-between"><span>Profit after VAT</span><span>{money(net - cost + purchaseVat(cost, part?.purchase_vat_treatment, vatRegistered).inputVat)}</span></div>
             <div className="flex justify-between"><span>Part exchange allowance</span><span>−{money(exchangeAllowance(incoming))}</span></div>
             <div className="flex justify-between font-medium"><span>Balance due</span><span>{money(Math.max(0, gross - exchangeAllowance(incoming)))}</span></div>
           </div>

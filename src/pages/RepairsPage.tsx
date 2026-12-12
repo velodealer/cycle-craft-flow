@@ -1,3 +1,5 @@
+import { purchaseVat } from '@/lib/purchaseVat';
+import { useVatRegistered } from '@/hooks/useVatRegistered';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from '@/hooks/use-toast';
@@ -33,6 +35,7 @@ const STATUS_VARIANT: Record<string, 'default' | 'secondary' | 'destructive' | '
 };
 
 export default function RepairsPage() {
+  const { vatRegistered } = useVatRegistered();
   const { profile, hasRole } = useAuth();
   const canDecide = hasRole('admin', 'owner');
   const { bays } = useStorageBays();
@@ -136,17 +139,17 @@ export default function RepairsPage() {
     setCostBike(bike);
     setCostTotals(null);
     const [p, j] = await Promise.all([
-      supabase.from('parts').select('cost_price, quantity, bike_id, stripped_from_bike_id').eq('bike_id', bike.id),
+      supabase.from('parts').select('cost_price, quantity, purchase_vat_treatment, bike_id, stripped_from_bike_id').eq('bike_id', bike.id),
       supabase.from('jobs').select('actual_cost, estimated_cost').eq('bike_id', bike.id),
     ]);
-    const parts = (p.data || []).reduce((s: number, r: any) => s + Number(r.cost_price || 0) * Number(r.quantity ?? 1), 0);
+    const parts = (p.data || []).reduce((s: number, r: any) => s + purchaseVat(Number(r.cost_price || 0), r.purchase_vat_treatment, vatRegistered).netCost * Number(r.quantity ?? 1), 0);
     const jobs = (j.data || []).reduce((s: number, r: any) => s + Number(r.actual_cost ?? r.estimated_cost ?? 0), 0);
     const { data: stripped } = await supabase
       .from('parts')
       .select('cost_price, quantity')
       .eq('stripped_from_bike_id', bike.id)
       .is('bike_id', null);
-    const strippedValue = (stripped || []).reduce((s: number, r: any) => s + Number(r.cost_price || 0) * Number(r.quantity ?? 1), 0);
+    const strippedValue = (stripped || []).reduce((s: number, r: any) => s + purchaseVat(Number(r.cost_price || 0), r.purchase_vat_treatment, vatRegistered).netCost * Number(r.quantity ?? 1), 0);
     setCostTotals({ parts, jobs, stripped: strippedValue });
   };
 

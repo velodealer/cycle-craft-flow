@@ -1,3 +1,4 @@
+import { purchaseVat } from '../_shared/purchase-vat.ts';
 import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
 import {
   serviceClient,
@@ -242,7 +243,7 @@ Deno.serve(async (req) => {
       `Stock in journal: ${stockInDoc || '—'}`,
       `Doc number: ${stockOutDoc || '—'}`,
     ].join(' | ');
-    const purchasePrice = isPartSale ? 0 : Number(bike?.purchase_price || 0);
+    const purchasePrice = isPartSale ? 0 : purchaseVat(Number(bike?.purchase_price || 0), bike?.purchase_vat_treatment, vatRegistered).netCost;
 
     if (purchasePrice > 0) {
       lines.push({
@@ -262,7 +263,7 @@ Deno.serve(async (req) => {
     // Part sale stock-out: credits the parts stock account when mapped,
     // otherwise the main stock account.
     if (isPartSale) {
-      lines.push(...buildPartStockOutLines(Math.abs(Number(part?.cost_price || 0)), accounts, description));
+      lines.push(...buildPartStockOutLines(purchaseVat(Math.abs(Number(part?.cost_price || 0)), part?.purchase_vat_treatment, vatRegistered).netCost, accounts, description));
     }
 
     if (marginVat > 0) {

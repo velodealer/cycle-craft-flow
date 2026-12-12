@@ -10,6 +10,7 @@ import {
   type Range,
 } from '@/lib/reports';
 import type { ReportsData } from '@/hooks/useReportsData';
+import { purchaseVat } from './purchaseVat.ts';
 import { bikeVat } from '@/lib/bikeVat';
 import { isBikeInStock } from './bikeStockFilter.ts';
 
@@ -99,7 +100,7 @@ export function buildBikeRows(data: ReportsData, vatRegistered = true): BikeRow[
   return data.bikes.map((b) => {
     const parts = partsByBike.get(b.id) || [];
     const jobs = jobsByBike.get(b.id) || [];
-    const partsCost = sum(parts, (p) => Number(p.cost_price || 0) * Number(p.quantity || 1));
+    const partsCost = sum(parts, (p) => purchaseVat(Number(p.cost_price || 0), p.purchase_vat_treatment, vatRegistered).netCost * Number(p.quantity || 1));
     const labourCost = sum(jobs, (j) => Number(j.actual_cost ?? j.estimated_cost ?? 0));
     const purchaseCost = Number(b.purchase_price ?? b.purchase_cost ?? 0);
     const logisticsCost = Number(b.collection_cost || 0) + Number(b.delivery_cost || 0);
@@ -110,10 +111,10 @@ export function buildBikeRows(data: ReportsData, vatRegistered = true): BikeRow[
     const saleDate = b.sold_at || invoice?.paid_at || (isSold ? b.updated_at : null) || null;
     const revenue = Number(invoice?.gross ?? invoice?.total ?? b.sale_price ?? 0);
     const isExport = Boolean(b.is_export) || data.invoices.some((i) => i.bike_id === b.id && i.is_export && i.status !== 'cancelled' && i.type === 'sale');
-    const { outputVat, inputVat, netVat } = bikeVat({ scheme: b.finance_scheme, revenue, acquisition: purchaseCost, vatRegistered, isExport });
+    const { outputVat, inputVat, netVat } = bikeVat({ scheme: b.finance_scheme, revenue, acquisition: purchaseCost, vatRegistered, isExport, purchaseTreatment: b.purchase_vat_treatment });
     const margin = isSold ? Math.round((revenue - totalCost - netVat) * 100) / 100 : 0;
     const askingPrice = Number(b.asking_price || 0);
-    const projectedVat = bikeVat({ scheme: b.finance_scheme, revenue: askingPrice, acquisition: purchaseCost, vatRegistered, isExport });
+    const projectedVat = bikeVat({ scheme: b.finance_scheme, revenue: askingPrice, acquisition: purchaseCost, vatRegistered, isExport, purchaseTreatment: b.purchase_vat_treatment });
 
     const intakeDate = b.intake_date || b.created_at || null;
     const daysToSell = isSold && saleDate && intakeDate ? Math.max(0, daysBetween(intakeDate, new Date(saleDate))) : null;

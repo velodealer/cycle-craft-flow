@@ -1,4 +1,6 @@
 // Posts a part fitted to a bike to Xero: Dr stock / Cr parts stock (server-read cost).
+import { purchaseVat } from '../_shared/purchase-vat.ts';
+import { isVatRegistered } from '../_shared/xero.ts';
 import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
 import { serviceClient, requireUser, profileFor, getXeroAuth, xeroFetch, logXeroError } from '../_shared/xero.ts';
 import { fitPartJournalLines } from '../_shared/xero-postings.ts';
@@ -27,7 +29,7 @@ Deno.serve(async (req) => {
     const reverse = body.reverse === true;
 
     const { data: part, error } = await supabase.from('parts')
-      .select('id, business_id, bike_id, description, brand, cost_price, fit_xero_posting_id, stock_status, stripped_from_bike_id, bikes:bike_id(reference)')
+      .select('id, business_id, bike_id, description, brand, cost_price, purchase_vat_treatment, fit_xero_posting_id, stock_status, stripped_from_bike_id, bikes:bike_id(reference)')
       .eq('id', partId).maybeSingle();
     if (error) throw new Error(error.message);
     if (!part || part.business_id !== businessId) return json({ error: 'Part not found' }, 404);
@@ -46,7 +48,7 @@ Deno.serve(async (req) => {
     const auth = await getXeroAuth(supabase, businessId);
     const ref = (part as any).bikes?.reference || (part.bike_id ?? '').slice(0, 8) || 'STOCK';
     const description = `${[part.brand, part.description].filter(Boolean).join(' ')} → ${ref}`;
-    const fitLines = fitPartJournalLines(Number(part.cost_price || 0), auth.settings.accounts ?? {}, description);
+    const fitLines = fitPartJournalLines(purchaseVat(Number(part.cost_price || 0), part.purchase_vat_treatment, await isVatRegistered(supabase, part.business_id)).netCost, auth.settings.accounts ?? {}, description);
     const lines = reverse
       ? fitLines.map((l: any) => ({ ...l, LineAmount: -l.LineAmount, Description: String(l.Description ?? '').replace('Part fitted to bike', 'Part returned to stock') }))
       : fitLines;

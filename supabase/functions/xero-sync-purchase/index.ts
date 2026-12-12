@@ -1,11 +1,13 @@
 // Posts a bike's stock-in to Xero: manual journal Dr stock / Cr funding (purchase price only).
 // Part exchange: a sales credit note to the customer coded to stock (Dr stock / Cr AR),
 // allocated to the sale invoice when it is already in Xero. Stored as "CN:<id>".
+import { purchasePosting, purchaseVat } from '../_shared/purchase-vat.ts';
+import { isVatRegistered } from '../_shared/xero.ts';
 import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
 import {
   serviceClient, requireUser, profileFor, getXeroAuth, xeroFetch, findOrCreateContact, logXeroError, round2, stockInRef,
 } from '../_shared/xero.ts';
-import { purchaseJournalLines } from '../_shared/xero-postings.ts';
+
 import { assertTenantRow } from '../_shared/tenant.ts';
 import { z } from 'npm:zod@3';
 import { exchangeStockPurchase, exchangeStockAccount } from '../_shared/exchange-stock.ts';
@@ -36,13 +38,12 @@ Deno.serve(async (req) => {
     if (!bikeId) return json({ error: 'bike_id is required' }, 400);
 
     const { data: bike, error } = await supabase.from(stockTable)
-      .select(stockTable === 'parts' ? 'id, business_id, brand, description, cost_price, created_at, part_exchange_invoice_id, xero_purchase_journal_id' : 'id, business_id, reference, make, model, frame_number, purchase_price, purchase_date, acquired_via, part_exchange_invoice_id, xero_purchase_journal_id')
+      .select(stockTable === 'parts' ? 'id, business_id, brand, description, cost_price, quantity, purchase_vat_treatment, created_at, part_exchange_invoice_id, xero_purchase_journal_id, xero_purchase_vat_journal_id' : 'id, business_id, reference, make, model, frame_number, purchase_price, purchase_vat_treatment, purchase_date, acquired_via, part_exchange_invoice_id, xero_purchase_journal_id, xero_purchase_vat_journal_id')
       .eq('id', bikeId).maybeSingle();
     if (error) throw new Error(error.message);
     if (!bike || (bike as any).business_id !== businessId) return json({ error: 'Bike not found' }, 404);
     const b = exchangeStockPurchase(bike, stockTable);
-    if (stockTable === 'parts' && !b.part_exchange_invoice_id) return json({ error: 'Only incoming part-exchange parts use this stock posting' }, 400);
-    if (stockTable === 'parts' && b.xero_purchase_journal_id) return json({ ok: true, skipped: 'Stock posting already recorded', journal_id: b.xero_purchase_journal_id });
+    if (stockTable === 'parts' && b.xero_purchase_journal_id && (b.purchase_vat_treatment !== 'standard_20' || !b.part_exchange_invoice_id || b.xero_purchase_vat_journal_id)) return json({ ok: true, skipped: 'Stock posting already recorded', journal_id: b.xero_purchase_journal_id });
 
     // Only dealerships that connected Xero post to it.
     const { data: integ, error: iErr } = await supabase.from('integrations').select('is_active')
@@ -50,7 +51,8 @@ Deno.serve(async (req) => {
     if (iErr) throw new Error(iErr.message);
     if (!integ?.is_active) return json({ ok: true, skipped: 'Xero is not connected' });
 
-    const amount = round2(Number(b.purchase_price || 0));
+    const registered = await isVatRegistered(supabase, businessId);
+    const amount = round2(Number(b.purchase_price || 0) * (stockTable === 'parts' ? Number(b.quantity ?? 1) : 1));
     if (!(amount > 0)) {
       if (stockTable === 'bikes') await supabase.from('bikes').update({ xero_purchase_sync_status: 'skipped', xero_purchase_sync_error: null }).eq('id', bikeId);
       return json({ ok: true, skipped: 'No purchase price to post' });
@@ -59,6 +61,7 @@ Deno.serve(async (req) => {
     const auth = await getXeroAuth(supabase, businessId);
     const call = (p: string, init?: RequestInit) => xeroFetch(auth, p, init);
     const accounts = auth.settings.accounts ?? {};
+    const purchaseDebits = purchasePosting(amount, b.purchase_vat_treatment, registered, exchangeStockAccount(stockTable, accounts), accounts.vat);
     const reference = b.reference || b.id;
     const label = `${stockTable === 'parts' ? 'Part' : 'Bike'} purchase ${reference} — ${[b.make, b.model].filter(Boolean).join(' ')}`;
     const date = (b.purchase_date || new Date().toISOString()).slice(0, 10);
@@ -90,6 +93,16 @@ Deno.serve(async (req) => {
       const id = res?.CreditNotes?.[0]?.CreditNoteID;
       if (!id) throw new Error('Xero did not return the credit note');
       recorded = `CN:${id}`;
+      const { error: creditRecordError } = await supabase.from(stockTable).update({ xero_purchase_journal_id: recorded }).eq('id', bikeId);
+      if (creditRecordError) return json({ error: 'Credit note posted but could not be recorded. Do not retry.', posted: true }, 500);
+      const inputVat = purchaseVat(amount, b.purchase_vat_treatment, registered).inputVat;
+      if (inputVat > 0 && !b.xero_purchase_vat_journal_id) {
+        const adj = await call('/ManualJournals', { method: 'POST', body: JSON.stringify({ ManualJournals: [{ Narration: `Purchase VAT reclaim — ${reference}`, Date: date, Status: 'POSTED', JournalLines: [{ LineAmount: inputVat, AccountCode: accounts.vat, Description: 'Purchase VAT reclaimed', TaxType: 'NONE' }, { LineAmount: -inputVat, AccountCode: exchangeStockAccount(stockTable, accounts), Description: 'VAT removed from gross stock cost', TaxType: 'NONE' }] }] }) });
+        const adjustmentId = adj?.ManualJournals?.[0]?.ManualJournalID;
+        if (!adjustmentId) throw new Error('Xero did not return the purchase VAT adjustment');
+        const { error: adjustmentError } = await supabase.from(stockTable).update({ xero_purchase_vat_journal_id: adjustmentId }).eq('id', bikeId);
+        if (adjustmentError) return json({ error: 'VAT adjustment posted but could not be recorded. Do not retry.', posted: true }, 500);
+      }
       const xInv = (inv as any)?.xero_invoice_id;
       if (xInv && !existing) {
         await call(`/CreditNotes/${id}/Allocations`, {
@@ -98,11 +111,12 @@ Deno.serve(async (req) => {
         }).catch((e) => console.warn('Xero credit allocation failed:', (e as Error).message));
       }
     } else {
+      if (!accounts.purchase_funding) throw new Error('Choose a purchase funding account before posting');
       const mj: Record<string, unknown> = {
         Narration: `${label} | ${stockInRef(reference)} | Frame ${b.frame_number || '—'}`.slice(0, 4000),
         Date: date,
         Status: 'POSTED',
-        JournalLines: purchaseJournalLines(amount, accounts, label),
+        JournalLines: [...purchaseDebits.map(line => ({ LineAmount: line.amount, AccountCode: line.account, Description: label, TaxType: 'NONE' })), { LineAmount: -amount, AccountCode: accounts.purchase_funding, Description: label, TaxType: 'NONE' }],
       };
       if (existing && !existing.startsWith('CN:')) mj.ManualJournalID = existing;
       const res = await call('/ManualJournals', { method: 'POST', body: JSON.stringify({ ManualJournals: [mj] }) });

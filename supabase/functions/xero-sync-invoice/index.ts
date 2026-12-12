@@ -2,6 +2,7 @@
 // manual journal (Dr COGS / Cr stock at cost, plus margin VAT Dr sales / Cr VAT).
 // Part sales use the same VAT treatment as bike sales; the stock-out credits the
 // parts stock account when mapped, otherwise the main stock account.
+import { purchaseVat } from '../_shared/purchase-vat.ts';
 import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
 import {
   serviceClient, requireUser, profileFor, getXeroAuth, xeroFetch, findOrCreateContact, isVatRegistered,
@@ -92,7 +93,7 @@ Deno.serve(async (req) => {
       const cost = round2(Math.abs(Number(part?.cost_price || 0)));
       isMargin = vatRegistered && inv.finance_scheme === 'margin_scheme';
       mVat = isMargin ? marginVat(gross, cost) : 0;
-      journalLines = partSaleJournalLines(cost, mVat, accounts, description || 'part');
+      journalLines = partSaleJournalLines(purchaseVat(cost, part?.purchase_vat_treatment, vatRegistered).netCost, mVat, accounts, description || 'part');
       narration = `Stock out / part sale | Invoice ${inv.invoice_number}`.slice(0, 4000);
       xeroReference = ref;
       if (!customer?.name) customer = { name: inv.customer_name || 'Part sales' };
@@ -110,7 +111,7 @@ Deno.serve(async (req) => {
       mVat = isMargin ? marginVat(gross, purchase) : 0;
       description = `${[bike.make, bike.model].filter(Boolean).join(' ')} (${bike.reference || ''})`.trim();
       ref = bike.reference || bike.id || '';
-      journalLines = saleJournalLines(purchase, mVat, accounts, description || 'bike');
+      journalLines = saleJournalLines(purchaseVat(purchase, bike?.purchase_vat_treatment, vatRegistered).netCost, mVat, accounts, description || 'bike');
       narration = `Stock out / sale of ${description || 'bike'} | Invoice ${inv.invoice_number} | ${stockInRef(ref) ?? ''} | ${stockOutRef(ref) ?? ''}`.slice(0, 4000);
       xeroReference = `${ref} · ${stockOutRef(ref) ?? ''}`.slice(0, 255);
     }

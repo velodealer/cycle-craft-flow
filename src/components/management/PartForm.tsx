@@ -12,6 +12,8 @@ import { supabase } from '@/integrations/supabase/client';
 import { toast } from '@/hooks/use-toast';
 import { useStorageBays } from '@/hooks/useStorageBays';
 import { partFormValues } from '@/lib/partFormValues';
+import PurchaseVatFields from './PurchaseVatFields';
+
 
 const partSchema = z.object({
   type: z.enum(['secondhand_bought', 'secondhand_stripped', 'new_resale', 'new_fitted']),
@@ -21,6 +23,8 @@ const partSchema = z.object({
   ebay_item_id: z.string().trim().regex(/^\d*$/, 'Numbers only').optional().transform((v) => v || null),
   cost_price: z.number().optional(),
   sale_price: z.number().optional(),
+  purchase_vat_treatment: z.enum(['standard_20', 'margin_scheme', 'no_vat']).nullable().optional(),
+  finance_scheme: z.enum(['vat_qualifying', 'margin_scheme', 'commercial_vat']).nullable().optional(),
   quantity: z.number().min(1, 'Quantity must be at least 1'),
   stock_status: z.enum(['in_stock', 'reserved', 'sold', 'damaged']),
   bike_id: z.string().optional(),
@@ -49,6 +53,8 @@ export default function PartForm({ part, onSuccess, onCancel }: PartFormProps) {
       ebay_item_id: part?.ebay_item_id || '',
       cost_price: part?.cost_price || undefined,
       sale_price: part?.sale_price || undefined,
+      purchase_vat_treatment: part?.purchase_vat_treatment ?? null,
+      finance_scheme: part?.finance_scheme ?? null,
       quantity: part?.quantity || 1,
       stock_status: part?.stock_status || 'in_stock',
       bike_id: part?.bike_id || '',
@@ -80,6 +86,8 @@ export default function PartForm({ part, onSuccess, onCancel }: PartFormProps) {
   const onSubmit = async (values: z.infer<typeof partSchema>) => {
     setSubmitting(true);
     try {
+      if (!part && !values.purchase_vat_treatment) throw new Error('Choose the purchase VAT treatment');
+      let savedId = part?.id;
       if (part) {
         const { error } = await supabase
           .from('parts')
@@ -88,13 +96,18 @@ export default function PartForm({ part, onSuccess, onCancel }: PartFormProps) {
         if (error) throw error;
         toast({ title: 'Part updated successfully' });
       } else {
-        const { error } = await supabase
+        const { data, error } = await supabase
           .from('parts')
-          .insert(partFormValues(values) as any);
+          .insert(partFormValues(values) as any).select('id').single();
+        savedId = data?.id;
         if (error) throw error;
         toast({ title: 'Part created successfully' });
       }
       
+      if (savedId && !part && values.type !== 'secondhand_stripped') for (const service of ['quickbooks', 'xero']) {
+        const { data, error } = await supabase.functions.invoke(`${service}-sync-purchase`, { body: { part_id: savedId } });
+        if (error || data?.error) toast({ title: 'Part saved; accounting needs retry', description: `${service}: ${data?.error || error?.message}`, variant: 'destructive' });
+      }
       onSuccess();
     } catch (error: any) {
       toast({
@@ -246,6 +259,7 @@ export default function PartForm({ part, onSuccess, onCancel }: PartFormProps) {
                 )}
               />
 
+              <PurchaseVatFields value={form.watch('purchase_vat_treatment')} gross={Number(form.watch('cost_price') || 0)} disabled={!!part?.quickbooks_purchase_journal_id || !!part?.xero_purchase_journal_id} onChange={value => { form.setValue('purchase_vat_treatment', value); form.setValue('finance_scheme', value === 'margin_scheme' ? 'margin_scheme' : 'vat_qualifying'); }} />
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <FormField
                   control={form.control}

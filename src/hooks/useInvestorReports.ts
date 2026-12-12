@@ -1,3 +1,4 @@
+import { purchaseVat } from '@/lib/purchaseVat';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { fetchAllRows } from '@/lib/fetchAll';
@@ -25,7 +26,7 @@ export interface InvestorReport extends InvestorSummary {
   openingBalance: number | null;
 }
 
-const BIKE_SELECT = 'id, investor_id, reference, make, model, year, status, sold_at, purchase_price, purchase_cost, asking_price, sale_price, collection_cost, delivery_cost, profit_share_pct, finance_scheme, is_export, intake_date, photos, listing_photos';
+const BIKE_SELECT = 'id, investor_id, reference, make, model, year, status, sold_at, purchase_price, purchase_cost, asking_price, sale_price, collection_cost, delivery_cost, profit_share_pct, finance_scheme, purchase_vat_treatment, is_export, intake_date, photos, listing_photos';
 
 export function useInvestorReports() {
   const { businessId, hasRole } = useAuth();
@@ -59,9 +60,9 @@ export function useInvestorReports() {
           .select('bike_id, actual_cost, estimated_cost')
           .not('bike_id', 'is', null)
           .range(from, to)),
-        fetchAllRows<{ bike_id: string | null; cost_price: number | null; quantity: number | null }>((from, to) => supabase
+        fetchAllRows<{ bike_id: string | null; cost_price: number | null; quantity: number | null; purchase_vat_treatment?: string | null }>((from, to) => supabase
           .from('parts')
-          .select('bike_id, cost_price, quantity')
+          .select('bike_id, cost_price, quantity, purchase_vat_treatment')
           .not('bike_id', 'is', null)
           .range(from, to)),
       ]);
@@ -76,7 +77,7 @@ export function useInvestorReports() {
       for (const part of parts) {
         if (!part.bike_id) continue;
         const costs = costsByBike[part.bike_id] ?? { partsCost: 0, jobsCost: 0 };
-        costs.partsCost += Number(part.cost_price ?? 0) * Number(part.quantity ?? 1);
+        costs.partsCost += purchaseVat(Number(part.cost_price ?? 0), part.purchase_vat_treatment, vatRegistered).netCost * Number(part.quantity ?? 1);
         costsByBike[part.bike_id] = costs;
       }
 

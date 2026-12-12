@@ -44,3 +44,4 @@ export const courierRecoveryPrivacy = {
   erasure: 'existing dealership export and erasure rules; retain only while needed for fulfilment and claim obligations',
   processor: 'Cycle Courier Co through the existing dealership connection',
 } as const;
+export const purchaseVatPrivacy = { tables: ['parts', 'bikes'], fields: ['purchase_vat_treatment'], purpose: 'Tax and acquisition records', lawfulBases: ['legal obligation', 'contract'], erasure: 'existing accounting retention; no new identity data' } as const;

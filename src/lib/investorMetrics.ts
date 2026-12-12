@@ -19,6 +19,7 @@ export interface InvestorMetricBike {
   delivery_cost: number | null;
   profit_share_pct: number | null;
   finance_scheme: string | null;
+  purchase_vat_treatment?: string | null;
   is_export: boolean | null;
   intake_date: string | null;
   photos?: string[] | null;
@@ -58,6 +59,7 @@ export function investorBikeMetrics(
   const grossProfit = money(revenue - totalCost);
   const vat = bikeVat({
     scheme: bike.finance_scheme,
+    purchaseTreatment: bike.purchase_vat_treatment,
     revenue,
     acquisition,
     vatRegistered,

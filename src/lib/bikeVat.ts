@@ -5,6 +5,7 @@ export interface BikeVatInput {
   acquisition: number;  // purchase price, VAT inclusive for standard-VAT schemes
   vatRegistered: boolean;
   isExport: boolean;
+  purchaseTreatment?: string | null;
 }
 
 export interface BikeVatResult {
@@ -24,11 +25,11 @@ export function quoteVatForBike(vatScheme: string | null | undefined) {
     : { is_export: false };
 }
 
-export function bikeVat({ scheme, revenue, acquisition, vatRegistered, isExport }: BikeVatInput): BikeVatResult {
+export function bikeVat({ scheme, revenue, acquisition, vatRegistered, isExport, purchaseTreatment }: BikeVatInput): BikeVatResult {
   const isMargin = vatRegistered && !isExport && scheme === 'margin_scheme';
   const isStandardVat = vatRegistered && !isExport && (scheme === 'vat_qualifying' || scheme === 'commercial_vat');
   const outputVat = isMargin ? r2(Math.max(0, revenue - acquisition) / 6) : isStandardVat ? r2(revenue / 6) : 0;
-  const reclaimPurchaseVat = vatRegistered && (scheme === 'vat_qualifying' || scheme === 'commercial_vat');
+  const reclaimPurchaseVat = vatRegistered && (purchaseTreatment != null ? purchaseTreatment === 'standard_20' : (scheme === 'vat_qualifying' || scheme === 'commercial_vat'));
   const inputVat = reclaimPurchaseVat ? r2(acquisition / 6) : 0;
   return { isMargin, isStandardVat, outputVat, inputVat, netVat: r2(outputVat - inputVat) };
 }

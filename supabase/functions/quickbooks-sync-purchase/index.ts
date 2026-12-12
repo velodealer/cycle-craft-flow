@@ -1,3 +1,5 @@
+import { purchasePosting, purchaseVat } from '../_shared/purchase-vat.ts';
+import { isVatRegistered } from '../_shared/xero.ts';
 import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
 import {
   serviceClient,
@@ -48,16 +50,19 @@ Deno.serve(async (req) => {
 
     const { data: row, error: bikeError } = await supabase
       .from(stockTable)
-      .select(stockTable === 'parts' ? 'id, business_id, brand, description, cost_price, created_at, part_exchange_invoice_id, quickbooks_purchase_journal_id' : 'id, business_id, reference, make, model, frame_number, intake_date, purchase_price, purchase_date, acquired_via, part_exchange_invoice_id, quickbooks_purchase_journal_id')
+      .select(stockTable === 'parts' ? 'id, business_id, brand, description, cost_price, quantity, purchase_vat_treatment, created_at, part_exchange_invoice_id, quickbooks_purchase_journal_id' : 'id, business_id, reference, make, model, frame_number, intake_date, purchase_price, purchase_vat_treatment, purchase_date, acquired_via, part_exchange_invoice_id, quickbooks_purchase_journal_id')
       .eq('id', bikeId)
       .maybeSingle();
     if (bikeError) throw new Error(bikeError.message);
     if (!row) return json({ error: 'Stock item not found' }, 404);
     const bike = exchangeStockPurchase(row, stockTable);
-    if (stockTable === 'parts' && !bike.part_exchange_invoice_id) return json({ error: 'Only incoming part-exchange parts use this stock posting' }, 400);
     if (stockTable === 'parts' && bike.quickbooks_purchase_journal_id) return json({ ok: true, skipped: 'Stock posting already recorded', journal_id: bike.quickbooks_purchase_journal_id });
 
-    const amount = Number(bike.purchase_price || 0);
+    const { data: connection, error: connectionError } = await supabase.from('integrations').select('is_active').eq('name', 'quickbooks').eq('business_id', bike.business_id).maybeSingle();
+    if (connectionError) throw new Error(connectionError.message);
+    if (!connection?.is_active) return json({ ok: true, skipped: 'QuickBooks is not connected' });
+    const registered = await isVatRegistered(supabase, bike.business_id);
+    const amount = Number(bike.purchase_price || 0) * (stockTable === 'parts' ? Number(bike.quantity ?? 1) : 1);
     if (!(amount > 0)) {
       if (stockTable === 'bikes') await supabase.from('bikes')
         .update({ purchase_sync_status: 'skipped', purchase_sync_error: null })
@@ -129,12 +134,7 @@ Deno.serve(async (req) => {
       TxnDate: (bike.purchase_date || new Date().toISOString()).slice(0, 10),
       PrivateNote: note,
       Line: [
-        {
-          Description: label,
-          Amount: amount,
-          DetailType: 'JournalEntryLineDetail',
-          JournalEntryLineDetail: { PostingType: 'Debit', AccountRef: { value: exchangeStockAccount(stockTable, accounts) } },
-        },
+        ...purchasePosting(amount, bike.purchase_vat_treatment, registered, exchangeStockAccount(stockTable, accounts), accounts.vat).map(line => ({ Description: label, Amount: line.amount, DetailType: 'JournalEntryLineDetail', JournalEntryLineDetail: { PostingType: 'Debit', AccountRef: { value: line.account } } })),
         {
           Description: isPartExchange
             ? `Part exchange allowance settled against invoice ${partExInvoiceNumber || ''} — ${label}`.trim()

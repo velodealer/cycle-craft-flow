@@ -75,7 +75,7 @@ async function handlePartsPaid(supabase: Client, order: any) {
     if (!li?.variant_id) continue;
     const gid = `gid://shopify/ProductVariant/${li.variant_id}`;
     const { data: part, error } = await supabase.from('parts')
-      .select('id, business_id, brand, description, type, cost_price, stock_status')
+      .select('id, business_id, brand, description, type, cost_price, purchase_vat_treatment, finance_scheme, stock_status')
       .eq('shopify_variant_id', gid).maybeSingle();
     if (error) { console.error('Part lookup failed:', error.message); continue; }
     if (!part || (part as any).stock_status === 'sold') continue;

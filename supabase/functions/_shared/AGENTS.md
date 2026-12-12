@@ -13,3 +13,5 @@
 - Pass the invoice business ID through QuickBooks authentication, settings refresh and invoice reads so automatic updates cannot use another dealership's connection.
 - Fault decisions live once in fault-decision.ts, used by staff (inspectabike-decision) and token-scoped consignors (consignor-portal decide), so both create identical workshop work.
 - Consignor spec edits are suggestions in service-role-only consignor_spec_submissions; only staff applying them (link_bike_components) changes bike parts, so a consignor can never alter live listings directly.
+
+- Purchase VAT amounts live in purchase-vat.ts: costs/allowances stay gross, explicit standard-VAT purchases reclaim only for registered dealers, and missing treatment never invents reclaim. Journals release net stock cost; Xero swap credit notes settle the full allowance with a separately recorded VAT adjustment that reversal voids too.

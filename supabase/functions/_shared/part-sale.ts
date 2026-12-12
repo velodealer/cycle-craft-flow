@@ -1,5 +1,7 @@
 // Records a part sold on a marketplace: invoice, part marked sold, accounting sync,
 // delisted from every other channel, dealer emailed. Never throws.
+import { partVat } from './purchase-vat.ts';
+import { isVatRegistered } from './xero.ts';
 import { sendNotification } from './email.ts';
 import { logSystemError } from './system-error.ts';
 import { delistPartEverywhere } from './part-listing.ts';
@@ -33,10 +35,10 @@ export async function recordPartSale(supabase: any, businessId: string, part: an
   try {
     const { data: num, error: nErr } = await supabase.rpc('next_invoice_number', { _business_id: businessId });
     if (nErr) throw new Error(nErr.message);
-    const secondhand = String(part.type ?? '').startsWith('secondhand');
-    const scheme = secondhand ? 'margin_scheme' : 'vat_qualifying';
-    const cost = Math.abs(Number(part.cost_price ?? 0));
-    const vat = secondhand ? Math.max(0, total - cost) * 20 / 120 : total * 20 / 120;
+    const registered = await isVatRegistered(supabase, businessId);
+    const amounts = partVat(part, total, registered);
+    const scheme = amounts.saleScheme;
+    const vat = amounts.outputVat;
     const when = sale.date ?? new Date().toISOString();
     const { data: inv, error: iErr } = await supabase.from('invoices').insert({
       business_id: businessId,
@@ -47,7 +49,7 @@ export async function recordPartSale(supabase: any, businessId: string, part: an
       gross: Number(total.toFixed(2)),
       sale_gross: Number(total.toFixed(2)),
       net: Number((total - vat).toFixed(2)),
-      vat_rate: 20,
+      vat_rate: registered && scheme !== 'margin_scheme' ? 20 : 0,
       finance_scheme: scheme,
       customer_name: sale.buyer,
       status: 'paid',

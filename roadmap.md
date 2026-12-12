@@ -1,5 +1,11 @@
 # Roadmap — production readiness
 
+## Purchase VAT treatment
+- [x] Record VAT-inclusive purchase and exchange treatments with reclaim/net-cost previews and resale safeguards
+- [x] Carry recorded purchase VAT into bike/report/investor profit and stock-in, stock-out, fit, marketplace and reversal paths
+- [ ] Run VAT-rule and rollback transaction tests; check desktop/phone purchases, exchanges and sales
+- [ ] Verify real QuickBooks/Xero VAT postings (requires an authorised accounting session; no real sales are placed during tests)
+
 ## Bike list thumbnails
 - [x] Load Listing Photos in bike, logistics and workshop lists; use the shared thumbnail fallback in Listings and investor bike lists
 - [x] Simulated desktop/phone checks passed on Bikes, Listings, Intake, Cleaning, Inspection, Jobs, Repairs, Logistics, Photos, investor reports, allocation and investor home; global search priority also verified

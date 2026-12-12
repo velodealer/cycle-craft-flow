@@ -456,6 +456,7 @@ export type Database = {
           purchase_price_from_components: boolean
           purchase_sync_error: string | null
           purchase_sync_status: string
+          purchase_vat_treatment: string | null
           quickbooks_purchase_journal_id: string | null
           reference: string | null
           sale_price: number | null
@@ -476,6 +477,7 @@ export type Database = {
           xero_purchase_journal_id: string | null
           xero_purchase_sync_error: string | null
           xero_purchase_sync_status: string | null
+          xero_purchase_vat_journal_id: string | null
           year: number | null
         }
         ComputedFields: never
@@ -535,6 +537,7 @@ export type Database = {
           purchase_price_from_components?: boolean
           purchase_sync_error?: string | null
           purchase_sync_status?: string
+          purchase_vat_treatment?: string | null
           quickbooks_purchase_journal_id?: string | null
           reference?: string | null
           sale_price?: number | null
@@ -555,6 +558,7 @@ export type Database = {
           xero_purchase_journal_id?: string | null
           xero_purchase_sync_error?: string | null
           xero_purchase_sync_status?: string | null
+          xero_purchase_vat_journal_id?: string | null
           year?: number | null
         }
         Update: {
@@ -613,6 +617,7 @@ export type Database = {
           purchase_price_from_components?: boolean
           purchase_sync_error?: string | null
           purchase_sync_status?: string
+          purchase_vat_treatment?: string | null
           quickbooks_purchase_journal_id?: string | null
           reference?: string | null
           sale_price?: number | null
@@ -633,6 +638,7 @@ export type Database = {
           xero_purchase_journal_id?: string | null
           xero_purchase_sync_error?: string | null
           xero_purchase_sync_status?: string | null
+          xero_purchase_vat_journal_id?: string | null
           year?: number | null
         }
         Relationships: [
@@ -2641,6 +2647,7 @@ export type Database = {
           ebay_listing_url: string | null
           ebay_offer_id: string | null
           ebay_sku: string | null
+          finance_scheme: Database["public"]["Enums"]["finance_scheme"] | null
           fit_qb_posting_id: string | null
           fit_qb_sync_error: string | null
           fit_qb_sync_status: string | null
@@ -2655,6 +2662,7 @@ export type Database = {
           listing_title: string | null
           part_exchange_invoice_id: string | null
           part_number: string | null
+          purchase_vat_treatment: string | null
           quantity: number
           quickbooks_purchase_journal_id: string | null
           sale_price: number | null
@@ -2670,6 +2678,7 @@ export type Database = {
           type: Database["public"]["Enums"]["part_type"]
           updated_at: string
           xero_purchase_journal_id: string | null
+          xero_purchase_vat_journal_id: string | null
         }
         ComputedFields: never
         Insert: {
@@ -2687,6 +2696,7 @@ export type Database = {
           ebay_listing_url?: string | null
           ebay_offer_id?: string | null
           ebay_sku?: string | null
+          finance_scheme?: Database["public"]["Enums"]["finance_scheme"] | null
           fit_qb_posting_id?: string | null
           fit_qb_sync_error?: string | null
           fit_qb_sync_status?: string | null
@@ -2701,6 +2711,7 @@ export type Database = {
           listing_title?: string | null
           part_exchange_invoice_id?: string | null
           part_number?: string | null
+          purchase_vat_treatment?: string | null
           quantity?: number
           quickbooks_purchase_journal_id?: string | null
           sale_price?: number | null
@@ -2716,6 +2727,7 @@ export type Database = {
           type: Database["public"]["Enums"]["part_type"]
           updated_at?: string
           xero_purchase_journal_id?: string | null
+          xero_purchase_vat_journal_id?: string | null
         }
         Update: {
           bike_id?: string | null
@@ -2732,6 +2744,7 @@ export type Database = {
           ebay_listing_url?: string | null
           ebay_offer_id?: string | null
           ebay_sku?: string | null
+          finance_scheme?: Database["public"]["Enums"]["finance_scheme"] | null
           fit_qb_posting_id?: string | null
           fit_qb_sync_error?: string | null
           fit_qb_sync_status?: string | null
@@ -2746,6 +2759,7 @@ export type Database = {
           listing_title?: string | null
           part_exchange_invoice_id?: string | null
           part_number?: string | null
+          purchase_vat_treatment?: string | null
           quantity?: number
           quickbooks_purchase_journal_id?: string | null
           sale_price?: number | null
@@ -2761,6 +2775,7 @@ export type Database = {
           type?: Database["public"]["Enums"]["part_type"]
           updated_at?: string
           xero_purchase_journal_id?: string | null
+          xero_purchase_vat_journal_id?: string | null
         }
         Relationships: [
           {
@@ -4299,6 +4314,7 @@ export type Database = {
           purchase_price_from_components: boolean
           purchase_sync_error: string | null
           purchase_sync_status: string
+          purchase_vat_treatment: string | null
           quickbooks_purchase_journal_id: string | null
           reference: string | null
           sale_price: number | null
@@ -4319,6 +4335,7 @@ export type Database = {
           xero_purchase_journal_id: string | null
           xero_purchase_sync_error: string | null
           xero_purchase_sync_status: string | null
+          xero_purchase_vat_journal_id: string | null
           year: number | null
         }
         SetofOptions: {

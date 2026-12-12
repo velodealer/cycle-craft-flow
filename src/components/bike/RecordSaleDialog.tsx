@@ -19,6 +19,7 @@ import { emailInvoice, invoicePath } from '@/lib/invoiceEmail';
 import { useVatRegistered } from '@/hooks/useVatRegistered';
 import SpokesLookup from '@/components/management/SpokesLookup';
 import { addressLines, parseCustomerAddress } from '@/lib/customerAddress';
+import PurchaseVatFields from '@/components/management/PurchaseVatFields';
 import { partExchangeAutofill, partExchangeCatalogFields } from '@/lib/partExchangeSpokes';
 import { BIKE_TYPES } from '@/lib/bikeSpec';
 import IncomingExchangeItems from '@/components/management/IncomingExchangeItems';
@@ -56,11 +57,11 @@ const NEW_CUSTOMER = '__new__';
 
 const emptyPartExchange = (): PartExchangeEntry => ({
   make: '', model: '', year: '', frame_number: '', size: '', colour: '', bike_type: '', value: '',
-  finance_scheme: 'margin_scheme', bikeId: null, spokesFill: null,
+  finance_scheme: 'margin_scheme', purchase_vat_treatment: 'margin_scheme', bikeId: null, spokesFill: null,
 });
 interface PartExchangeEntry {
   make: string; model: string; year: string; frame_number: string; size: string; colour: string;
-  bike_type: string; value: string; finance_scheme: 'margin_scheme' | 'vat_qualifying'; bikeId: string | null;
+  bike_type: string; value: string; finance_scheme: 'margin_scheme' | 'vat_qualifying'; purchase_vat_treatment?: 'standard_20' | 'margin_scheme' | 'no_vat'; bikeId: string | null;
   spokesFill: { raw: { id?: string | null }; mapped: MappedBike; size: string | null } | null;
 }
 
@@ -389,7 +390,7 @@ export default function RecordSaleDialog({ isOpen, onClose, bike, onSuccess, pre
             bike: entry.bikeId ? null : {
               make: entry.make.trim(), model: entry.model.trim(), year: entry.year,
               frame_number: entry.frame_number.trim(), size: entry.size.trim(), colour: entry.colour.trim(),
-              bike_type: entry.bike_type, finance_scheme: entry.finance_scheme,
+              bike_type: entry.bike_type, finance_scheme: entry.finance_scheme, purchase_vat_treatment: entry.purchase_vat_treatment ?? (entry.finance_scheme === 'vat_qualifying' ? 'standard_20' : 'margin_scheme'),
               ...(entry.spokesFill ? partExchangeCatalogFields(entry.spokesFill.raw, entry.spokesFill.mapped, entry.spokesFill.size) : {}),
             },
           })) : [],
@@ -705,21 +706,7 @@ export default function RecordSaleDialog({ isOpen, onClose, bike, onSuccess, pre
                 />
               </div>
               <div className="space-y-1.5 sm:col-span-2">
-                {vatRegistered && <>
-                <Label>VAT scheme for the incoming bike</Label>
-                <Select
-                  value={partEx.finance_scheme}
-                  onValueChange={(value) => setPartEx({ ...partEx, finance_scheme: value as typeof partEx.finance_scheme })}
-                >
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="margin_scheme">Margin scheme</SelectItem>
-                    <SelectItem value="vat_qualifying">VAT qualifying</SelectItem>
-                  </SelectContent>
-                </Select>
-                </>}
+                <PurchaseVatFields value={partEx.purchase_vat_treatment ?? (partEx.finance_scheme === 'vat_qualifying' ? 'standard_20' : 'margin_scheme')} gross={Number(partEx.value) || 0} label="Purchase VAT for incoming bike" onChange={value => setPartEx({ ...partEx, purchase_vat_treatment: value, finance_scheme: value === 'margin_scheme' ? 'margin_scheme' : 'vat_qualifying' })} />
                 <p className="text-xs text-muted-foreground">
                   Each incoming bike is created at intake status with its own allowance as its purchase price.
                 </p>

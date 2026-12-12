@@ -6,8 +6,9 @@ export interface IncomingExchangeItem {
   make: string;
   model: string;
   value: string;
+  purchase_vat_treatment?: 'standard_20' | 'margin_scheme' | 'no_vat';
 }
-export const emptyExchangeItem = (kind: IncomingExchangeItem['kind']): IncomingExchangeItem => ({ kind, brand: '', description: '', part_number: '', make: '', model: '', value: '' });
+export const emptyExchangeItem = (kind: IncomingExchangeItem['kind']): IncomingExchangeItem => ({ kind, brand: '', description: '', part_number: '', make: '', model: '', value: '', purchase_vat_treatment: 'margin_scheme' });
 export function exchangeItemError(items: readonly IncomingExchangeItem[], otherAllowances: readonly string[], salePrice: number): string | null {
   if (items.some((item) => item.kind === 'part' ? !item.description.trim() : !item.make.trim() || !item.model.trim())) return 'Enter a description for each incoming part and a make and model for each incoming bike';
   const values = [...items.map((item) => item.value), ...otherAllowances];
@@ -18,7 +19,7 @@ export function exchangeItemError(items: readonly IncomingExchangeItem[], otherA
 export const exchangeAllowance = (items: readonly IncomingExchangeItem[]) => items.reduce((sum, item) => sum + Math.round((Number(item.value) || 0) * 100), 0) / 100;
 export function exchangePayload(items: readonly IncomingExchangeItem[]) {
   return {
-    parts: items.filter((item) => item.kind === 'part').map((item) => ({ description: item.description.trim(), brand: item.brand.trim(), part_number: item.part_number.trim(), value: Number(Number(item.value).toFixed(2)) })),
-    bikes: items.filter((item) => item.kind === 'bike').map((item) => ({ value: Number(Number(item.value).toFixed(2)), bike: { make: item.make.trim(), model: item.model.trim(), finance_scheme: 'margin_scheme' } })),
+    parts: items.filter((item) => item.kind === 'part').map((item) => ({ description: item.description.trim(), brand: item.brand.trim(), part_number: item.part_number.trim(), value: Number(Number(item.value).toFixed(2)), purchase_vat_treatment: item.purchase_vat_treatment ?? 'margin_scheme' })),
+    bikes: items.filter((item) => item.kind === 'bike').map((item) => ({ value: Number(Number(item.value).toFixed(2)), bike: { make: item.make.trim(), model: item.model.trim(), finance_scheme: item.purchase_vat_treatment === 'margin_scheme' || !item.purchase_vat_treatment ? 'margin_scheme' : 'vat_qualifying', purchase_vat_treatment: item.purchase_vat_treatment ?? 'margin_scheme' } })),
   };
 }

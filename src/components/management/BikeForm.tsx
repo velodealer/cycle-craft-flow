@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import PurchaseVatFields from './PurchaseVatFields';
 import { hidesFinancials } from '@/lib/staffRoles';
 import { bookingFailure } from '@/lib/bookingError';
 import { useForm } from 'react-hook-form';
@@ -58,6 +59,7 @@ const bikeSchema = z.object({
   investor_id: z.string().uuid().optional(),
   profit_share_pct: z.number().min(0).max(100).optional(),
   purchase_cost: z.number().optional(),
+  purchase_vat_treatment: z.enum(['standard_20', 'margin_scheme', 'no_vat']).nullable().optional(),
   
   purchase_price: z.number().optional(),
   asking_price: z.number().optional(),
@@ -185,6 +187,7 @@ export default function BikeForm({ bike, onSuccess, onCancel }: BikeFormProps) {
       investor_id: bike?.investor_id || undefined,
       profit_share_pct: bike?.profit_share_pct ?? undefined,
       purchase_cost: bike?.purchase_cost ?? undefined,
+      purchase_vat_treatment: bike?.purchase_vat_treatment ?? null,
       
       purchase_price: bike?.purchase_price || undefined,
       asking_price: bike?.asking_price || undefined,
@@ -754,6 +757,7 @@ export default function BikeForm({ bike, onSuccess, onCancel }: BikeFormProps) {
               <CardTitle>Pricing & Finance</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
+              <PurchaseVatFields value={form.watch('purchase_vat_treatment')} gross={Number(form.watch('purchase_price') || 0)} disabled={!!bike?.quickbooks_purchase_journal_id || !!bike?.xero_purchase_journal_id || form.watch('source') === 'customer_consignment'} onChange={value => { form.setValue('purchase_vat_treatment', value); if (value === 'standard_20') form.setValue('finance_scheme', 'vat_qualifying'); }} />
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <FormField
                   control={form.control}

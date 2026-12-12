@@ -44,6 +44,8 @@ import { supabase } from '@/integrations/supabase/client';
 import BikeCostsSection from './BikeCostsSection';
 import BikeCostBreakdown from './BikeCostBreakdown';
 import BikeSpecificationSection from './BikeSpecificationSection';
+import { purchaseVat } from '@/lib/purchaseVat';
+import PurchaseVatFields from '@/components/management/PurchaseVatFields';
 import ConsignmentPanel from './ConsignmentPanel';
 import BikeInvoicesCard from './BikeInvoicesCard';
 import {
@@ -277,12 +279,12 @@ export default function BikeDetailView({
     if (!bike?.id) return;
     const [{ data: jobs }, { data: parts }, { data: stripped }] = await Promise.all([
       supabase.from('jobs').select('actual_cost, estimated_cost').eq('bike_id', bike.id),
-      supabase.from('parts').select('cost_price, quantity').eq('bike_id', bike.id),
+      supabase.from('parts').select('cost_price, quantity, purchase_vat_treatment').eq('bike_id', bike.id),
       supabase.from('parts').select('cost_price, quantity').eq('stripped_from_bike_id', bike.id).eq('stock_status', 'in_stock'),
     ]);
 
     setJobsCost((jobs || []).reduce((s: number, j: any) => s + Number(j.actual_cost ?? j.estimated_cost ?? 0), 0));
-    setPartsCost((parts || []).reduce((s: number, p: any) => s + Number(p.cost_price ?? 0) * Number(p.quantity ?? 1), 0));
+    setPartsCost((parts || []).reduce((s: number, p: any) => s + purchaseVat(Number(p.cost_price ?? 0), p.purchase_vat_treatment, vatRegistered).netCost * Number(p.quantity ?? 1), 0));
     setStrippedInventoryValue((stripped || []).reduce((s: number, p: any) => s + Math.max(0, Number(p.cost_price ?? 0)) * Number(p.quantity ?? 1), 0));
   };
 
@@ -290,7 +292,7 @@ export default function BikeDetailView({
     if (!canSeePricing || !bike?.id) return;
     refreshCosts();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [canSeePricing, bike?.id]);
+  }, [canSeePricing, bike?.id, bike?.updated_at, vatRegistered]);
 
   useEffect(() => {
     if (!bike?.id) return;
@@ -795,6 +797,10 @@ export default function BikeDetailView({
                 )}
 
 
+                <div className="mt-4"><PurchaseVatFields value={bike.purchase_vat_treatment} gross={Number(bike.purchase_price || 0)} disabled={!!bike.quickbooks_purchase_journal_id || !!bike.xero_purchase_journal_id || bike.source === 'customer_consignment'} onChange={async treatment => {
+                  const { error } = await supabase.from('bikes').update({ purchase_vat_treatment: treatment, ...(treatment === 'standard_20' ? { finance_scheme: 'vat_qualifying' as const } : {}) }).eq('id', bike.id);
+                  if (error) toast({ title: 'Could not save purchase VAT', description: error.message, variant: 'destructive' }); else onUpdate();
+                }} /></div>
                 <div className="mt-4 grid grid-cols-2 gap-4">
                   {vatRegistered && (
                   <div>

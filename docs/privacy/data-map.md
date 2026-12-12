@@ -37,3 +37,5 @@ Existing customer-linked invoice records are recalculated when the linked bike s
 Only invoice identifiers travel in the authenticated database event. QuickBooks and Xero receive the existing invoice information through the dealership's existing connection. Public invoice access continues to use the existing opaque link and customer-safe invoice projection.
 
 This is a minimal feature entry, not a complete application data map. Run a whole-app GDPR audit to inventory existing personal data, retention and processor agreements.
+## Purchase VAT treatment
+Parts and bikes retain purchase VAT treatment alongside their existing customer-linked exchange and stock records. Purpose: accurate acquisition costs, VAT reclaim and tax reporting; lawful basis: legal obligation and contract. No new identity/contact data, processor or retention period is introduced. QuickBooks/Xero receive the recorded tax amounts through existing connections. Existing dealership access, export, erasure and accounting-record retention rules apply.

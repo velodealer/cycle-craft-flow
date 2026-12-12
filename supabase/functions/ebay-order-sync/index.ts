@@ -55,7 +55,7 @@ async function syncBusiness(supabase: Client, businessId: string) {
       const itemId = String(li.legacyItemId ?? '');
       if (!bikeId && itemId) {
         const { data: p, error: pErr } = await supabase
-          .from('parts').select('id, brand, description, type, cost_price, stock_status')
+          .from('parts').select('id, brand, description, type, cost_price, purchase_vat_treatment, finance_scheme, stock_status')
           .eq('business_id', businessId).eq('ebay_item_id', itemId).neq('stock_status', 'sold')
           .order('created_at').limit(1).maybeSingle();
         if (pErr) throw new Error(`Could not match eBay order ${orderId} to a part: ${pErr.message}`);

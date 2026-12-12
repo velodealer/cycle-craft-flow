@@ -98,7 +98,7 @@ Deno.serve(async (req) => {
     // Part-exchange bikes taken in on these invoices.
     const invoiceIds = invoices.map((invoice) => invoice.id);
     const { data: pxParts, error: partsError } = invoiceIds.length
-      ? await supabase.from('parts').select('id, description, bike_id, stock_status, quickbooks_purchase_journal_id, xero_purchase_journal_id').in('part_exchange_invoice_id', invoiceIds)
+      ? await supabase.from('parts').select('id, description, bike_id, stock_status, quickbooks_purchase_journal_id, xero_purchase_journal_id, xero_purchase_vat_journal_id').in('part_exchange_invoice_id', invoiceIds)
       : { data: [], error: null };
     if (partsError) throw new Error('Could not load incoming parts. Nothing has been reversed.');
     if (incomingPartReversalBlocked(pxParts ?? [])) return json({ error: 'An incoming part has already been fitted, reserved or sold. Resolve that stock movement before reversing this sale.' }, 409);
@@ -116,7 +116,7 @@ Deno.serve(async (req) => {
     if (pxBikeIds.length) {
       const { data, error: pxErr } = await supabase
         .from('bikes')
-        .select('id, make, model, reference, quickbooks_purchase_journal_id, xero_purchase_journal_id')
+        .select('id, make, model, reference, quickbooks_purchase_journal_id, xero_purchase_journal_id, xero_purchase_vat_journal_id')
         .in('id', pxBikeIds);
       // Without these rows their QuickBooks journals would be skipped — stop before touching the ledger.
       if (pxErr) throw new Error(`Could not load part-exchange bikes: ${pxErr.message}`);
@@ -157,6 +157,7 @@ Deno.serve(async (req) => {
         }
       };
       for (const px of [...pxBikes, ...(pxParts ?? [])]) {
+        if (px.xero_purchase_vat_journal_id) await voidDoc('ManualJournals', 'ManualJournalID', px.xero_purchase_vat_journal_id);
         const j = px.xero_purchase_journal_id as string | null;
         if (j?.startsWith('CN:')) await voidDoc('CreditNotes', 'CreditNoteID', j.slice(3));
         else if (j) await voidDoc('ManualJournals', 'ManualJournalID', j);

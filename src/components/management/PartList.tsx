@@ -1,3 +1,5 @@
+import { purchaseVat, purchaseVatLabels } from '@/lib/purchaseVat';
+import { useVatRegistered } from '@/hooks/useVatRegistered';
 import { useDebounce } from '@/hooks/useDebounce';
 import { useState, useEffect } from 'react';
 import { supabase } from '@/integrations/supabase/client';
@@ -25,6 +27,8 @@ interface Part {
   description: string;
   part_number: string | null;
   cost_price: number | null;
+  purchase_vat_treatment?: string | null;
+  finance_scheme?: string | null;
   sale_price: number | null;
   quantity: number;
   stock_status: string;
@@ -49,6 +53,7 @@ function listedBadge(part: Part) {
 }
 
 export default function PartList({ onEdit, onAdd }: PartListProps) {
+  const { vatRegistered } = useVatRegistered();
   const [listingId, setListingId] = useState<string | null>(null);
   const [parts, setParts] = useState<Part[]>([]);
   const [loading, setLoading] = useState(true);
@@ -69,6 +74,7 @@ export default function PartList({ onEdit, onAdd }: PartListProps) {
       brand: part.brand,
       cost_price: part.cost_price,
       sale_price: part.sale_price,
+      type: part.type, finance_scheme: part.finance_scheme, purchase_vat_treatment: part.purchase_vat_treatment,
     });
     setSellOpen(true);
   };
@@ -232,7 +238,7 @@ export default function PartList({ onEdit, onAdd }: PartListProps) {
             visibleParts.map((part) => (
               <ListCard key={part.id}>
                 <div className="space-y-1">
-                  <div className="font-semibold leading-tight break-words">{part.description}</div>
+                  <div className="font-semibold leading-tight break-words">{part.description}<p className="text-xs text-muted-foreground">{purchaseVatLabels[part.purchase_vat_treatment as keyof typeof purchaseVatLabels] || 'Purchase VAT not recorded'} · Net cost £{purchaseVat(Number(part.cost_price || 0), part.purchase_vat_treatment, vatRegistered).netCost.toFixed(2)}</p></div>
                   {part.brand && (
                     <div className="text-sm text-muted-foreground">{part.brand}</div>
                   )}
@@ -306,7 +312,7 @@ export default function PartList({ onEdit, onAdd }: PartListProps) {
                   <TableRow key={part.id}>
                     <TableCell>
                       <div>
-                        <div className="font-medium">{part.description}</div>
+                        <div className="font-medium">{part.description}<p className="text-xs text-muted-foreground">{purchaseVatLabels[part.purchase_vat_treatment as keyof typeof purchaseVatLabels] || 'Purchase VAT not recorded'} · Net cost £{purchaseVat(Number(part.cost_price || 0), part.purchase_vat_treatment, vatRegistered).netCost.toFixed(2)}</p></div>
                         {part.brand && (
                           <div className="text-sm text-muted-foreground">{part.brand}</div>
                         )}

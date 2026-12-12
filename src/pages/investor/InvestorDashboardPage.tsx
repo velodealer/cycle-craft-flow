@@ -1,3 +1,6 @@
+import { purchaseVat } from '@/lib/purchaseVat';
+import { bikeVat } from '@/lib/bikeVat';
+import { useVatRegistered } from '@/hooks/useVatRegistered';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
@@ -25,6 +28,8 @@ interface InvestorBike {
   asking_price: number | null;
   profit_share_pct: number | null;
   finance_scheme: string | null;
+  purchase_vat_treatment?: string | null;
+  is_export?: boolean | null;
   intake_date: string | null;
   photos: string[] | null;
   listing_photos: string[] | null;
@@ -33,6 +38,7 @@ interface InvestorBike {
 const fmt = (n: number | null | undefined) => (n != null ? `£${Number(n).toFixed(2)}` : '-');
 
 export default function InvestorDashboardPage() {
+  const { vatRegistered } = useVatRegistered();
   const { user, loading: authLoading } = useAuth();
   const [bikes, setBikes] = useState<InvestorBike[]>([]);
   const [costsByBike, setCostsByBike] = useState<Record<string, number>>({});
@@ -55,7 +61,7 @@ export default function InvestorDashboardPage() {
         const [{ data: bikeData, error: bikeErr }, { data: account, error: accountErr }] = await Promise.all([
           supabase
             .from('bikes')
-            .select('id, make, model, year, status, purchase_cost, purchase_price, collection_cost, delivery_cost, sale_price, asking_price, profit_share_pct, finance_scheme, intake_date, photos, listing_photos')
+            .select('id, make, model, year, status, purchase_cost, purchase_price, collection_cost, delivery_cost, sale_price, asking_price, profit_share_pct, finance_scheme, purchase_vat_treatment, is_export, intake_date, photos, listing_photos')
             .eq('investor_id', userId)
             .order('intake_date', { ascending: false }),
           supabase.from('investor_accounts').select('opening_balance').eq('investor_id', userId).maybeSingle(),
@@ -69,12 +75,12 @@ export default function InvestorDashboardPage() {
           const ids = list.map((b) => b.id);
           const [{ data: jobs, error: jErr }, { data: parts, error: pErr }] = await Promise.all([
             supabase.from('jobs').select('bike_id, actual_cost, estimated_cost').in('bike_id', ids),
-            supabase.from('parts').select('bike_id, cost_price, quantity').in('bike_id', ids),
+            supabase.from('parts').select('bike_id, cost_price, quantity, purchase_vat_treatment').in('bike_id', ids),
           ]);
           if (jErr) console.error('Investor jobs load failed', jErr);
           if (pErr) console.error('Investor parts load failed', pErr);
           (jobs || []).forEach((j: { bike_id: string | null; actual_cost: number | null; estimated_cost: number | null }) => { if (j.bike_id) totals[j.bike_id] = (totals[j.bike_id] || 0) + Number(j.actual_cost ?? j.estimated_cost ?? 0); });
-          (parts || []).forEach((p: { bike_id: string | null; cost_price: number | null; quantity: number | null }) => { if (p.bike_id) totals[p.bike_id] = (totals[p.bike_id] || 0) + Number(p.cost_price ?? 0) * Number(p.quantity ?? 1); });
+          (parts || []).forEach((p: { bike_id: string | null; cost_price: number | null; quantity: number | null; purchase_vat_treatment?: string | null }) => { if (p.bike_id) totals[p.bike_id] = (totals[p.bike_id] || 0) + purchaseVat(Number(p.cost_price ?? 0), p.purchase_vat_treatment, vatRegistered).netCost * Number(p.quantity ?? 1); });
         }
         if (!cancelled) { setBikes(list); setCostsByBike(totals); setOpeningBalance(account ? Number(account.opening_balance) : null); }
       } catch (e: unknown) {
@@ -85,7 +91,7 @@ export default function InvestorDashboardPage() {
       }
     })();
     return () => { cancelled = true; };
-  }, [userId, authLoading, reloadKey]);
+  }, [userId, authLoading, reloadKey, vatRegistered]);
 
   const computeBike = (b: InvestorBike) => {
     const acquisition = Number(b.purchase_cost ?? b.purchase_price ?? 0);
@@ -94,7 +100,7 @@ export default function InvestorDashboardPage() {
     const isSold = b.status === 'sold';
     const revenue = Number((isSold ? b.sale_price : b.asking_price) || 0);
     const gross = revenue - totalCosts;
-    const vat = b.finance_scheme === 'margin_scheme' ? Math.max(0, revenue - acquisition) * 20 / 120 : 0;
+    const vat = bikeVat({ scheme: b.finance_scheme, acquisition, revenue, vatRegistered, isExport: !!b.is_export, purchaseTreatment: b.purchase_vat_treatment }).netVat;
     const net = gross - vat;
     const myReturn = Math.max(0, net) * (Number(b.profit_share_pct || 0) / 100);
     return { acquisition, totalCosts, revenue, gross, vat, net, myReturn, isSold };
