@@ -12,6 +12,8 @@ import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import OwnerForm from "@/components/management/OwnerForm";
+import { consignorContactIds, customerContactIds, showInCustomerDirectory } from "@/lib/contactDirectories";
+import { useAuth } from "@/hooks/useAuth";
 
 export const gbp = (n: number) => new Intl.NumberFormat("en-GB", { style: "currency", currency: "GBP" }).format(n || 0);
 const PAGE = 25;
@@ -23,18 +25,22 @@ export default function CustomersPage() {
   const page = Number(params.get("page") ?? 0);
   const [adding, setAdding] = useState(false);
   const qc = useQueryClient();
+  const { businessId } = useAuth();
   const set = (k: string, v: string) => { const n = new URLSearchParams(params); v ? n.set(k, v) : n.delete(k); if (k !== "page") n.delete("page"); setParams(n, { replace: true }); };
 
-  const { data, isLoading } = useQuery({
-    queryKey: ["customers"],
+  const { data, isLoading, isError, refetch } = useQuery({
+    queryKey: ["customers", businessId],
+    enabled: !!businessId,
     queryFn: async () => {
       const [owners, invoices, quotes, bikes] = await Promise.all([
         fetchAllRows<any>((f, t) => supabase.from("external_owners").select("id, name, email, phone").order("name").range(f, t)),
         fetchAllRows<any>((f, t) => supabase.from("invoices").select("external_customer_id, gross, status, bike_id").not("external_customer_id", "is", null).range(f, t)),
         fetchAllRows<any>((f, t) => (supabase as any).from("quotes").select("customer_id, build_status").not("customer_id", "is", null).range(f, t)),
-        fetchAllRows<any>((f, t) => supabase.from("bikes").select("external_owner_id").not("external_owner_id", "is", null).range(f, t)),
+        fetchAllRows<any>((f, t) => supabase.from("bikes").select("external_owner_id, source").eq("source", "customer_consignment").not("external_owner_id", "is", null).range(f, t)),
       ]);
-      return owners.map((o) => {
+      const consignors = consignorContactIds(bikes);
+      const customers = customerContactIds(invoices, quotes);
+      return owners.filter((o) => showInCustomerDirectory(o.id, customers, consignors)).map((o) => {
         const inv = invoices.filter((i) => i.external_customer_id === o.id && i.status !== "cancelled");
         const qs = quotes.filter((x) => x.customer_id === o.id);
         return {
@@ -62,7 +68,7 @@ export default function CustomersPage() {
 
   return (
     <div className="space-y-4">
-      <PageHeader title="Customers" description="Everyone you quote, build for, sell to or consign from." />
+      <PageHeader title="Customers" description="People you quote, build for or sell to. Consignors appear here only if they are also customers." />
       <div className="flex flex-wrap gap-2 items-center">
         <div className="relative flex-1 min-w-[200px]">
           <Search className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
@@ -80,7 +86,8 @@ export default function CustomersPage() {
       </Tabs>
       <Card><CardContent className="p-0 divide-y">
         {isLoading && <p className="p-4 text-sm text-muted-foreground">Loading customers…</p>}
-        {!isLoading && !shown.length && <p className="p-4 text-sm text-muted-foreground">No customers found.</p>}
+        {isError && <div role="alert" className="p-4 text-sm">Could not load customers. <Button variant="outline" size="sm" onClick={() => refetch()}>Retry</Button></div>}
+        {!isLoading && !isError && !shown.length && <p className="p-4 text-sm text-muted-foreground">No customers found.</p>}
         {shown.map((c) => (
           <Link key={c.id} to={`/customers/${c.id}`} className="flex flex-wrap items-center gap-3 p-3 hover:bg-muted/50">
             <div className="flex-1 min-w-[180px]">

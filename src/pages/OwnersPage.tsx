@@ -3,11 +3,13 @@ import OwnerList from '@/components/management/OwnerList';
 import OwnerForm from '@/components/management/OwnerForm';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { PageHeader } from '@/components/velo/PageShell';
+import { useQueryClient } from '@tanstack/react-query';
 
 export default function OwnersPage() {
   const [selectedOwner, setSelectedOwner] = useState<any>(null);
   const [showForm, setShowForm] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
+  const qc = useQueryClient();
 
   const handleEdit = (owner: any) => {
     setSelectedOwner(owner);
@@ -20,6 +22,8 @@ export default function OwnersPage() {
   };
 
   const handleSuccess = () => {
+    qc.invalidateQueries({ queryKey: ['consignor-directory'] });
+    qc.invalidateQueries({ queryKey: ['customers'] });
     setShowForm(false);
     setSelectedOwner(null);
     setRefreshKey(prev => prev + 1);
@@ -34,7 +38,7 @@ export default function OwnersPage() {
     <div>
       <PageHeader
         title="Consignors"
-        description="Customers and consignors, their bikes with you and what's settled."
+        description="People with consigned bikes, including those who also buy from you. New contacts appear here once a consigned bike is linked."
       />
 
       <OwnerList key={refreshKey} onEdit={handleEdit} onAdd={handleAdd} />

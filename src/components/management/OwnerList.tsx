@@ -1,4 +1,5 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -8,7 +9,8 @@ import { Badge } from '@/components/ui/badge';
 import { Search, Plus, Edit, Mail, Phone, Link2 } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
 import ConsignorManagementDialog from './ConsignorManagementDialog';
-import { toast } from '@/hooks/use-toast';
+import { fetchAllRows } from '@/lib/fetchAll';
+import { consignorContactIds } from '@/lib/contactDirectories';
 import { ListCard, ListCardRow, ListCardActions, ListEmpty } from '@/components/ui/list-card';
 
 
@@ -28,36 +30,27 @@ interface OwnerListProps {
 }
 
 export default function OwnerList({ onEdit, onAdd }: OwnerListProps) {
-  const { profile, hasRole } = useAuth();
+  const { businessId, hasRole } = useAuth();
   const canManagePortal = hasRole('admin', 'accountant');
   const [portalOwner, setPortalOwner] = useState<Owner | null>(null);
-  const [owners, setOwners] = useState<Owner[]>([]);
-  const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
 
-  const loadOwners = async () => {
-    try {
-      const { data, error } = await supabase
-        .from('external_owners')
-        .select('*')
-        .order('created_at', { ascending: false });
-
-      if (error) throw error;
-      setOwners(data || []);
-    } catch (error: any) {
-      toast({
-        title: 'Error loading owners',
-        description: error.message,
-        variant: 'destructive',
-      });
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    loadOwners();
-  }, []);
+  const { data: owners = [], isLoading: loading, isError, refetch } = useQuery({
+    queryKey: ['consignor-directory', businessId],
+    enabled: !!businessId,
+    queryFn: async () => {
+      const [contacts, bikes] = await Promise.all([
+        fetchAllRows<Owner>((f, t) => supabase.from('external_owners')
+          .select('id, name, email, phone, preferred_contact, address, created_at')
+          .order('created_at', { ascending: false }).range(f, t)),
+        fetchAllRows<{ external_owner_id: string | null; source: string }>((f, t) => supabase.from('bikes')
+          .select('external_owner_id, source').eq('source', 'customer_consignment')
+          .not('external_owner_id', 'is', null).range(f, t)),
+      ]);
+      const ids = consignorContactIds(bikes);
+      return contacts.filter((contact) => ids.has(contact.id));
+    },
+  });
 
   const filteredOwners = owners.filter(owner =>
     searchTerm === '' ||
@@ -98,6 +91,7 @@ export default function OwnerList({ onEdit, onAdd }: OwnerListProps) {
         </div>
       </CardHeader>
       <CardContent>
+        {isError && <div role="alert" className="mb-4 text-sm">Could not load consignors. <Button variant="outline" size="sm" onClick={() => refetch()}>Retry</Button></div>}
         <div className="flex gap-4 mb-6">
           <div className="relative flex-1">
             <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />

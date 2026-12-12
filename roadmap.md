@@ -1,5 +1,9 @@
 # Roadmap — production readiness
 
+## Customer and consignor directories
+- [x] Separate the directories using existing relationships, preserving overlap and historical consigned bikes
+- [x] Five membership tests and simulated desktop/phone directory, overlap, filter and failed-load retry checks passed
+
 ## Sale drafts and multiple part exchanges
 - [x] Add draft reopen/delete actions to Bikes and Listings
 - [x] Save multiple incoming bikes transactionally with summed allowances, preserving old drafts and single-bike callers
