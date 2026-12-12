@@ -2,7 +2,7 @@
 DO $$
 DECLARE
  b public.bikes; a public.consignment_agreements; _parts numeric; _labour numeric;
- _base numeric; _job uuid:=gen_random_uuid(); _part uuid:=gen_random_uuid(); _actual numeric;
+ _base numeric; _job uuid:=gen_random_uuid(); _part uuid:=gen_random_uuid(); _actual numeric; _other uuid;
 BEGIN
  IF public.consignment_cost_price(2000,'percentage',10,100,50,20,30) IS DISTINCT FROM 1600 THEN RAISE EXCEPTION 'Percentage or all-cost deduction failed'; END IF;
  IF public.consignment_cost_price(2000,'fixed',125,100,50,20,30) IS DISTINCT FROM 1675 THEN RAISE EXCEPTION 'Fixed commission failed'; END IF;
@@ -12,6 +12,8 @@ BEGIN
  IF public.consignment_cost_price(100,'fixed',200,10,0,0,0) IS DISTINCT FROM -110 THEN RAISE EXCEPTION 'Formula was incorrectly clamped'; END IF;
  SELECT bike.* INTO b FROM public.bikes bike JOIN public.consignment_agreements agreement ON agreement.bike_id=bike.id AND agreement.business_id=bike.business_id WHERE bike.source='customer_consignment' AND agreement.paid_at IS NULL AND bike.status NOT IN ('sold','collected','delivered','split_for_parts') ORDER BY bike.reference LIMIT 1;
  IF b.id IS NULL THEN RAISE EXCEPTION 'No unpaid consignment bike available for rollback tests'; END IF;
+ SELECT id INTO _other FROM public.bikes WHERE business_id=b.business_id AND id<>b.id ORDER BY id LIMIT 1;
+ IF _other IS NULL THEN RAISE EXCEPTION 'No same-dealership bike available for move tests'; END IF;
  SELECT * INTO a FROM public.consignment_agreements WHERE bike_id=b.id AND business_id=b.business_id;
  SELECT coalesce(sum(cost_price*coalesce(quantity,1)),0) INTO _parts FROM public.parts WHERE bike_id=b.id AND business_id=b.business_id;
  SELECT _parts+coalesce(sum(cost_price),0) INTO _parts FROM public.bike_component_costs WHERE bike_id=b.id AND business_id=b.business_id;
@@ -31,7 +33,7 @@ BEGIN
   IF (SELECT purchase_price FROM public.bikes WHERE id=b.id) IS DISTINCT FROM (_base-50) THEN RAISE EXCEPTION 'Estimated labour insert failed'; END IF;
   UPDATE public.jobs SET actual_cost=25 WHERE id=_job;
   IF (SELECT purchase_price FROM public.bikes WHERE id=b.id) IS DISTINCT FROM (_base-25) THEN RAISE EXCEPTION 'Actual labour did not replace estimate'; END IF;
-  UPDATE public.jobs SET bike_id=NULL WHERE id=_job;
+  UPDATE public.jobs SET bike_id=_other WHERE id=_job;
   IF (SELECT purchase_price FROM public.bikes WHERE id=b.id) IS DISTINCT FROM _base THEN RAISE EXCEPTION 'Moved labour did not refresh original bike'; END IF;
   UPDATE public.jobs SET bike_id=b.id WHERE id=_job;
   DELETE FROM public.jobs WHERE id=_job;

@@ -11,7 +11,9 @@
 ## Consignment cost price
 - [x] Calculate customer-consignment cost as asking price minus all bike costs minus agreed commission; exclude repeated agreement deductions and preserve missing prices
 - [x] Recalculate existing consignment bikes and keep bike, agreement, parts, labour and fitted-component cost edits synchronised in the database
-- [ ] Verify live calculations and automatic update rules, plus simulated desktop/phone list and price editor checks
+- [x] Live rollback tests passed for percentage/fixed commission, asking/logistics edits, parts and labour insert/edit/move/delete, missing prices and agreements; existing consignment and reporting tests passed (27)
+- [x] Simulated desktop/phone checks passed for consignment totals, missing-price warnings, read-only cost and refreshed prices after asking-price and agreement saves
+- [ ] Verify real signed-in price and agreement buttons (external Supabase cannot mint an agent session)
 
 ## Stock parts and mixed part exchanges
 - [x] Fix blank bike references on creation and editing; running-form simulations verify null relations
