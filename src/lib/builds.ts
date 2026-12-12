@@ -126,6 +126,11 @@ export async function updateBuildPart(id: string, patch: Partial<BuildPart>) {
 export async function syncBikeCost(quoteId: string) {
   const { data: q } = await db.from("quotes").select("bike_id").eq("id", quoteId).single();
   if (!q?.bike_id) return;
+  const { data: bike, error: bikeError } = await db.from("bikes").select("purchase_price_from_components").eq("id", q.bike_id).single();
+  if (bikeError) throw bikeError;
+  if (bike.purchase_price_from_components) {
+    throw new Error("This bike’s purchase price is calculated from fitted component build costs. Edit those costs on the bike specification instead.");
+  }
   const parts = await listBuildParts(quoteId);
   const cost = parts.reduce((s: number, p: BuildPart) => s + Number(p.qty) * Number(p.unit_cost), 0);
   const { error } = await db.from("bikes").update({ purchase_price: Number(cost.toFixed(2)) }).eq("id", q.bike_id);

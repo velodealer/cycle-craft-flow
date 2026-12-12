@@ -1,0 +1,40 @@
+export interface ComponentBuildCostEntry {
+  bikeComponentId: string;
+  value: string;
+}
+
+export interface ComponentBuildCostSummary {
+  enteredCount: number;
+  total: number;
+}
+
+const parseCost = (value: string): number | null => {
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  const cost = Number(trimmed);
+  if (!Number.isFinite(cost) || cost < 0) {
+    throw new Error('Enter component build costs as numbers of 0 or more, or leave them blank.');
+  }
+  return cost;
+};
+
+/** Blank fields explicitly clear a saved cost; all entries are saved in one database call. */
+export function componentBuildCostPayload(entries: readonly ComponentBuildCostEntry[]): Record<string, number | null> {
+  return Object.fromEntries(entries.map((entry) => [entry.bikeComponentId, parseCost(entry.value)]));
+}
+
+export function summariseComponentBuildCosts(values: readonly string[]): ComponentBuildCostSummary {
+  let enteredCount = 0;
+  let total = 0;
+  for (const value of values) {
+    try {
+      const cost = parseCost(value);
+      if (cost == null) continue;
+      enteredCount += 1;
+      total += cost;
+    } catch {
+      // Invalid input is rejected on save; do not include it in the running total.
+    }
+  }
+  return { enteredCount, total: Math.round((total + Number.EPSILON) * 100) / 100 };
+}

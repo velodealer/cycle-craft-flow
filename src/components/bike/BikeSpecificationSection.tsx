@@ -21,6 +21,8 @@ import { PackageMinus, PackagePlus, Sparkles } from 'lucide-react';
 import SpokesApplyDialog from './SpokesApplyDialog';
 import SpokesFullSpec from './SpokesFullSpec';
 import { mapSpokesBike, upsertComponentsForBike, describeLinkResult } from '@/lib/spokes';
+import { logActivity } from '@/lib/activity';
+import { componentBuildCostPayload, summariseComponentBuildCosts } from '@/lib/componentBuildCosts';
 import {
   BIKE_TYPES, FRAME_MATERIALS, GENDERS, CONDITIONS,
   SPEC_SECTIONS, applyTypeDefaults, getAtPath, setAtPath,
@@ -30,14 +32,17 @@ import {
 interface Props {
   bike: any;
   onUpdate: () => void;
+  canSeeCosts?: boolean;
 }
 
-export default function BikeSpecificationSection({ bike, onUpdate }: Props) {
+export default function BikeSpecificationSection({ bike, onUpdate, canSeeCosts = false }: Props) {
   const [draft, setDraft] = useState<any>(bike);
   const [savingGeneral, setSavingGeneral] = useState(false);
   const [savingSection, setSavingSection] = useState<string | null>(null);
   const [bikeComponents, setBikeComponents] = useState<Record<string, string>>({}); // slot -> component_id
   const [componentDetails, setComponentDetails] = useState<Record<string, any>>({}); // slot -> component row
+  const [costDrafts, setCostDrafts] = useState<Record<string, string>>({}); // slot -> entered build cost
+  const [savingCosts, setSavingCosts] = useState(false);
 
   const [stripping, setStripping] = useState<{ slot: string; label: string; componentId: string } | null>(null);
   const [removing, setRemoving] = useState<{ slot: string; label: string; componentId: string } | null>(null);
@@ -56,6 +61,24 @@ export default function BikeSpecificationSection({ bike, onUpdate }: Props) {
       });
       setBikeComponents(map);
       setComponentDetails(details);
+      if (!canSeeCosts) {
+        setCostDrafts({});
+        return;
+      }
+      const nextCosts: Record<string, string> = Object.fromEntries(parts.map((p) => [p.slot, '']));
+      const fittedIds = parts.map((p) => p.id).filter((id): id is string => !!id);
+      if (fittedIds.length) {
+        const { data: savedCosts, error: costsError } = await supabase
+          .from('bike_component_costs')
+          .select('bike_component_id, cost_price')
+          .in('bike_component_id', fittedIds);
+        if (costsError) throw costsError;
+        savedCosts?.forEach((cost) => {
+          const slot = parts.find((p) => p.id === cost.bike_component_id)?.slot;
+          if (slot) nextCosts[slot] = String(cost.cost_price);
+        });
+      }
+      setCostDrafts(nextCosts);
     } catch (e) {
       toast({ title: 'Fitted parts could not be loaded', description: (e as Error).message, variant: 'destructive' });
     }
@@ -64,9 +87,12 @@ export default function BikeSpecificationSection({ bike, onUpdate }: Props) {
 
   useEffect(() => { setDraft(bike); }, [bike]);
 
-  useEffect(() => { reloadComponents(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [bike?.id]);
+  useEffect(() => { reloadComponents(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [bike?.id, canSeeCosts]);
 
-  const visibleSections = useMemo(() => SPEC_SECTIONS.filter((s) => !s.show || s.show(draft)), [draft]);
+  const visibleSections = useMemo(() => SPEC_SECTIONS.filter((s) =>
+    !s.show || s.show(draft) || s.slots?.some((slot) => componentDetails[slot.slot]),
+  ), [draft, componentDetails]);
+  const buildCostSummary = useMemo(() => summariseComponentBuildCosts(Object.values(costDrafts)), [costDrafts]);
 
   // Parts the stored 99spokes record lists that never made it onto the bike.
   const [retrying, setRetrying] = useState(false);
@@ -131,6 +157,48 @@ export default function BikeSpecificationSection({ bike, onUpdate }: Props) {
     onUpdate();
   };
 
+  const saveBuildCosts = async () => {
+    let costs: Record<string, number | null>;
+    try {
+      costs = componentBuildCostPayload(
+        Object.entries(costDrafts)
+          .map(([slot, value]) => ({ bikeComponentId: componentDetails[slot]?.id as string | undefined, value }))
+          .filter((entry): entry is { bikeComponentId: string; value: string } => !!entry.bikeComponentId),
+      );
+    } catch (error) {
+      toast({ title: 'Check the component costs', description: (error as Error).message, variant: 'destructive' });
+      return;
+    }
+    if (!Object.keys(costs).length) {
+      toast({ title: 'Link a component before entering its build cost', variant: 'destructive' });
+      return;
+    }
+    setSavingCosts(true);
+    const { data: purchasePrice, error } = await supabase.rpc('save_bike_component_costs', {
+      _bike_id: bike.id,
+      _costs: costs,
+    });
+    setSavingCosts(false);
+    if (error) {
+      toast({ title: 'Could not save component build costs', description: error.message, variant: 'destructive' });
+      return;
+    }
+    logActivity(bike.id, {
+      kind: 'cost',
+      action: 'component_build_costs_updated',
+      summary: `Component build costs saved (${buildCostSummary.enteredCount} entered; total ${formatGbp(buildCostSummary.total)})`,
+      detail: { component_costs: costs, purchase_price: purchasePrice },
+    });
+    toast({
+      title: 'Component build costs saved',
+      description: purchasePrice == null
+        ? 'All costs cleared. Purchase price can now be edited manually.'
+        : `Purchase price synced to ${formatGbp(Number(purchasePrice))}.`,
+    });
+    await reloadComponents();
+    onUpdate();
+  };
+
   const onSlotChange = async (slot: SlotDef, componentId: string | null) => {
     if (!bike?.id) return;
     if (!componentId) {
@@ -155,6 +223,11 @@ export default function BikeSpecificationSection({ bike, onUpdate }: Props) {
       );
     if (error) { toast({ title: 'Could not link component', description: error.message, variant: 'destructive' }); return; }
     setBikeComponents((m) => ({ ...m, [slot.slot]: componentId }));
+    if (isSwap) {
+      // The database clears the old component's cost; reflect that immediately.
+      setCostDrafts((drafts) => ({ ...drafts, [slot.slot]: '' }));
+      onUpdate();
+    }
     if (slot.slot === 'wheelset' && isSwap) await clearWheelSubparts();
   };
 
@@ -232,6 +305,32 @@ export default function BikeSpecificationSection({ bike, onUpdate }: Props) {
           onOpenChange={setSpokesOpen}
           onApplied={() => { reloadComponents(); onUpdate(); }}
         />
+
+        {canSeeCosts && (
+          <div className="rounded-md border bg-muted/30 p-3 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <p className="text-sm font-semibold">Component build costs</p>
+                <p className="text-sm text-muted-foreground">
+                  {buildCostSummary.enteredCount
+                    ? `${buildCostSummary.enteredCount} ${buildCostSummary.enteredCount === 1 ? 'cost' : 'costs'} entered · ${formatGbp(buildCostSummary.total)}`
+                    : 'No component costs entered'}
+                </p>
+              </div>
+              <Button
+                type="button"
+                size="sm"
+                onClick={saveBuildCosts}
+                disabled={savingCosts || !Object.keys(componentDetails).length}
+              >
+                {savingCosts ? 'Saving…' : 'Save build costs'}
+              </Button>
+            </div>
+            <p className="text-xs text-muted-foreground">
+              Enter costs against the fitted components below. Once any cost is saved, the bike’s purchase price automatically equals this total.
+            </p>
+          </div>
+        )}
 
         {missingParts > 0 && (
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm">
@@ -400,6 +499,25 @@ export default function BikeSpecificationSection({ bike, onUpdate }: Props) {
                                   </p>
                                 )}
                                 <ComponentAttributes attributes={detail.attributes} />
+                                {canSeeCosts && detail.id && (
+                                  <div className="pt-2">
+                                    <Label htmlFor={`component-cost-${slot.slot}`}>Build cost (£)</Label>
+                                    <Input
+                                      id={`component-cost-${slot.slot}`}
+                                      type="number"
+                                      inputMode="decimal"
+                                      min="0"
+                                      step="0.01"
+                                      placeholder="Not entered"
+                                      value={costDrafts[slot.slot] ?? ''}
+                                      disabled={savingCosts}
+                                      onChange={(event) => setCostDrafts((drafts) => ({
+                                        ...drafts,
+                                        [slot.slot]: event.target.value,
+                                      }))}
+                                    />
+                                  </div>
+                                )}
                               </div>
                             )}
                           </div>
@@ -460,6 +578,11 @@ export default function BikeSpecificationSection({ bike, onUpdate }: Props) {
     </Card>
   );
 }
+
+const formatGbp = (value: number) => new Intl.NumberFormat('en-GB', {
+  style: 'currency',
+  currency: 'GBP',
+}).format(value);
 
 function ToggleRow({ label, checked, onChange }: { label: string; checked: boolean; onChange: (v: boolean) => void }) {
   return (

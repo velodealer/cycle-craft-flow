@@ -1,5 +1,12 @@
 # Roadmap — production readiness
 
+## Component build costs
+- [x] Add manager-only fitted-component build costs and transactional saving
+- [x] Sync purchase price from component totals and prevent conflicting manual or quote-build edits
+- [x] Add specification cost inputs, build total and pricing explanations
+- [x] Pass cost-rule, VAT/report/fitted-part tests and simulated phone/desktop save, lock and clear checks
+- [ ] Verify a live signed-in component-cost save (external Supabase session unavailable here)
+
 ## Investor management
 - [x] Add dealership-scoped opening balances and secure bike-allocation functions
 - [x] Build the Investors list and per-investor reports with separate realised/projected ROI

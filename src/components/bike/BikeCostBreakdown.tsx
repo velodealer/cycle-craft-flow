@@ -56,7 +56,12 @@ export default function BikeCostBreakdown({ bike, partsCost, jobsCost, strippedI
       <div className="mt-6">
         <h4 className="text-sm font-semibold mb-3">Stripped for parts</h4>
         <div className="space-y-0">
-          <Row label="Acquisition cost" value={formatCurrency(acquisition)} muted />
+          <Row
+            label="Acquisition cost"
+            value={formatCurrency(acquisition)}
+            muted
+            sub={bike.purchase_price_from_components ? 'Total of fitted component build costs' : undefined}
+          />
           <Row label="Value moved to inventory" value={formatCurrency(strippedInventoryValue)} muted />
           <Row label="Residual (unrecovered)" value={formatCurrency(residual)} bold negative={residual > 0} />
         </div>
@@ -70,7 +75,12 @@ export default function BikeCostBreakdown({ bike, partsCost, jobsCost, strippedI
       <p className="text-xs text-muted-foreground mb-3">{isSold ? 'Realised — based on sale price' : 'Estimated — based on listed asking price'}</p>
       <div className="space-y-0">
         <Row label={isSold ? 'Sale price' : 'Asking price'} value={formatCurrency(revenue)} bold />
-        <Row label="Acquisition cost" value={`− ${formatCurrency(acquisition)}`} muted />
+        <Row
+          label="Acquisition cost"
+          value={`− ${formatCurrency(acquisition)}`}
+          muted
+          sub={bike.purchase_price_from_components ? 'Total of fitted component build costs' : undefined}
+        />
         <Row label="Collection cost" value={`− ${formatCurrency(collectionCost)}`} muted />
         <Row label="Delivery cost" value={`− ${formatCurrency(deliveryCost)}`} muted />
         <Row label="Parts" value={`− ${formatCurrency(partsCost)}`} muted />

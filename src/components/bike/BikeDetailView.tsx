@@ -188,7 +188,7 @@ export default function BikeDetailView({
       return Number.isFinite(num) ? num : NaN;
     };
     const payload = {
-      purchase_price: parse(priceDraft.purchase_price),
+      purchase_price: bike.purchase_price_from_components ? bike.purchase_price ?? null : parse(priceDraft.purchase_price),
       asking_price: parse(priceDraft.asking_price),
       sale_price: parse(priceDraft.sale_price),
     };
@@ -582,7 +582,13 @@ export default function BikeDetailView({
           </Card>
 
           {/* Full bike specification */}
-          {!inspectionMode && <BikeSpecificationSection bike={bike} onUpdate={onUpdate} />}
+          {!inspectionMode && (
+            <BikeSpecificationSection
+              bike={bike}
+              onUpdate={onUpdate}
+              canSeeCosts={hasRole('admin', 'owner', 'accountant')}
+            />
+          )}
 
           {!inspectionMode && bike.source === 'customer_consignment' && bike.external_owner_id && hasRole('admin', 'accountant') && (
             <ConsignmentPanel bikeId={bike.id} ownerId={bike.external_owner_id} />
@@ -721,7 +727,11 @@ export default function BikeDetailView({
                           step="0.01"
                           value={priceDraft.purchase_price}
                           onChange={(e) => setPriceDraft((d) => ({ ...d, purchase_price: e.target.value }))}
+                          disabled={bike.purchase_price_from_components}
                         />
+                        {bike.purchase_price_from_components && (
+                          <p className="text-xs text-muted-foreground">Calculated from fitted component build costs.</p>
+                        )}
                       </div>
                       )}
                       <div className="space-y-1">
@@ -764,6 +774,9 @@ export default function BikeDetailView({
                   <div>
                     <p className="label-text">Purchase</p>
                     <p className="text-base font-medium tabular">{formatCurrency(bike.purchase_price)}</p>
+                    {bike.purchase_price_from_components && (
+                      <p className="text-xs text-muted-foreground">Synced from component build costs</p>
+                    )}
                   </div>
                   )}
                   <div>
