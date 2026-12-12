@@ -19,7 +19,7 @@ Deno.serve(async (req) => {
     const SUPABASE_ANON_KEY = Deno.env.get('SUPABASE_ANON_KEY')!;
     const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
 
-    // Verify caller and check admin role
+    // Verify caller and check dealership owner/admin roles, including additional staff roles.
     const userClient = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
       global: { headers: { Authorization: authHeader } },
     });
@@ -34,11 +34,16 @@ Deno.serve(async (req) => {
     const admin = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
     const { data: callerProfile, error: profErr } = await admin
       .from('profiles')
-      .select('role, business_id')
+      .select('id, role, business_id')
       .eq('user_id', userData.user.id)
+      .is('deleted_at', null)
       .maybeSingle();
-    if (profErr || !callerProfile || callerProfile.role !== 'admin') {
-      return new Response(JSON.stringify({ error: 'Forbidden: admin only' }), {
+    const { data: extraRoles } = callerProfile
+      ? await admin.from('staff_roles').select('role').eq('profile_id', callerProfile.id)
+      : { data: [] };
+    const callerRoles = new Set([callerProfile?.role, ...(extraRoles ?? []).map((row) => row.role)]);
+    if (profErr || !callerProfile || (!callerRoles.has('admin') && !callerRoles.has('owner'))) {
+      return new Response(JSON.stringify({ error: 'Forbidden: dealership owner or admin only' }), {
         status: 403,
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       });
@@ -48,6 +53,12 @@ Deno.serve(async (req) => {
     const name = typeof body?.name === 'string' ? body.name.trim() : '';
     const email = typeof body?.email === 'string' ? body.email.trim() : '';
     const password = typeof body?.password === 'string' ? body.password : '';
+    const startingBalance = body?.starting_balance == null ? null : Number(body.starting_balance);
+    if (startingBalance != null && (!Number.isFinite(startingBalance) || startingBalance < 0)) {
+      return new Response(JSON.stringify({ error: 'starting_balance must be zero or greater' }), {
+        status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
     if (!name || !email || !password || password.length < 6) {
       return new Response(
         JSON.stringify({ error: 'name, email, and password (min 6 chars) are required' }),
@@ -91,8 +102,20 @@ Deno.serve(async (req) => {
       await admin.from('businesses').delete().eq('id', strayBusinessId);
     }
 
+    let warning: string | undefined;
+    if (startingBalance != null) {
+      const { error: balanceError } = await admin.from('investor_accounts').insert({
+        business_id: callerProfile.business_id,
+        investor_id: created.user.id,
+        opening_balance: startingBalance,
+        notes: 'Opening balance set when the account was created',
+        updated_by: userData.user.id,
+      });
+      if (balanceError) warning = 'Investor created, but the starting balance was not saved. Set it from the Investors page.';
+    }
+
     return new Response(
-      JSON.stringify({ user_id: created.user.id, name, email }),
+      JSON.stringify({ user_id: created.user.id, name, email, warning }),
       { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } },
     );
   } catch (e: any) {

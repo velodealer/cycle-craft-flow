@@ -1,5 +1,12 @@
 # Roadmap — production readiness
 
+## Investor management
+- [x] Add dealership-scoped opening balances and secure bike-allocation functions
+- [x] Build the Investors list and per-investor reports with separate realised/projected ROI
+- [x] Add opening-balance entry to investor creation and an allocation flow for dealership-owned unsold bikes
+- [x] Pass calculation and permission tests and mocked phone/desktop balance/allocation checks; deploy investor creation and verify anonymous access is blocked
+- [ ] Verify live signed-in balance and allocation writes (external Supabase session unavailable here)
+
 ## Restore linked courier bookings
 - [x] Restore both Logistics entries from the saved buyer details without changing the invoice or bike stages
 - [x] Save the requested override reason “Will set dates seperately”; leave dates unset

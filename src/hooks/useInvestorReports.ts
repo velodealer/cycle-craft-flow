@@ -1,0 +1,96 @@
+import { useQuery } from '@tanstack/react-query';
+import { supabase } from '@/integrations/supabase/client';
+import { fetchAllRows } from '@/lib/fetchAll';
+import { summariseInvestor, type InvestorBikeCosts, type InvestorMetricBike, type InvestorSummary } from '@/lib/investorMetrics';
+import { useAuth } from '@/hooks/useAuth';
+import { useVatRegistered } from '@/hooks/useVatRegistered';
+import { INVESTOR_REPORT_ROLES } from '@/lib/investorAccess';
+
+export interface InvestorDirectoryProfile {
+  user_id: string;
+  name: string;
+  email: string;
+}
+
+export interface InvestorAccount {
+  investor_id: string;
+  opening_balance: number;
+  notes: string | null;
+  updated_at: string;
+}
+
+export interface InvestorReport extends InvestorSummary {
+  investor: InvestorDirectoryProfile;
+  account: InvestorAccount | null;
+  openingBalance: number | null;
+}
+
+const BIKE_SELECT = 'id, investor_id, reference, make, model, year, status, sold_at, purchase_price, purchase_cost, asking_price, sale_price, collection_cost, delivery_cost, profit_share_pct, finance_scheme, is_export, intake_date';
+
+export function useInvestorReports() {
+  const { businessId, hasRole } = useAuth();
+  const { vatRegistered, loading: vatLoading } = useVatRegistered();
+  const allowed = hasRole(...INVESTOR_REPORT_ROLES);
+
+  return useQuery({
+    queryKey: ['investor-reports', businessId, vatRegistered],
+    enabled: Boolean(businessId) && allowed && !vatLoading,
+    queryFn: async (): Promise<InvestorReport[]> => {
+      const [investors, accounts, bikes, jobs, parts] = await Promise.all([
+        fetchAllRows<InvestorDirectoryProfile>((from, to) => supabase
+          .from('profiles')
+          .select('user_id, name, email')
+          .eq('role', 'investor')
+          .is('deleted_at', null)
+          .order('name')
+          .range(from, to)),
+        fetchAllRows<InvestorAccount>((from, to) => supabase
+          .from('investor_accounts')
+          .select('investor_id, opening_balance, notes, updated_at')
+          .range(from, to)),
+        fetchAllRows<InvestorMetricBike>((from, to) => supabase
+          .from('bikes')
+          .select(BIKE_SELECT)
+          .eq('source', 'investor')
+          .order('intake_date', { ascending: false })
+          .range(from, to)),
+        fetchAllRows<{ bike_id: string | null; actual_cost: number | null; estimated_cost: number | null }>((from, to) => supabase
+          .from('jobs')
+          .select('bike_id, actual_cost, estimated_cost')
+          .not('bike_id', 'is', null)
+          .range(from, to)),
+        fetchAllRows<{ bike_id: string | null; cost_price: number | null; quantity: number | null }>((from, to) => supabase
+          .from('parts')
+          .select('bike_id, cost_price, quantity')
+          .not('bike_id', 'is', null)
+          .range(from, to)),
+      ]);
+
+      const costsByBike: Record<string, InvestorBikeCosts> = {};
+      for (const job of jobs) {
+        if (!job.bike_id) continue;
+        const costs = costsByBike[job.bike_id] ?? { partsCost: 0, jobsCost: 0 };
+        costs.jobsCost += Number(job.actual_cost ?? job.estimated_cost ?? 0);
+        costsByBike[job.bike_id] = costs;
+      }
+      for (const part of parts) {
+        if (!part.bike_id) continue;
+        const costs = costsByBike[part.bike_id] ?? { partsCost: 0, jobsCost: 0 };
+        costs.partsCost += Number(part.cost_price ?? 0) * Number(part.quantity ?? 1);
+        costsByBike[part.bike_id] = costs;
+      }
+
+      return investors.map((investor) => {
+        const account = accounts.find((item) => item.investor_id === investor.user_id) ?? null;
+        const openingBalance = account == null ? null : Number(account.opening_balance);
+        const investorBikes = bikes.filter((bike) => (bike as InvestorMetricBike & { investor_id?: string }).investor_id === investor.user_id);
+        return {
+          investor,
+          account,
+          openingBalance,
+          ...summariseInvestor(investorBikes, costsByBike, openingBalance, vatRegistered),
+        };
+      });
+    },
+  });
+}

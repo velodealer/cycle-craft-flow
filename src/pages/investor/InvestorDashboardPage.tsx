@@ -33,6 +33,7 @@ export default function InvestorDashboardPage() {
   const { user, loading: authLoading } = useAuth();
   const [bikes, setBikes] = useState<InvestorBike[]>([]);
   const [costsByBike, setCostsByBike] = useState<Record<string, number>>({});
+  const [openingBalance, setOpeningBalance] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
@@ -48,12 +49,16 @@ export default function InvestorDashboardPage() {
       setLoading(true);
       setError(null);
       try {
-        const { data: bikeData, error: bikeErr } = await supabase
-          .from('bikes')
-          .select('id, make, model, year, status, purchase_cost, purchase_price, collection_cost, delivery_cost, sale_price, asking_price, profit_share_pct, finance_scheme, intake_date, photos')
-          .eq('investor_id', userId)
-          .order('intake_date', { ascending: false });
+        const [{ data: bikeData, error: bikeErr }, { data: account, error: accountErr }] = await Promise.all([
+          supabase
+            .from('bikes')
+            .select('id, make, model, year, status, purchase_cost, purchase_price, collection_cost, delivery_cost, sale_price, asking_price, profit_share_pct, finance_scheme, intake_date, photos')
+            .eq('investor_id', userId)
+            .order('intake_date', { ascending: false }),
+          supabase.from('investor_accounts').select('opening_balance').eq('investor_id', userId).maybeSingle(),
+        ]);
         if (bikeErr) throw bikeErr;
+        if (accountErr) throw accountErr;
 
         const list = (bikeData || []) as InvestorBike[];
         const totals: Record<string, number> = {};
@@ -65,13 +70,13 @@ export default function InvestorDashboardPage() {
           ]);
           if (jErr) console.error('Investor jobs load failed', jErr);
           if (pErr) console.error('Investor parts load failed', pErr);
-          (jobs || []).forEach((j: any) => { if (j.bike_id) totals[j.bike_id] = (totals[j.bike_id] || 0) + Number(j.actual_cost ?? j.estimated_cost ?? 0); });
-          (parts || []).forEach((p: any) => { if (p.bike_id) totals[p.bike_id] = (totals[p.bike_id] || 0) + Number(p.cost_price ?? 0) * Number(p.quantity ?? 1); });
+          (jobs || []).forEach((j: { bike_id: string | null; actual_cost: number | null; estimated_cost: number | null }) => { if (j.bike_id) totals[j.bike_id] = (totals[j.bike_id] || 0) + Number(j.actual_cost ?? j.estimated_cost ?? 0); });
+          (parts || []).forEach((p: { bike_id: string | null; cost_price: number | null; quantity: number | null }) => { if (p.bike_id) totals[p.bike_id] = (totals[p.bike_id] || 0) + Number(p.cost_price ?? 0) * Number(p.quantity ?? 1); });
         }
-        if (!cancelled) { setBikes(list); setCostsByBike(totals); }
-      } catch (e: any) {
+        if (!cancelled) { setBikes(list); setCostsByBike(totals); setOpeningBalance(account ? Number(account.opening_balance) : null); }
+      } catch (e: unknown) {
         console.error('Investor dashboard load failed', e);
-        if (!cancelled) setError(e?.message || 'Could not load your investments.');
+        if (!cancelled) setError(e instanceof Error ? e.message : 'Could not load your investments.');
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -97,6 +102,8 @@ export default function InvestorDashboardPage() {
   const active = bikes.filter((b) => b.status !== 'sold');
   const realisedReturn = sold.reduce((s, b) => s + computeBike(b).myReturn, 0);
   const unrealisedReturn = active.reduce((s, b) => s + computeBike(b).myReturn, 0);
+  const realisedRoi = openingBalance != null && openingBalance > 0 ? realisedReturn / openingBalance * 100 : null;
+  const projectedRoi = openingBalance != null && openingBalance > 0 ? (realisedReturn + unrealisedReturn) / openingBalance * 100 : null;
 
   return (
     <div className="space-y-6">
@@ -113,11 +120,13 @@ export default function InvestorDashboardPage() {
         </div>
       )}
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 lg:grid-cols-3 gap-4">
         <StatCard icon={<Bike className="h-4 w-4" />} label="Bikes" value={loading ? '…' : bikes.length.toString()} />
         <StatCard icon={<Package className="h-4 w-4" />} label="Active" value={loading ? '…' : `${active.length}`} />
-        <StatCard icon={<Wallet className="h-4 w-4" />} label="Total invested" value={loading ? '…' : fmt(totalInvested)} />
-        <StatCard icon={<TrendingUp className="h-4 w-4" />} label="Returns (realised)" value={loading ? '…' : fmt(realisedReturn)} sub={`+ ${fmt(unrealisedReturn)} est.`} />
+        <StatCard icon={<Wallet className="h-4 w-4" />} label="Bike purchase costs" value={loading ? '…' : fmt(totalInvested)} />
+        <StatCard icon={<Wallet className="h-4 w-4" />} label="Opening balance" value={loading ? '…' : openingBalance == null ? 'Not recorded' : fmt(openingBalance)} sub="Original cash contribution" />
+        <StatCard icon={<TrendingUp className="h-4 w-4" />} label="Returns (realised)" value={loading ? '…' : fmt(realisedReturn)} sub={`+ ${fmt(unrealisedReturn)} estimated`} />
+        <StatCard icon={<TrendingUp className="h-4 w-4" />} label="Realised ROI" value={loading ? '…' : realisedRoi == null ? '—' : `${realisedRoi.toFixed(2)}%`} sub={projectedRoi == null ? 'Opening balance needed' : `${projectedRoi.toFixed(2)}% projected`} />
       </div>
 
       <Card>

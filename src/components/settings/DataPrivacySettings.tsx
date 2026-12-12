@@ -14,7 +14,7 @@ const EXPORT_TABLES = [
   'bikes', 'bike_components', 'bike_activity', 'bike_collections', 'build_parts', 'components', 'parts',
   'external_owners', 'fulfilment_events', 'inspections', 'inspection_faults', 'jobs', 'invoices',
   'quotes', 'quote_versions', 'sale_drafts', 'listing_templates', 'ebay_listings', 'ebay_orders',
-  'shopify_listings', 'squarespace_listings', 'storage_bays', 'typeform_submissions', 'profiles',
+  'shopify_listings', 'squarespace_listings', 'storage_bays', 'typeform_submissions', 'profiles', 'investor_accounts',
   'social_posts', 'social_scripts', 'social_post_metrics', 'social_post_scores', 'social_post_checklist',
 ];
 

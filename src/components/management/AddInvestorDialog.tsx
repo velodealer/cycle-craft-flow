@@ -15,7 +15,7 @@ interface AddInvestorDialogProps {
 
 export default function AddInvestorDialog({ open, onOpenChange, onCreated }: AddInvestorDialogProps) {
   const [loading, setLoading] = useState(false);
-  const [formData, setFormData] = useState({ name: '', email: '', password: '' });
+  const [formData, setFormData] = useState({ name: '', email: '', password: '', startingBalance: '' });
   const { toast } = useToast();
 
   const generatePassword = () => {
@@ -27,23 +27,29 @@ export default function AddInvestorDialog({ open, onOpenChange, onCreated }: Add
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    const startingBalance = formData.startingBalance.trim() === '' ? null : Number(formData.startingBalance);
+    if (startingBalance != null && (!Number.isFinite(startingBalance) || startingBalance < 0)) {
+      toast({ title: 'Invalid starting balance', description: 'Enter zero or more, or leave it blank to set later.', variant: 'destructive' });
+      return;
+    }
     setLoading(true);
     try {
       const { data, error } = await supabase.functions.invoke('create-investor', {
-        body: { name: formData.name, email: formData.email, password: formData.password },
+        body: { name: formData.name, email: formData.email, password: formData.password, starting_balance: startingBalance },
       });
       if (error) throw error;
       if (!data?.user_id) throw new Error(data?.error ?? 'Failed to create investor');
 
       toast({
         title: 'Investor created',
-        description: `${formData.name} has been added and can sign in to the investor portal.`,
+        description: data.warning ?? `${formData.name} has been added and can sign in to the investor portal.`,
+        ...(data.warning ? { variant: 'destructive' as const } : {}),
       });
       onCreated({ user_id: data.user_id, name: formData.name, email: formData.email });
-      setFormData({ name: '', email: '', password: '' });
+      setFormData({ name: '', email: '', password: '', startingBalance: '' });
       onOpenChange(false);
-    } catch (error: any) {
-      toast({ title: 'Error creating investor', description: error.message, variant: 'destructive' });
+    } catch (error: unknown) {
+      toast({ title: 'Error creating investor', description: error instanceof Error ? error.message : 'Could not create the investor.', variant: 'destructive' });
     } finally {
       setLoading(false);
     }
@@ -97,6 +103,20 @@ export default function AddInvestorDialog({ open, onOpenChange, onCreated }: Add
               minLength={6}
             />
             <p className="text-xs text-muted-foreground">Investor should change this password on first login.</p>
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="investor-starting-balance">Starting balance (£, optional)</Label>
+            <Input
+              id="investor-starting-balance"
+              type="number"
+              min="0"
+              step="0.01"
+              inputMode="decimal"
+              value={formData.startingBalance}
+              onChange={(e) => setFormData(prev => ({ ...prev, startingBalance: e.target.value }))}
+              placeholder="Set later"
+            />
+            <p className="text-xs text-muted-foreground">Their original cash contribution, used to calculate ROI.</p>
           </div>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>

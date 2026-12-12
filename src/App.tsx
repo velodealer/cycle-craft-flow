@@ -44,6 +44,8 @@ const SocialScriptsPage = lazy(() => import("./pages/social/SocialScriptsPage"))
 const SocialAnalyticsPage = lazy(() => import("./pages/social/SocialAnalyticsPage"));
 const InvestorDashboardPage = lazy(() => import("./pages/investor/InvestorDashboardPage"));
 const InvestorBikePage = lazy(() => import("./pages/investor/InvestorBikePage"));
+const InvestorsPage = lazy(() => import("./pages/InvestorsPage"));
+const InvestorDetailPage = lazy(() => import("./pages/InvestorDetailPage"));
 const StaffActivityPage = lazy(() => import("./pages/StaffActivityPage"));
 import InvestorShell from "@/components/InvestorShell";
 const TermsPage = lazy(() => import("./pages/TermsPage"));
@@ -133,6 +135,8 @@ const App = () => (
             <Route path="/invoices" element={guarded(<Layout><InvoicesPage /></Layout>)} />
             <Route path="/invoices/:id" element={guarded(<Layout><InvoiceDetailPage /></Layout>)} />
             <Route path="/reports" element={guarded(<Layout><ReportsPage /></Layout>)} />
+            <Route path="/investors" element={guarded(<Layout><InvestorsPage /></Layout>)} />
+            <Route path="/investors/:id" element={guarded(<Layout><InvestorDetailPage /></Layout>)} />
             <Route path="/quote-builder" element={guarded(<Layout><QuoteListPage /></Layout>)} />
             <Route path="/quote-builder/new" element={guarded(<Layout><QuoteBuilderPage /></Layout>)} />
             <Route path="/quote-builder/:id" element={guarded(<Layout><QuoteBuilderPage /></Layout>)} />

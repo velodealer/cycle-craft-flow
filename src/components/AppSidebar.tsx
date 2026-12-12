@@ -25,6 +25,7 @@ import {
 import { Link, NavLink, useLocation } from "react-router-dom";
 import { useAuth } from "@/hooks/useAuth";
 import { CLEANING_ROLES } from '@/lib/cleaningAccess';
+import { INVESTOR_REPORT_ROLES } from '@/lib/investorAccess';
 
 import {
   Sidebar,
@@ -93,6 +94,7 @@ const navGroups: NavGroup[] = [
       { title: "Quote Builder", url: "/quote-builder", icon: Calculator, roles: ['admin', 'mechanic', 'accountant', 'owner'] },
       { title: "Invoices", url: "/invoices", icon: FileText, roles: ['admin', 'accountant'] },
       { title: "Reports", url: "/reports", icon: BarChart3, roles: ['admin', 'accountant'] },
+      { title: "Investors", url: "/investors", icon: Briefcase, roles: INVESTOR_REPORT_ROLES },
     ],
   },
   {
