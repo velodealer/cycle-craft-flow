@@ -3,7 +3,8 @@
 ## Purchase VAT treatment
 - [x] Record VAT-inclusive purchase and exchange treatments with reclaim/net-cost previews and resale safeguards
 - [x] Carry recorded purchase VAT into bike/report/investor profit and stock-in, stock-out, fit, marketplace and reversal paths
-- [ ] Run VAT-rule and rollback transaction tests; check desktop/phone purchases, exchanges and sales
+- [x] VAT-rule, sale, reporting and investor regression tests passed; live rollback checks verify purchase validation, mixed exchange tax fields and unchanged gross invoice/allowance values
+- [x] Desktop/phone simulations passed for part creation/editing, VAT-inclusive previews, mixed exchange choices, failed-save retry, bike drafts, invoice balances and reversal confirmation; deployed purchase functions reject invalid sessions
 - [ ] Verify real QuickBooks/Xero VAT postings (requires an authorised accounting session; no real sales are placed during tests)
 
 ## Bike list thumbnails

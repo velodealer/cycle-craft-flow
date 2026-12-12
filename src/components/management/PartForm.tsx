@@ -296,7 +296,8 @@ export default function PartForm({ part, onSuccess, onCancel }: PartFormProps) {
                           type="number" 
                           step="0.01"
                           placeholder="0.00"
-                          {...field} 
+                          {...field}
+                          value={field.value ?? ''} 
                           onChange={e => field.onChange(e.target.value ? parseFloat(e.target.value) : undefined)}
                         />
                       </FormControl>
@@ -315,7 +316,8 @@ export default function PartForm({ part, onSuccess, onCancel }: PartFormProps) {
                           type="number" 
                           step="0.01"
                           placeholder="0.00"
-                          {...field} 
+                          {...field}
+                          value={field.value ?? ''} 
                           onChange={e => field.onChange(e.target.value ? parseFloat(e.target.value) : undefined)}
                         />
                       </FormControl>

@@ -1,7 +1,7 @@
 // Posts a bike's stock-in to Xero: manual journal Dr stock / Cr funding (purchase price only).
 // Part exchange: a sales credit note to the customer coded to stock (Dr stock / Cr AR),
 // allocated to the sale invoice when it is already in Xero. Stored as "CN:<id>".
-import { purchasePosting, purchaseVat } from '../_shared/purchase-vat.ts';
+import { purchasePosting, purchaseVat, purchaseVatAdjustment } from '../_shared/purchase-vat.ts';
 import { isVatRegistered } from '../_shared/xero.ts';
 import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
 import {
@@ -95,20 +95,20 @@ Deno.serve(async (req) => {
       recorded = `CN:${id}`;
       const { error: creditRecordError } = await supabase.from(stockTable).update({ xero_purchase_journal_id: recorded }).eq('id', bikeId);
       if (creditRecordError) return json({ error: 'Credit note posted but could not be recorded. Do not retry.', posted: true }, 500);
-      const inputVat = purchaseVat(amount, b.purchase_vat_treatment, registered).inputVat;
-      if (inputVat > 0 && !b.xero_purchase_vat_journal_id) {
-        const adj = await call('/ManualJournals', { method: 'POST', body: JSON.stringify({ ManualJournals: [{ Narration: `Purchase VAT reclaim — ${reference}`, Date: date, Status: 'POSTED', JournalLines: [{ LineAmount: inputVat, AccountCode: accounts.vat, Description: 'Purchase VAT reclaimed', TaxType: 'NONE' }, { LineAmount: -inputVat, AccountCode: exchangeStockAccount(stockTable, accounts), Description: 'VAT removed from gross stock cost', TaxType: 'NONE' }] }] }) });
-        const adjustmentId = adj?.ManualJournals?.[0]?.ManualJournalID;
-        if (!adjustmentId) throw new Error('Xero did not return the purchase VAT adjustment');
-        const { error: adjustmentError } = await supabase.from(stockTable).update({ xero_purchase_vat_journal_id: adjustmentId }).eq('id', bikeId);
-        if (adjustmentError) return json({ error: 'VAT adjustment posted but could not be recorded. Do not retry.', posted: true }, 500);
-      }
       const xInv = (inv as any)?.xero_invoice_id;
       if (xInv && !existing) {
         await call(`/CreditNotes/${id}/Allocations`, {
           method: 'PUT',
           body: JSON.stringify({ Allocations: [{ Invoice: { InvoiceID: xInv }, Amount: amount, Date: date }] }),
         }).catch((e) => console.warn('Xero credit allocation failed:', (e as Error).message));
+      }
+      const inputVat = purchaseVat(amount, b.purchase_vat_treatment, registered).inputVat;
+      if (inputVat > 0 && !b.xero_purchase_vat_journal_id) {
+        const adj = await call('/ManualJournals', { method: 'POST', body: JSON.stringify({ ManualJournals: [{ Narration: `Purchase VAT reclaim — ${reference}`, Date: date, Status: 'POSTED', JournalLines: purchaseVatAdjustment(amount, b.purchase_vat_treatment, registered, exchangeStockAccount(stockTable, accounts), accounts.vat) }] }) });
+        const adjustmentId = adj?.ManualJournals?.[0]?.ManualJournalID;
+        if (!adjustmentId) throw new Error('Xero did not return the purchase VAT adjustment');
+        const { error: adjustmentError } = await supabase.from(stockTable).update({ xero_purchase_vat_journal_id: adjustmentId }).eq('id', bikeId);
+        if (adjustmentError) return json({ error: 'VAT adjustment posted but could not be recorded. Do not retry.', posted: true }, 500);
       }
     } else {
       if (!accounts.purchase_funding) throw new Error('Choose a purchase funding account before posting');

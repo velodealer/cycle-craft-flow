@@ -1,5 +1,5 @@
 import { assertEquals, assertThrows } from 'https://deno.land/std@0.224.0/assert/mod.ts';
-import { purchaseVat, partVat, purchasePosting } from './purchase-vat.ts';
+import { purchaseVat, partVat, purchasePosting, purchaseVatAdjustment } from './purchase-vat.ts';
 import { exchangePayload, emptyExchangeItem } from '../../../src/lib/mixedPartExchange.ts';
 import { buildBikeRows } from '../../../src/lib/reportMetrics.ts';
 import { bikeVat } from '../../../src/lib/bikeVat.ts';
@@ -39,4 +39,16 @@ Deno.test('reports reclaim fitted part VAT without altering gross cost or reclai
 });
 Deno.test('bike exchange no-VAT purchase overrides standard resale reclaim', () => {
   assertEquals(bikeVat({ scheme: 'vat_qualifying', acquisition: 120, revenue: 240, vatRegistered: true, isExport: false, purchaseTreatment: 'no_vat' }).inputVat, 0);
+});
+Deno.test('Xero exchange VAT adjustment removes VAT from stock without changing the customer credit', () => {
+  const lines = purchaseVatAdjustment(120, 'standard_20', true, 'stock', 'vat');
+  assertEquals(lines.map(line => [line.AccountCode, line.LineAmount]), [['vat', 20], ['stock', -20]]);
+  assertEquals(lines.reduce((sum, line) => sum + line.LineAmount, 0), 0);
+});
+Deno.test('Xero creates no VAT adjustment for no-VAT or unregistered purchases', () => {
+  assertEquals(purchaseVatAdjustment(120, 'no_vat', true, 'stock', undefined), []);
+  assertEquals(purchaseVatAdjustment(120, 'standard_20', false, 'stock', undefined), []);
+});
+Deno.test('margin-scheme parts do not become zero-rated merely by switching on export', () => {
+  assertEquals(partVat({ cost_price: 120, finance_scheme: 'margin_scheme', purchase_vat_treatment: 'margin_scheme' }, 240, true, true).outputVat, 20);
 });
