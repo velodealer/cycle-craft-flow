@@ -1,4 +1,5 @@
 import { bikeVat } from '@/lib/bikeVat';
+import { additionalComponentPartsCost } from '@/lib/componentBuildCosts';
 import { useEffect, useState, useCallback } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
@@ -58,7 +59,7 @@ export default function InvestorBikePage() {
     return <div className="container mx-auto py-6"><h1 className="font-display text-[26px] font-bold">Not authorised</h1></div>;
   }
 
-  const partsCost = parts.reduce((s, p) => s + Number(p.cost_price ?? 0) * Number(p.quantity ?? 1), 0);
+  const partsCost = parts.reduce((s, p) => s + Number(p.cost_price ?? 0) * Number(p.quantity ?? 1), 0) + additionalComponentPartsCost(bike);
   const jobsCost = jobs.reduce((s, j) => s + Number(j.actual_cost ?? j.estimated_cost ?? 0), 0);
   const collectionCost = Number(bike.collection_cost ?? 0);
   const deliveryCost = Number(bike.delivery_cost ?? 0);

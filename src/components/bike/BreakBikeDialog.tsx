@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { logActivity } from '@/lib/activity';
+import { additionalComponentPartsCost } from '@/lib/componentBuildCosts';
 import { useToast } from '@/hooks/use-toast';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
@@ -100,7 +101,7 @@ export default function BreakBikeDialog({ open, onOpenChange, bike, onDone }: Pr
     const acquisition = Number(bike.purchase_price ?? bike.purchase_cost ?? 0);
     const collection = Number(bike.collection_cost ?? 0);
     const delivery = Number(bike.delivery_cost ?? 0);
-    setBikeTotalCost(acquisition + collection + delivery + partsCost + jobsCost);
+    setBikeTotalCost(acquisition + collection + delivery + partsCost + jobsCost + additionalComponentPartsCost(bike));
 
     const cRows: ComponentRow[] = comps.map((c) => ({
       kind: 'component',

@@ -1,4 +1,5 @@
 import { purchaseVat } from '@/lib/purchaseVat';
+import { additionalComponentPartsCost } from '@/lib/componentBuildCosts';
 import { bikeVat } from '@/lib/bikeVat';
 import { useVatRegistered } from '@/hooks/useVatRegistered';
 import { useEffect, useState } from 'react';
@@ -22,6 +23,8 @@ interface InvestorBike {
   status: string;
   purchase_cost: number | null;
   purchase_price: number | null;
+  purchase_price_from_components?: boolean;
+  component_parts_cost?: number | null;
   collection_cost: number | null;
   delivery_cost: number | null;
   sale_price: number | null;
@@ -61,7 +64,7 @@ export default function InvestorDashboardPage() {
         const [{ data: bikeData, error: bikeErr }, { data: account, error: accountErr }] = await Promise.all([
           supabase
             .from('bikes')
-            .select('id, make, model, year, status, purchase_cost, purchase_price, collection_cost, delivery_cost, sale_price, asking_price, profit_share_pct, finance_scheme, purchase_vat_treatment, is_export, intake_date, photos, listing_photos')
+            .select('id, make, model, year, status, purchase_cost, purchase_price, purchase_price_from_components, component_parts_cost, collection_cost, delivery_cost, sale_price, asking_price, profit_share_pct, finance_scheme, purchase_vat_treatment, is_export, intake_date, photos, listing_photos')
             .eq('investor_id', userId)
             .order('intake_date', { ascending: false }),
           supabase.from('investor_accounts').select('opening_balance').eq('investor_id', userId).maybeSingle(),
@@ -95,7 +98,7 @@ export default function InvestorDashboardPage() {
 
   const computeBike = (b: InvestorBike) => {
     const acquisition = Number(b.purchase_cost ?? b.purchase_price ?? 0);
-    const extras = Number(b.collection_cost ?? 0) + Number(b.delivery_cost ?? 0) + (costsByBike[b.id] || 0);
+    const extras = Number(b.collection_cost ?? 0) + Number(b.delivery_cost ?? 0) + (costsByBike[b.id] || 0) + additionalComponentPartsCost(b);
     const totalCosts = acquisition + extras;
     const isSold = b.status === 'sold';
     const revenue = Number((isSold ? b.sale_price : b.asking_price) || 0);

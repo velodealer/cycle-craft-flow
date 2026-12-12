@@ -13,6 +13,7 @@ import type { ReportsData } from '@/hooks/useReportsData';
 import { purchaseVat } from './purchaseVat.ts';
 import { bikeVat } from '@/lib/bikeVat';
 import { isBikeInStock } from './bikeStockFilter.ts';
+import { additionalComponentPartsCost } from './componentBuildCosts.ts';
 
 export interface BikeRow {
   id: string;
@@ -100,7 +101,7 @@ export function buildBikeRows(data: ReportsData, vatRegistered = true): BikeRow[
   return data.bikes.map((b) => {
     const parts = partsByBike.get(b.id) || [];
     const jobs = jobsByBike.get(b.id) || [];
-    const partsCost = sum(parts, (p) => purchaseVat(Number(p.cost_price || 0), p.purchase_vat_treatment, vatRegistered).netCost * Number(p.quantity || 1));
+    const partsCost = sum(parts, (p) => purchaseVat(Number(p.cost_price || 0), p.purchase_vat_treatment, vatRegistered).netCost * Number(p.quantity || 1)) + additionalComponentPartsCost(b);
     const labourCost = sum(jobs, (j) => Number(j.actual_cost ?? j.estimated_cost ?? 0));
     const purchaseCost = Number(b.purchase_price ?? b.purchase_cost ?? 0);
     const logisticsCost = Number(b.collection_cost || 0) + Number(b.delivery_cost || 0);

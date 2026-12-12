@@ -43,3 +43,6 @@ Only invoice identifiers travel in the authenticated database event. QuickBooks 
 This is a minimal feature entry, not a complete application data map. Run a whole-app GDPR audit to inventory existing personal data, retention and processor agreements.
 ## Purchase VAT treatment
 Parts and bikes retain purchase VAT treatment alongside their existing customer-linked exchange and stock records. Purpose: accurate acquisition costs, VAT reclaim and tax reporting; lawful basis: legal obligation and contract. No new identity/contact data, processor or retention period is introduced. QuickBooks/Xero receive the recorded tax amounts through existing connections. Existing dealership access, export, erasure and accounting-record retention rules apply.
+
+## Purchased-bike component cost separation
+The calculated `bikes.component_parts_cost` separates fitted-component additions from original acquisition prices, using existing dealership-scoped component-cost records. Purpose: accurate stock cost and profitability records; lawful basis: legal obligation and legitimate interests. No new personal details, recipients, access permissions or retention changes are introduced. Existing bike export and financial-retention rules continue to apply; the derived total is not an extra customer or staff record.

@@ -183,9 +183,15 @@ export default function BikeSpecificationSection({ bike, onUpdate, canSeeCosts =
     }
   };
 
-  const purchasePriceMessage = (purchasePrice: number | null) => purchasePrice == null
-    ? 'All costs cleared. Purchase price can now be edited manually.'
-    : `Purchase price synced to ${formatGbp(Number(purchasePrice))}.`;
+  const purchasePriceMessage = (purchasePrice: number | null) => {
+    if (bike.source === 'customer_consignment') return 'Component costs saved. Consignment cost price recalculated.';
+    if (!bike.purchase_price_from_components && (bike.purchase_price ?? bike.purchase_cost) != null) {
+      return `Component costs saved as additional parts costs. Purchase price remains ${formatGbp(Number(purchasePrice ?? bike.purchase_price ?? bike.purchase_cost))}.`;
+    }
+    return purchasePrice == null
+      ? 'All costs cleared. Purchase price can now be edited manually.'
+      : `Purchase price synced to ${formatGbp(Number(purchasePrice))}.`;
+  };
 
   const persistBuildCosts = async (costs: Record<string, number | null>) => {
     const { data: purchasePrice, error } = await supabase.rpc('save_bike_component_costs', {
@@ -354,7 +360,11 @@ export default function BikeSpecificationSection({ bike, onUpdate, canSeeCosts =
               </Button>
             </div>
             <p className="text-xs text-muted-foreground">
-              Enter costs against the fitted components below. Save each section to save its costs too, or use Save build costs to save all costs. Saved costs automatically set the bike’s purchase price.
+              Enter costs against the fitted components below. Save each section to save its costs too, or use Save build costs to save all costs. {bike.source === 'customer_consignment'
+                ? 'Saved costs are deducted when calculating the consignment cost price.'
+                : !bike.purchase_price_from_components && (bike.purchase_price ?? bike.purchase_cost) != null
+                  ? 'Saved costs add to parts costs; the original purchase price stays unchanged.'
+                  : 'For this component-only build, saved costs automatically set the bike’s purchase price.'}
             </p>
           </div>
         )}

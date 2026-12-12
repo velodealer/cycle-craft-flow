@@ -10,3 +10,4 @@
 - Bike sale drafts retain incomingParts alongside legacy partExchanges; only bikes enter courier booking payloads, so exchanging a part never creates a bike return leg.
 - Only the first incoming bike uses Cycle Courier's existing linked swap payload; additional incoming bikes use separate collection orders so a second return never duplicates the outbound delivery.
 - Specification section saves persist only that section's component costs through save_bike_component_costs; retain other section drafts so one save cannot discard unsaved prices elsewhere.
+- Purchased bikes retain acquisition price; the database derives component_parts_cost for additions. Component-only builds retain purchase_price_from_components with zero extra total; all profit/total-cost consumers use additionalComponentPartsCost once, never for acquisition VAT or stock postings.

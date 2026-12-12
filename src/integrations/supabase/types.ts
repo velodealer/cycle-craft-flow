@@ -420,6 +420,7 @@ export type Database = {
           catalog_synced_at: string | null
           collection_cost: number | null
           colour: string | null
+          component_parts_cost: number
           condition: string | null
           condition_notes: string | null
           created_at: string
@@ -501,6 +502,7 @@ export type Database = {
           catalog_synced_at?: string | null
           collection_cost?: number | null
           colour?: string | null
+          component_parts_cost?: number
           condition?: string | null
           condition_notes?: string | null
           created_at?: string
@@ -581,6 +583,7 @@ export type Database = {
           catalog_synced_at?: string | null
           collection_cost?: number | null
           colour?: string | null
+          component_parts_cost?: number
           condition?: string | null
           condition_notes?: string | null
           created_at?: string
@@ -4278,6 +4281,7 @@ export type Database = {
           catalog_synced_at: string | null
           collection_cost: number | null
           colour: string | null
+          component_parts_cost: number
           condition: string | null
           condition_notes: string | null
           created_at: string

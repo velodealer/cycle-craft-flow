@@ -8,6 +8,11 @@ export interface ComponentBuildCostSummary {
   total: number;
 }
 
+/** Component-only builds already include these costs in acquisition; never count them twice. */
+export function additionalComponentPartsCost(bike: { purchase_price_from_components?: boolean; component_parts_cost?: number | null }): number {
+  return bike.purchase_price_from_components ? 0 : Number(bike.component_parts_cost ?? 0);
+}
+
 const parseCost = (value: string): number | null => {
   const trimmed = value.trim();
   if (!trimmed) return null;

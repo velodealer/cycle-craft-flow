@@ -1,5 +1,6 @@
 import { bikeVat } from './bikeVat.ts';
 import { isBikeInStock } from './bikeStockFilter.ts';
+import { additionalComponentPartsCost } from './componentBuildCosts.ts';
 
 export const INVESTOR_SOLD_STATUSES = ['sold', 'collected', 'delivered'];
 
@@ -13,6 +14,8 @@ export interface InvestorMetricBike {
   sold_at: string | null;
   purchase_price: number | null;
   purchase_cost: number | null;
+  purchase_price_from_components?: boolean;
+  component_parts_cost?: number | null;
   asking_price: number | null;
   sale_price: number | null;
   collection_cost: number | null;
@@ -52,7 +55,7 @@ export function investorBikeMetrics(
   const acquisition = Number(bike.purchase_price ?? bike.purchase_cost ?? 0);
   const collectionCost = Number(bike.collection_cost ?? 0);
   const deliveryCost = Number(bike.delivery_cost ?? 0);
-  const partsCost = Number(costs.partsCost ?? 0);
+  const partsCost = Number(costs.partsCost ?? 0) + additionalComponentPartsCost(bike);
   const jobsCost = Number(costs.jobsCost ?? 0);
   const totalCost = sum([acquisition, collectionCost, deliveryCost, partsCost, jobsCost]);
   const revenue = Number((isSold ? bike.sale_price : bike.asking_price) ?? 0);

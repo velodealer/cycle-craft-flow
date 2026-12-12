@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { bikeVat } from '@/lib/bikeVat';
 import { useVatRegistered } from '@/hooks/useVatRegistered';
+import { additionalComponentPartsCost } from '@/lib/componentBuildCosts';
 
 interface Props {
   bike: any;
@@ -35,7 +36,8 @@ export default function BikeCostBreakdown({ bike, partsCost, jobsCost, strippedI
   const acquisition = Number(bike.purchase_price ?? bike.purchase_cost ?? 0);
   const collectionCost = Number(bike.collection_cost ?? 0);
   const deliveryCost = Number(bike.delivery_cost ?? 0);
-  const prep = collectionCost + deliveryCost + partsCost + jobsCost;
+  const componentPartsCost = additionalComponentPartsCost(bike);
+  const prep = collectionCost + deliveryCost + partsCost + componentPartsCost + jobsCost;
   const totalCost = acquisition + prep;
   const gross = revenue - totalCost;
   // Export sales are zero-rated: no VAT is charged and input VAT is reclaimed,
@@ -86,6 +88,7 @@ export default function BikeCostBreakdown({ bike, partsCost, jobsCost, strippedI
         <Row label="Collection cost" value={costContribution(collectionCost)} muted />
         <Row label="Delivery cost" value={costContribution(deliveryCost)} muted />
         <Row label="Parts (after purchase VAT reclaim)" value={costContribution(partsCost)} muted />
+        {componentPartsCost > 0 && <Row label="Additional component parts" value={costContribution(componentPartsCost)} muted sub="Added to costs; original purchase price unchanged" />}
         <Row label="Labour / jobs" value={costContribution(jobsCost)} muted />
         <Row label="Total costs" value={formatCurrency(totalCost)} bold />
         <Row label="Gross profit" value={formatCurrency(gross)} bold negative={gross < 0} />
