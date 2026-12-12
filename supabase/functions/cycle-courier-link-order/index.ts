@@ -9,6 +9,7 @@ import {
   ReconnectRequired,
 } from '../_shared/cycle-courier.ts';
 import { logBikeActivity } from '../_shared/activity.ts';
+import { saveCourierMovement } from '../_shared/courier-movement.ts';
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), {
   status,
@@ -54,7 +55,7 @@ Deno.serve(async (req) => {
     if (!profile?.business_id) return json({ error: 'No dealership account' }, 403);
     const businessId = profile.business_id as string;
 
-    const { data: bike } = await supabase.from('bikes').select('id, reference, make, model').eq('id', bike_id).eq('business_id', businessId).maybeSingle();
+    const { data: bike } = await supabase.from('bikes').select('id, reference, make, model, status').eq('id', bike_id).eq('business_id', businessId).maybeSingle();
     if (!bike) return json({ error: 'Bike not found' }, 404);
 
     const response = await cycleCourierFetch(supabase as any, businessId, `/orders/${encodeURIComponent(ref)}`, { method: 'GET' });
@@ -84,12 +85,13 @@ Deno.serve(async (req) => {
     const receiver = extractParty(order, 'receiver');
     const now = new Date().toISOString();
 
-    const { data: row, error } = await supabase.from('bike_collections').insert({
+    const { data: row, error } = await saveCourierMovement(supabase, {
       business_id: businessId,
       bike_id,
       direction,
       order_id: orderId,
       tracking_number: tracking,
+      error_message: null,
       status,
       sender_name: sender.name ?? '',
       sender_email: sender.email ?? '',
@@ -107,13 +109,15 @@ Deno.serve(async (req) => {
       receiver_country: receiver.country,
       scheduled_date: order?.scheduledDate ?? order?.scheduled_date ?? null,
       completed_at: status === 'delivered' ? (order?.deliveredAt ?? order?.completedAt ?? now) : null,
-    }).select('id').single();
+    });
     if (error) throw error;
 
     let bikeStatus: string | null = null;
     if (status === 'delivered') bikeStatus = direction === 'outbound' ? 'delivered' : 'intake';
     else if (status === 'collected' && direction === 'outbound') bikeStatus = 'collected';
-    if (bikeStatus) await supabase.from('bikes').update({ status: bikeStatus }).eq('id', bike_id);
+    // Linking historic courier paperwork must never pull a sold bike back into stock.
+    const afterSale = ['sold', 'collected', 'delivered', 'split_for_parts'].includes(String((bike as any).status));
+    if (bikeStatus && !(afterSale && direction === 'inbound')) await supabase.from('bikes').update({ status: bikeStatus }).eq('id', bike_id);
 
     await logBikeActivity(bike_id, {
       kind: 'logistics',

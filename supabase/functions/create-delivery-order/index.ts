@@ -9,6 +9,7 @@ import { logBikeActivity } from '../_shared/activity.ts';
 import { assertTenantRow } from '../_shared/tenant.ts';
 import { handoverAllowed } from '../_shared/handover.ts';
 import { deliveryOverrideProfile } from '../_shared/delivery-override.ts';
+import { saveCourierMovement } from '../_shared/courier-movement.ts';
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
@@ -120,9 +121,7 @@ Deno.serve(async (req) => {
     // Record the delivery locally regardless — the courier call may fail.
     // The collection side is the dealer's own shop: Cycle Courier fills it in
     // from the address saved on their account, so we send no shop address.
-    const { data: delivery, error: createError } = await supabase
-      .from('bike_collections')
-      .insert({
+    const { data: delivery, error: createError } = await saveCourierMovement(supabase, {
         bike_id: bikeId,
         direction: 'outbound',
         status: 'pending',
@@ -144,9 +143,7 @@ Deno.serve(async (req) => {
         receiver_postcode: receiver.postcode,
         receiver_country: receiver.country,
         delivery_instructions: instructions || null,
-      })
-      .select()
-      .single();
+      });
     if (createError) throw new Error(createError.message);
 
 
@@ -212,7 +209,7 @@ Deno.serve(async (req) => {
     const orderId = responseData?.id ?? responseData?.orderId ?? responseData?.order_id;
     const trackingNumber = extractTrackingNumber(responseData);
     const shopSide = extractParty(responseData, 'sender');
-    await supabase
+    const { error: deliverySaveError } = await supabase
       .from('bike_collections')
       .update({
         order_id: orderId,
@@ -226,9 +223,11 @@ Deno.serve(async (req) => {
         address_city: shopSide.city ?? '',
         address_postcode: shopSide.postcode ?? '',
         address_country: shopSide.country ?? 'UK',
+        scheduled_date: responseData.scheduledDate ?? responseData.scheduled_date ?? null,
 
       })
       .eq('id', delivery.id);
+    if (deliverySaveError) throw new Error('The courier accepted the delivery, but its tracking could not be saved. Check the existing courier order before retrying.');
 
 
     await logBikeActivity(bikeId, {
@@ -261,7 +260,7 @@ Deno.serve(async (req) => {
         partExchangeTrackingNumber = extractTrackingNumber(returnOrder);
         const returnSender = extractParty(returnOrder, 'sender');
         const returnReceiver = extractParty(returnOrder, 'receiver');
-        const { data: returnCollection, error: returnError } = await supabase.from('bike_collections').upsert({
+        const { data: returnCollection, error: returnError } = await saveCourierMovement(supabase, {
           bike_id: partExchangeBikeId,
           direction: 'inbound',
           status: extractCourierStatus(returnOrder) || 'scheduled',
@@ -285,13 +284,15 @@ Deno.serve(async (req) => {
           delivery_instructions: returnOrder.delivery_instructions ?? returnOrder.deliveryInstructions ?? null,
           scheduled_date: returnOrder.scheduledDate ?? returnOrder.scheduled_date ?? null,
           error_message: null,
-        }, { onConflict: 'order_id,bike_id' }).select('id').single();
+        });
         if (returnError || !returnCollection) {
           partExchangeError = 'The courier booked both movements, but the return tracking could not be saved. Refresh logistics or contact support.';
           console.error('Failed to save part-exchange return:', returnError?.message);
         } else {
           partExchangeCollectionId = returnCollection.id;
-          await supabase.from('bikes').update({ status: 'awaiting_collection' }).eq('id', partExchangeBikeId);
+          if (!['delivered', 'cancelled'].includes(returnCollection.status)) {
+            await supabase.from('bikes').update({ status: 'awaiting_collection' }).eq('id', partExchangeBikeId).not('status', 'in', '(sold,collected,delivered)');
+          }
           await logBikeActivity(partExchangeBikeId, {
             kind: 'logistics',
             action: 'part_exchange_collection_booked',

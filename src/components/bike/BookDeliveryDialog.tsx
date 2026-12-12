@@ -9,6 +9,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 import { parseCustomerAddress } from '@/lib/customerAddress';
 import { bookingFailure } from '@/lib/bookingError';
+import { Switch } from '@/components/ui/switch';
 
 const empty = { name: '', email: '', phone: '', street: '', city: '', postcode: '', country: 'UK', instructions: '' };
 type Buyer = { name: string | null; email: string | null; phone: string | null; address: string | null };
@@ -22,6 +23,8 @@ export default function BookDeliveryDialog({ bikeId, onBooked }: { bikeId: strin
   const [needsOverride, setNeedsOverride] = useState(false);
   const [busy, setBusy] = useState(false);
   const [bookingError, setBookingError] = useState('');
+  const [partExchangeBikeId, setPartExchangeBikeId] = useState<string | null>(null);
+  const [includePartExchange, setIncludePartExchange] = useState(true);
 
   useEffect(() => {
     if (!open) return;
@@ -29,10 +32,12 @@ export default function BookDeliveryDialog({ bikeId, onBooked }: { bikeId: strin
     (async () => {
       const { data } = await supabase
         .from('invoices')
-        .select('external_owners:external_customer_id(name, email, phone, address)')
+        .select('part_exchange_bike_id, external_owners:external_customer_id(name, email, phone, address)')
         .eq('bike_id', bikeId).eq('type', 'sale')
+        .neq('status', 'cancelled')
         .order('created_at', { ascending: false }).limit(1).maybeSingle();
       const c = (data as any)?.external_owners as Buyer | undefined;
+      setPartExchangeBikeId((data as any)?.part_exchange_bike_id ?? null);
       if (!c) return;
       setBuyer(c);
       const address = parseCustomerAddress(c.address);
@@ -84,6 +89,7 @@ export default function BookDeliveryDialog({ bikeId, onBooked }: { bikeId: strin
         receiver_street: f.street.trim(), receiver_city: f.city.trim(), receiver_postcode: f.postcode.trim(),
         receiver_country: f.country.trim() || 'UK', delivery_instructions: f.instructions.trim(),
         override_reason: override.trim() || undefined,
+        ...(includePartExchange && partExchangeBikeId ? { part_exchange_bike_id: partExchangeBikeId } : {}),
       },
     });
     setBusy(false);
@@ -95,6 +101,7 @@ export default function BookDeliveryDialog({ bikeId, onBooked }: { bikeId: strin
       return;
     }
     toast.success('Delivery booked with Cycle Courier Co');
+    if ((data as any)?.part_exchange_error) toast.warning((data as any).part_exchange_error, { duration: 15000 });
     setOpen(false);
     onBooked();
   };
@@ -118,6 +125,7 @@ export default function BookDeliveryDialog({ bikeId, onBooked }: { bikeId: strin
           <div><Label htmlFor="delivery-postcode">Postcode</Label><Input id="delivery-postcode" value={f.postcode} onChange={set('postcode')} /></div>
           <div className="sm:col-span-2"><Label htmlFor="delivery-country">Country</Label><Input id="delivery-country" value={f.country} onChange={set('country')} /></div>
           <div className="sm:col-span-2"><Label>Instructions (optional)</Label><Textarea value={f.instructions} onChange={set('instructions')} /></div>
+          {partExchangeBikeId && <div className="sm:col-span-2 flex items-center justify-between gap-3"><Label htmlFor="delivery-part-exchange">Include linked part-exchange collection</Label><Switch id="delivery-part-exchange" checked={includePartExchange} onCheckedChange={setIncludePartExchange} /></div>}
           {needsOverride && (
             <div className="sm:col-span-2">
               <Label htmlFor="delivery-override">Reason to book with postponed jobs open (owner/admin)</Label>

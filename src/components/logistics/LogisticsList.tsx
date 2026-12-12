@@ -18,6 +18,12 @@ interface Collection {
   status: string;
   tracking_number: string | null;
   order_id: string | null;
+  direction: 'inbound' | 'outbound';
+  receiver_name: string | null;
+  receiver_email: string | null;
+  receiver_street: string | null;
+  receiver_city: string | null;
+  receiver_postcode: string | null;
   sender_name: string;
   sender_email: string;
   address_street: string;
@@ -99,10 +105,10 @@ const LogisticsList = ({ status }: LogisticsListProps) => {
     loadCollections();
   }, [status]);
 
-  const getStatusBadge = (status: string) => {
+  const getStatusBadge = (status: string, orderId: string | null) => {
     const variants: Record<string, { variant: "default" | "secondary" | "destructive" | "outline"; label: string }> = {
       created: { variant: "secondary", label: "Created" },
-      pending: { variant: "secondary", label: "Pending" },
+      pending: { variant: "secondary", label: orderId ? "Pending" : "Awaiting booking" },
       scheduled: { variant: "default", label: "Scheduled" },
       driver_to_collection: { variant: "default", label: "Driver En Route" },
       collected: { variant: "default", label: "Collected" },
@@ -131,6 +137,7 @@ const LogisticsList = ({ status }: LogisticsListProps) => {
       collection.bikes?.make.toLowerCase().includes(query) ||
       collection.bikes?.model.toLowerCase().includes(query) ||
       collection.sender_name.toLowerCase().includes(query) ||
+      collection.receiver_name?.toLowerCase().includes(query) ||
       collection.tracking_number?.toLowerCase().includes(query) ||
       collection.order_id?.toLowerCase().includes(query)
     );
@@ -146,7 +153,7 @@ const LogisticsList = ({ status }: LogisticsListProps) => {
         <div className="relative flex-1">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input
-            placeholder="Search by bike, sender, or tracking number..."
+            placeholder="Search by bike, customer, or tracking number..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             className="pl-9"
@@ -182,7 +189,7 @@ const LogisticsList = ({ status }: LogisticsListProps) => {
                     <div className="text-xs text-muted-foreground">{collection.bikes.frame_number}</div>
                   )}
                 </div>
-                {getStatusBadge(collection.status)}
+                {getStatusBadge(collection.status, collection.order_id)}
               </div>
               <ListCardRow
                 label="Tracking"
@@ -202,11 +209,11 @@ const LogisticsList = ({ status }: LogisticsListProps) => {
                 }
               />
               <ListCardRow
-                label="Sender"
+                label={collection.direction === 'outbound' ? 'Buyer' : 'Sender'}
                 value={
                   <span>
-                    {collection.sender_name}
-                    <span className="block text-xs text-muted-foreground">{collection.sender_email}</span>
+                    {collection.direction === 'outbound' ? collection.receiver_name : collection.sender_name}
+                    <span className="block text-xs text-muted-foreground">{collection.direction === 'outbound' ? collection.receiver_email : collection.sender_email}</span>
                   </span>
                 }
               />
@@ -214,9 +221,9 @@ const LogisticsList = ({ status }: LogisticsListProps) => {
                 label="Address"
                 value={
                   <span>
-                    {collection.address_street}
+                    {collection.direction === 'outbound' ? collection.receiver_street : collection.address_street}
                     <span className="block text-xs text-muted-foreground">
-                      {collection.address_city}, {collection.address_postcode}
+                      {collection.direction === 'outbound' ? collection.receiver_city : collection.address_city}, {collection.direction === 'outbound' ? collection.receiver_postcode : collection.address_postcode}
                     </span>
                   </span>
                 }
@@ -280,7 +287,7 @@ const LogisticsList = ({ status }: LogisticsListProps) => {
                       "Unknown"
                     )}
                   </TableCell>
-                  <TableCell>{getStatusBadge(collection.status)}</TableCell>
+                  <TableCell>{getStatusBadge(collection.status, collection.order_id)}</TableCell>
                   <TableCell>
                     {collection.tracking_number ? (
                       <div className="flex items-center gap-2">
@@ -299,9 +306,9 @@ const LogisticsList = ({ status }: LogisticsListProps) => {
                   </TableCell>
                    <TableCell>
                     <div className="text-sm">
-                       <div className="font-medium">{collection.sender_name}</div>
-                       <div className="truncate text-muted-foreground">{collection.address_city}, {collection.address_postcode}</div>
-                       <div className="text-xs text-muted-foreground">{collection.scheduled_date ? format(new Date(collection.scheduled_date), "dd MMM yyyy") : format(new Date(collection.created_at), "dd MMM yyyy")}</div>
+                       <div className="font-medium">{collection.direction === 'outbound' ? collection.receiver_name : collection.sender_name}</div>
+                       <div className="truncate text-muted-foreground">{collection.direction === 'outbound' ? collection.receiver_city : collection.address_city}, {collection.direction === 'outbound' ? collection.receiver_postcode : collection.address_postcode}</div>
+                       <div className="text-xs text-muted-foreground">{collection.scheduled_date ? format(new Date(collection.scheduled_date), "dd MMM yyyy") : 'Date not set'}</div>
                     </div>
                   </TableCell>
                   <TableCell className="text-right">

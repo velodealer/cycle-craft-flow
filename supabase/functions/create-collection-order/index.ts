@@ -5,11 +5,8 @@ import { cycleCourierFetch, extractTrackingNumber, extractParty, friendlyCourier
 import { cycleCourierBikeType } from '../_shared/cycle-courier-part-exchange.ts';
 import { logBikeActivity } from '../_shared/activity.ts';
 import { assertTenantRow } from '../_shared/tenant.ts';
-
-const corsHeaders = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-};
+import { saveCourierMovement } from '../_shared/courier-movement.ts';
+import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
 
 serve(async (req) => {
   if (req.method === 'OPTIONS') {
@@ -59,10 +56,9 @@ serve(async (req) => {
     console.log('Bike details:', { make: bike.make, model: bike.model, year: bike.year });
 
     // 2. Create initial collection record
-    const { data: collection, error: createError } = await supabase
-      .from('bike_collections')
-      .insert({
+    const { data: collection, error: createError } = await saveCourierMovement(supabase, {
         bike_id,
+        direction: 'inbound',
         sender_name,
         sender_email,
         sender_phone,
@@ -73,9 +69,7 @@ serve(async (req) => {
         delivery_instructions,
         status: 'pending',
         business_id: (bike as any)?.business_id ?? null
-      })
-      .select()
-      .single();
+      });
 
     if (createError) {
       console.error('Failed to create collection record:', createError);
@@ -188,6 +182,8 @@ serve(async (req) => {
         order_id: orderId,
         tracking_number: trackingNumber,
         status: responseData.status || 'scheduled',
+        error_message: null,
+        scheduled_date: responseData.scheduledDate ?? responseData.scheduled_date ?? null,
         receiver_name: shopSide.name,
         receiver_email: shopSide.email,
         receiver_phone: shopSide.phone,

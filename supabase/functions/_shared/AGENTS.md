@@ -2,6 +2,7 @@
 
 - Delivery overrides resolve profiles by Auth user_id, use all active same-dealership staff roles, and record profile IDs as actors; missing reasons or manager roles remain blocked.
 - Booking callers read non-2xx response JSON through src/lib/bookingError.ts, so provider and deferred-job reasons survive the SDK's generic error.
+- Linked courier retries from either bike resolve the sale invoice to one outbound request; saveCourierMovement reuses unbooked rows and never overwrites delivered/cancelled legs, so both Logistics cards retain their identities.
 
 - Bike sale-price edits reprice only unpaid same-dealership sale invoices in a database trigger; price_pending events use the private scheduler token and existing provider IDs, with paid-provider checks and conditional completion so old requests cannot silently clear newer work.
 - Pass the invoice business ID through QuickBooks authentication, settings refresh and invoice reads so automatic updates cannot use another dealership's connection.

@@ -1,5 +1,11 @@
 # Roadmap — production readiness
 
+## Restore linked courier bookings
+- [x] Restore both Logistics entries from the saved buyer details without changing the invoice or bike stages
+- [x] Save the requested override reason “Will set dates seperately”; leave dates unset
+- [x] Keep retries linked, reuse pending rows and show buyer details/unset dates in Logistics; 28 tests and phone/desktop checks passed; functions deployed
+- [ ] Submit the real courier booking (requires the user's external Supabase sign-in, unavailable to the agent)
+
 ## Delivery booking errors and overrides
 - [x] Fix Auth-user/profile lookup and honour all active same-dealership owner/admin roles
 - [x] Show the returned booking reason in sale, delivery and retry flows

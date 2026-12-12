@@ -10,6 +10,7 @@ import { toast } from '@/hooks/use-toast';
 import LinkCourierOrderDialog from '@/components/logistics/LinkCourierOrderDialog';
 import BookDeliveryDialog from './BookDeliveryDialog';
 import { bookingFailure } from '@/lib/bookingError';
+import { resolveCourierRetry } from '@/lib/courierRetry';
 
 interface CollectionStatusProps {
   bikeId: string;
@@ -53,42 +54,17 @@ export function CollectionStatus({ bikeId, direction = 'inbound', onUpdate, embe
 
     setRetrying(true);
     try {
-      const { data, error } = isOutbound
-        ? await supabase.functions.invoke('create-delivery-order', {
-            body: {
-              bike_id: bikeId,
-              receiver_name: collection.receiver_name,
-              receiver_email: collection.receiver_email,
-              receiver_phone: collection.receiver_phone,
-              receiver_street: collection.receiver_street,
-              receiver_city: collection.receiver_city,
-              receiver_postcode: collection.receiver_postcode,
-              receiver_country: collection.receiver_country,
-              delivery_instructions: collection.delivery_instructions,
-              override_reason: overrideReason.trim() || undefined,
-            },
-          })
-        : await supabase.functions.invoke('create-collection-order', {
-            body: {
-              bike_id: bikeId,
-              sender_name: collection.sender_name,
-              sender_email: collection.sender_email,
-              sender_phone: collection.sender_phone,
-              address_street: collection.address_street,
-              address_city: collection.address_city,
-              address_postcode: collection.address_postcode,
-              address_country: collection.address_country,
-              delivery_instructions: collection.delivery_instructions,
-            },
-          });
+      const request = await resolveCourierRetry(supabase, collection, overrideReason);
+      const { data, error } = await supabase.functions.invoke(request.functionName, { body: request.body });
 
       const failure = await bookingFailure(data, error);
       if (failure) {
-        if (isOutbound && failure.deferredJobs) setNeedsOverride(true);
+        if (failure.deferredJobs) setNeedsOverride(true);
         throw new Error(failure.message);
       }
 
       toast({ title: isOutbound ? 'Delivery rebooked successfully' : 'Collection rescheduled successfully' });
+      if ((data as any)?.part_exchange_error) toast({ title: 'Delivery booked; collection needs attention', description: (data as any).part_exchange_error, variant: 'destructive' });
       loadCollection();
       onUpdate?.();
     } catch (error: any) {
@@ -134,7 +110,7 @@ export function CollectionStatus({ bikeId, direction = 'inbound', onUpdate, embe
 
   const getStatusBadge = () => {
     const statusMap: Record<string, { variant: 'default' | 'secondary' | 'destructive', label: string }> = {
-      pending: { variant: 'secondary', label: 'Pending' },
+      pending: { variant: 'secondary', label: collection.order_id ? 'Pending' : 'Awaiting booking' },
       scheduled: { variant: 'default', label: 'Scheduled' },
       driver_to_collection: { variant: 'default', label: 'Driver En Route' },
       collected: { variant: 'default', label: 'Collected' },
@@ -154,7 +130,7 @@ export function CollectionStatus({ bikeId, direction = 'inbound', onUpdate, embe
     );
   };
 
-  const canRetry = collection.status === 'failed' || collection.error_message;
+  const canRetry = !['delivered', 'cancelled'].includes(collection.status) && (collection.status === 'failed' || collection.error_message || !collection.order_id);
 
   const details = (
     <div className="space-y-4 py-4 first:pt-0 last:pb-0">
@@ -187,7 +163,7 @@ export function CollectionStatus({ bikeId, direction = 'inbound', onUpdate, embe
         </div>
       )}
 
-      {isOutbound && needsOverride && (
+      {needsOverride && (
         <div className="space-y-2">
           <Label htmlFor={`retry-override-${bikeId}`}>Delivery override reason (owner/admin)</Label>
           <Input id={`retry-override-${bikeId}`} value={overrideReason} onChange={(e) => setOverrideReason(e.target.value)} />
@@ -244,7 +220,7 @@ export function CollectionStatus({ bikeId, direction = 'inbound', onUpdate, embe
 
       {collection.error_message && (
         <div className="bg-destructive/10 border border-destructive/20 rounded-lg p-3">
-          <p className="text-sm font-medium text-destructive mb-1">Error</p>
+          <p className="text-sm font-medium text-destructive mb-1">{collection.order_id || collection.status === 'failed' ? 'Error' : 'Booking not submitted'}</p>
           <p className="text-sm text-destructive">{collection.error_message}</p>
         </div>
       )}
