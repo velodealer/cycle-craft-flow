@@ -1,0 +1,1 @@
+REVOKE ALL ON public.bike_component_costs FROM anon;
