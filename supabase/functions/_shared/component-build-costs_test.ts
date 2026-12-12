@@ -1,5 +1,5 @@
 import { assertEquals, assertThrows } from 'jsr:@std/assert';
-import { componentBuildCostPayload, componentBuildCostsForSlots, summariseComponentBuildCosts } from '../../../src/lib/componentBuildCosts.ts';
+import { additionalComponentPartsCost, componentBuildCostPayload, componentBuildCostsForSlots, summariseComponentBuildCosts } from '../../../src/lib/componentBuildCosts.ts';
 
 Deno.test('component build total adds every entered component cost', () => {
   assertEquals(summariseComponentBuildCosts(['1250', '800.50', '49.99']), {
@@ -43,4 +43,18 @@ Deno.test('section save skips unlinked slots and rejects invalid costs only in i
     ['frame', 'fork'],
   ), { 'frame-id': 1750 });
   assertThrows(() => componentBuildCostsForSlots({ frame: '-1' }, { frame: { id: 'frame-id' } }, ['frame']));
+});
+
+Deno.test('BPS-SPE-009R keeps £708.91 acquisition and adds £325 wheels to total costs', () => {
+  const extras = additionalComponentPartsCost({ purchase_price_from_components: false, component_parts_cost: 325 });
+  assertEquals(extras, 325);
+  assertEquals(Math.round((708.91 + extras) * 100) / 100, 1033.91);
+});
+
+Deno.test('component-only builds never count their acquisition components as additional parts', () => {
+  assertEquals(additionalComponentPartsCost({ purchase_price_from_components: true, component_parts_cost: 1750 }), 0);
+});
+
+Deno.test('a bike without additional component costs has zero additional cost', () => {
+  assertEquals(additionalComponentPartsCost({}), 0);
 });

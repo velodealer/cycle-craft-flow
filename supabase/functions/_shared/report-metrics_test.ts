@@ -27,6 +27,31 @@ Deno.test('A £250 wheelset fitted from stock adds £250 to bike costs, not a cr
   assertEquals(row.margin, 11325);
 });
 
+Deno.test('Reports preserve £708.91 purchase and include £325 wheel costs once in projected profit', () => {
+  const [row] = buildBikeRows(fixture({ status: 'ready', purchase_price: 708.91, component_parts_cost: 325, purchase_price_from_components: false, asking_price: 1399, delivery_cost: 0, finance_scheme: 'margin_scheme', is_export: false }), false);
+  assertEquals(row.purchaseCost, 708.91);
+  assertEquals(row.partsCost, 325);
+  assertEquals(Math.round(row.totalCost * 100) / 100, 1033.91);
+  assertEquals(row.projectedProfit, 365.09);
+});
+
+Deno.test('Reports add component extras for a delivered export while retaining paid-invoice revenue and purchase VAT basis', () => {
+  const data = fixture({ purchase_price: 708.91, purchase_vat_treatment: 'standard_20', component_parts_cost: 325, purchase_price_from_components: false, sale_price: 1399, delivery_cost: 0 });
+  data.invoices = [{ bike_id: 'dogma', type: 'sale', status: 'paid', gross: 1500, paid_at: '2026-12-11', is_export: true }] as any;
+  const [row] = buildBikeRows(data);
+  assertEquals(row.revenue, 1500);
+  assertEquals(row.inputVat, 118.15);
+  assertEquals(row.partsCost, 325);
+  assertEquals(row.margin, 584.24);
+});
+
+Deno.test('Reports do not double-count component-only acquisition builds', () => {
+  const [row] = buildBikeRows(fixture({ purchase_price: 1750, component_parts_cost: 0, purchase_price_from_components: true, delivery_cost: 0 }), false);
+  assertEquals(row.purchaseCost, 1750);
+  assertEquals(row.partsCost, 0);
+  assertEquals(row.totalCost, 1750);
+});
+
 Deno.test('Domestic VAT qualifying sale deducts sale VAT and reclaims purchase VAT', () => {
   const [row] = buildBikeRows(fixture({ is_export: false, sale_price: 1200, purchase_price: 600, delivery_cost: 0 }));
   assertEquals(row.margin, 500);

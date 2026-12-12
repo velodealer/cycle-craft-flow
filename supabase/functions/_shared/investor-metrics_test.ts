@@ -8,6 +8,32 @@ const bike = (overrides: Partial<InvestorMetricBike>): InvestorMetricBike => ({
   finance_scheme: 'margin_scheme', is_export: false, intake_date: '2026-01-01', ...overrides,
 });
 
+Deno.test('investor totals include added wheels without changing the acquisition balance deduction', () => {
+  const purchased = bike({ purchase_price: 708.91, purchase_cost: null, component_parts_cost: 325, purchase_price_from_components: false, asking_price: 1399, collection_cost: 0, delivery_cost: 0 });
+  const summary = summariseInvestor([purchased], {}, 2000, false);
+  assertEquals(summary.bikeCost, 708.91);
+  assertEquals(summary.remainingBalance, 1291.09);
+  assertEquals(summary.totalCost, 1033.91);
+  assertEquals(summary.metrics[0].partsCost, 325);
+  assertEquals(summary.metrics[0].netProfit, 365.09);
+});
+
+Deno.test('investor delivered exports include extras and retain bike-record revenue and original purchase VAT', () => {
+  const exported = bike({ status: 'delivered', sale_price: 1399, purchase_price: 708.91, purchase_cost: null, component_parts_cost: 325, collection_cost: 0, delivery_cost: 0, finance_scheme: 'vat_qualifying', purchase_vat_treatment: 'standard_20', is_export: true });
+  const metric = investorBikeMetrics(exported, { partsCost: 0, jobsCost: 0 }, true);
+  assertEquals(metric.totalCost, 1033.91);
+  assertEquals(metric.revenue, 1399);
+  assertEquals(metric.netVat, -118.15);
+  assertEquals(metric.netProfit, 483.24);
+});
+
+Deno.test('investor component-only builds include acquisition once', () => {
+  const metric = investorBikeMetrics(bike({ purchase_price: 1750, component_parts_cost: 0, purchase_price_from_components: true, collection_cost: 0, delivery_cost: 0 }), { partsCost: 750, jobsCost: 0 }, false);
+  assertEquals(metric.acquisition, 1750);
+  assertEquals(metric.partsCost, 750);
+  assertEquals(metric.totalCost, 2500);
+});
+
 Deno.test('realised and projected ROI stay separate and opening balance is not double counted', () => {
   const sold = bike({ status: 'sold', sold_at: '2026-02-01', sale_price: 9000 });
   const active = bike({ purchase_price: 1200, purchase_cost: null, asking_price: 2400, collection_cost: 0, delivery_cost: 0, finance_scheme: 'vat_qualifying' });
