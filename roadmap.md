@@ -1,5 +1,11 @@
 # Roadmap — production readiness
 
+## Complete groupset fitting
+- [x] Add a Complete groupset option in Drivetrain that fits one stripped drivetrain/groupset stock item at a single cost
+- [x] Block overlapping individual drivetrain/brake parts; keep the groupset description in step
+- [x] Fit the SRAM groupset from BPS-GIA-KKED to BPS-SPE-DBJS (£500; parts total now £750)
+- [ ] Verify a signed-in groupset fit in the app (external Supabase session unavailable here)
+
 ## Fitted wheelset cost display
 - [x] Confirm BPS-SPE-DBJS has a positive £250 wheelset cost and no stock-return credit
 - [x] Show costs as additions to total cost, with an explanation of the separate profit deduction
