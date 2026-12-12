@@ -1,5 +1,9 @@
 # Roadmap — production readiness
 
+## Report current and sold summaries
+- [x] Separate current stock and sold totals, values and per-bike averages with VAT-adjusted projected profit
+- [x] Fourteen summary/VAT regression tests and simulated desktop/phone totals, averages, date changes and Margin tab checks passed
+
 ## Customer and consignor directories
 - [x] Separate the directories using existing relationships, preserving overlap and historical consigned bikes
 - [x] Five membership tests and simulated desktop/phone directory, overlap, filter and failed-load retry checks passed

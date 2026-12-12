@@ -48,3 +48,17 @@ Deno.test('Group totals and period profit preserve export reclaim', () => {
   assertEquals(groupStats(rows, rows, r => r.scheme)[0].margin, 2728.29);
   assertEquals(periodStats(rows, data, { from: new Date('2026-12-01'), to: new Date('2026-12-31') }).grossProfit, 2728.29);
 });
+
+Deno.test('unsold Photos bikes count as stock and projected profit includes VAT at asking price', () => {
+  const [row] = buildBikeRows(fixture({ status: 'photos', sold_at: null, asking_price: 1200, purchase_price: 600, delivery_cost: 0, is_export: false }));
+  assertEquals(row.isStock, true);
+  assertEquals(row.isSold, false);
+  assertEquals(row.projectedProfit, 500);
+});
+
+Deno.test('export projected profit reclaims purchase VAT once and completed sales are not stock', () => {
+  const [row] = buildBikeRows(fixture({ status: 'photos', sold_at: null, asking_price: 1200, purchase_price: 600, delivery_cost: 0 }));
+  assertEquals(row.projectedProfit, 700);
+  assertEquals(buildBikeRows(fixture())[0].isStock, false);
+  assertEquals(buildBikeRows(fixture({ status: 'listed' }))[0].isStock, false);
+});

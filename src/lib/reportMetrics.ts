@@ -5,7 +5,6 @@ import {
   inRange,
   priceBand,
   titleCase,
-  STOCK_STATUSES,
   sum,
   avg,
   type Range,
@@ -37,6 +36,9 @@ export interface BikeRow {
   saleDate: string | null;
   revenue: number;
   askingPrice: number;
+  hasAskingPrice?: boolean;
+  hasPurchasePrice?: boolean;
+  projectedProfit?: number;
   purchaseCost: number;
   logisticsCost: number;
   partsCost: number;
@@ -109,6 +111,8 @@ export function buildBikeRows(data: ReportsData, vatRegistered = true): BikeRow[
     const isExport = Boolean(b.is_export) || data.invoices.some((i) => i.bike_id === b.id && i.is_export && i.status !== 'cancelled' && i.type === 'sale');
     const { outputVat, inputVat, netVat } = bikeVat({ scheme: b.finance_scheme, revenue, acquisition: purchaseCost, vatRegistered, isExport });
     const margin = isSold ? Math.round((revenue - totalCost - netVat) * 100) / 100 : 0;
+    const askingPrice = Number(b.asking_price || 0);
+    const projectedVat = bikeVat({ scheme: b.finance_scheme, revenue: askingPrice, acquisition: purchaseCost, vatRegistered, isExport });
 
     const intakeDate = b.intake_date || b.created_at || null;
     const daysToSell = isSold && saleDate && intakeDate ? Math.max(0, daysBetween(intakeDate, new Date(saleDate))) : null;
@@ -133,7 +137,10 @@ export function buildBikeRows(data: ReportsData, vatRegistered = true): BikeRow[
       intakeDate,
       saleDate,
       revenue,
-      askingPrice: Number(b.asking_price || 0),
+      askingPrice,
+      hasAskingPrice: b.asking_price != null,
+      hasPurchasePrice: (b.purchase_price ?? b.purchase_cost) != null,
+      projectedProfit: Math.round((askingPrice - totalCost - projectedVat.netVat) * 100) / 100,
       purchaseCost,
       logisticsCost,
       partsCost,
@@ -145,7 +152,7 @@ export function buildBikeRows(data: ReportsData, vatRegistered = true): BikeRow[
       daysToSell,
       ageDays: daysBetween(intakeDate),
       isSold,
-      isStock: STOCK_STATUSES.includes(b.status),
+      isStock: !isSold && !b.sold_at,
       priceBand: priceBand(revenue || Number(b.asking_price || 0)),
     };
   });
