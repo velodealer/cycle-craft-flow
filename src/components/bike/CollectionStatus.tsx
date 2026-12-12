@@ -2,11 +2,14 @@ import { useEffect, useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import { Truck, RefreshCw, MapPin, Phone, Mail, Calendar } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from '@/hooks/use-toast';
 import LinkCourierOrderDialog from '@/components/logistics/LinkCourierOrderDialog';
 import BookDeliveryDialog from './BookDeliveryDialog';
+import { bookingFailure } from '@/lib/bookingError';
 
 interface CollectionStatusProps {
   bikeId: string;
@@ -20,6 +23,8 @@ export function CollectionStatus({ bikeId, direction = 'inbound', onUpdate, embe
   const [collection, setCollection] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [retrying, setRetrying] = useState(false);
+  const [needsOverride, setNeedsOverride] = useState(false);
+  const [overrideReason, setOverrideReason] = useState('');
   const isOutbound = direction === 'outbound';
 
   useEffect(() => {
@@ -48,7 +53,7 @@ export function CollectionStatus({ bikeId, direction = 'inbound', onUpdate, embe
 
     setRetrying(true);
     try {
-      const { error } = isOutbound
+      const { data, error } = isOutbound
         ? await supabase.functions.invoke('create-delivery-order', {
             body: {
               bike_id: bikeId,
@@ -60,6 +65,7 @@ export function CollectionStatus({ bikeId, direction = 'inbound', onUpdate, embe
               receiver_postcode: collection.receiver_postcode,
               receiver_country: collection.receiver_country,
               delivery_instructions: collection.delivery_instructions,
+              override_reason: overrideReason.trim() || undefined,
             },
           })
         : await supabase.functions.invoke('create-collection-order', {
@@ -76,7 +82,11 @@ export function CollectionStatus({ bikeId, direction = 'inbound', onUpdate, embe
             },
           });
 
-      if (error) throw error;
+      const failure = await bookingFailure(data, error);
+      if (failure) {
+        if (isOutbound && failure.deferredJobs) setNeedsOverride(true);
+        throw new Error(failure.message);
+      }
 
       toast({ title: isOutbound ? 'Delivery rebooked successfully' : 'Collection rescheduled successfully' });
       loadCollection();
@@ -174,6 +184,14 @@ export function CollectionStatus({ bikeId, direction = 'inbound', onUpdate, embe
         <div>
           <p className="text-sm text-muted-foreground">Tracking Number</p>
           <p className="font-mono text-sm break-all">{collection.tracking_number}</p>
+        </div>
+      )}
+
+      {isOutbound && needsOverride && (
+        <div className="space-y-2">
+          <Label htmlFor={`retry-override-${bikeId}`}>Delivery override reason (owner/admin)</Label>
+          <Input id={`retry-override-${bikeId}`} value={overrideReason} onChange={(e) => setOverrideReason(e.target.value)} />
+          <p className="text-xs text-muted-foreground">Enter your reason, then select Retry. Only a Dealership Owner or Administrator can override unfinished deferred jobs.</p>
         </div>
       )}
 

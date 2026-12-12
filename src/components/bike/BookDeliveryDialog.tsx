@@ -8,6 +8,7 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogT
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 import { parseCustomerAddress } from '@/lib/customerAddress';
+import { bookingFailure } from '@/lib/bookingError';
 
 const empty = { name: '', email: '', phone: '', street: '', city: '', postcode: '', country: 'UK', instructions: '' };
 type Buyer = { name: string | null; email: string | null; phone: string | null; address: string | null };
@@ -20,6 +21,7 @@ export default function BookDeliveryDialog({ bikeId, onBooked }: { bikeId: strin
   const [override, setOverride] = useState('');
   const [needsOverride, setNeedsOverride] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [bookingError, setBookingError] = useState('');
 
   useEffect(() => {
     if (!open) return;
@@ -74,6 +76,7 @@ export default function BookDeliveryDialog({ bikeId, onBooked }: { bikeId: strin
       return;
     }
     setBusy(true);
+    setBookingError('');
     const { data, error } = await supabase.functions.invoke('create-delivery-order', {
       body: {
         bike_id: bikeId,
@@ -84,10 +87,11 @@ export default function BookDeliveryDialog({ bikeId, onBooked }: { bikeId: strin
       },
     });
     setBusy(false);
-    const err = (data as any)?.error ?? (error ? await (error as any).context?.json?.().then((j: any) => j?.error).catch(() => null) ?? error.message : null);
-    if (err) {
-      if ((data as any)?.deferred_jobs || /deferred/i.test(err)) setNeedsOverride(true);
-      toast.error(err);
+    const failure = await bookingFailure(data, error);
+    if (failure) {
+      if (failure.deferredJobs) setNeedsOverride(true);
+      setBookingError(failure.message);
+      toast.error(failure.message, { duration: 15000 });
       return;
     }
     toast.success('Delivery booked with Cycle Courier Co');
@@ -116,11 +120,12 @@ export default function BookDeliveryDialog({ bikeId, onBooked }: { bikeId: strin
           <div className="sm:col-span-2"><Label>Instructions (optional)</Label><Textarea value={f.instructions} onChange={set('instructions')} /></div>
           {needsOverride && (
             <div className="sm:col-span-2">
-              <Label>Reason to book with postponed jobs open (owner/admin)</Label>
-              <Input value={override} onChange={(e) => setOverride(e.target.value)} />
+              <Label htmlFor="delivery-override">Reason to book with postponed jobs open (owner/admin)</Label>
+              <Input id="delivery-override" value={override} onChange={(e) => setOverride(e.target.value)} />
             </div>
           )}
         </div>
+        {bookingError && <p role="alert" className="rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">{bookingError}</p>}
         <p className="text-xs text-muted-foreground">The invoice isn't changed. Add a delivery charge to it separately if the customer is paying for delivery.</p>
         <DialogFooter>
           <Button onClick={submit} disabled={busy}>{busy && <Loader2 className="mr-1 h-4 w-4 animate-spin" />}Book delivery</Button>

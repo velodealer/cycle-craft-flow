@@ -1,5 +1,10 @@
 # Roadmap — production readiness
 
+## Delivery booking errors and overrides
+- [x] Fix Auth-user/profile lookup and honour all active same-dealership owner/admin roles
+- [x] Show the returned booking reason in sale, delivery and retry flows
+- [x] Pass 15 override/error regression tests and phone/desktop sale and delivery checks; deploy the updated function
+
 ## Part-exchange lookup and delivery addresses
 - [x] Add 99spokes full-spec autofill and component saving to newly created part-exchange bikes
 - [x] Add buyer-address copying to sale and later delivery booking

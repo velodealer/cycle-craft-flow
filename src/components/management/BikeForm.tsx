@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { hidesFinancials } from '@/lib/staffRoles';
+import { bookingFailure } from '@/lib/bookingError';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
@@ -347,10 +348,11 @@ export default function BikeForm({ bike, onSuccess, onCancel }: BikeFormProps) {
           }
         });
 
-        if (collectionError) {
+        const failure = await bookingFailure(collectionData, collectionError);
+        if (failure) {
           toast({
             title: 'Collection booking failed',
-            description: 'Bike saved but collection not arranged. You can retry from bike details.',
+            description: `Bike saved but collection not arranged: ${failure.message} Retry from bike details.`,
             variant: 'destructive'
           });
         } else {

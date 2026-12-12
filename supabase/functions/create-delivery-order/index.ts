@@ -8,6 +8,7 @@ import { cycleCourierPartExchange, extractPartExchangeReturn } from '../_shared/
 import { logBikeActivity } from '../_shared/activity.ts';
 import { assertTenantRow } from '../_shared/tenant.ts';
 import { handoverAllowed } from '../_shared/handover.ts';
+import { deliveryOverrideProfile } from '../_shared/delivery-override.ts';
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
@@ -98,18 +99,22 @@ Deno.serve(async (req) => {
     if (jobsErr) throw new Error(`Could not check deferred jobs: ${jobsErr.message}`);
     if (deferredJobs?.length) {
       const overrideReason = String(body.override_reason ?? '').trim();
-      const { data: prof } = await supabase.from('profiles').select('role').eq('id', userData.user.id).maybeSingle();
-      if (!handoverAllowed(deferredJobs.length, (prof as any)?.role, overrideReason)) {
+      const prof = await deliveryOverrideProfile(supabase, userData.user.id, bike.business_id);
+      if (!handoverAllowed(deferredJobs.length, prof?.roles, overrideReason)) {
+        const canOverride = prof?.roles.some((role: string) => role === 'admin' || role === 'owner');
+        console.warn('Delivery blocked by deferred jobs', { bike_id: bikeId, jobs: deferredJobs.length, reason_supplied: !!overrideReason, manager: !!canOverride });
         return json({
-          error: `Finish ${deferredJobs.length} deferred job(s) before booking delivery: ${deferredJobs.map((j: any) => j.title).join(', ')}`,
+          error: `Delivery blocked by ${deferredJobs.length} unfinished deferred job(s): ${deferredJobs.map((j: any) => j.title).join(', ')}. ${canOverride ? 'Enter an override reason to book anyway, or finish the jobs first.' : 'Only a Dealership Owner or Administrator can override this with a reason; ask one to book, or finish the jobs first.'}`,
+          code: 'DEFERRED_JOBS_BLOCK_DELIVERY',
           deferred_jobs: deferredJobs,
         }, 409);
       }
-      await supabase.from('bike_activity').insert({
+      const { error: activityError } = await supabase.from('bike_activity').insert({
         bike_id: bikeId, business_id: (bike as any).business_id, kind: 'job', action: 'deferred_override',
         summary: `Delivery booked with ${deferredJobs.length} deferred job(s) outstanding`,
-        detail: { reason: overrideReason, jobs: deferredJobs.map((j: any) => j.title) }, actor_id: userData.user.id,
+        detail: { reason: overrideReason, jobs: deferredJobs.map((j: any) => j.title) }, actor_id: prof!.id,
       });
+      if (activityError) throw new Error('Could not record the delivery override. Please try again.');
     }
 
     // Record the delivery locally regardless — the courier call may fail.

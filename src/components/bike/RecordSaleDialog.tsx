@@ -21,6 +21,7 @@ import SpokesLookup from '@/components/management/SpokesLookup';
 import { addressLines, parseCustomerAddress } from '@/lib/customerAddress';
 import { partExchangeAutofill, partExchangeCatalogFields } from '@/lib/partExchangeSpokes';
 import { BIKE_TYPES } from '@/lib/bikeSpec';
+import { bookingFailure } from '@/lib/bookingError';
 import {
   describeLinkResult,
   saveCatalogBike,
@@ -440,8 +441,9 @@ export default function RecordSaleDialog({ isOpen, onClose, bike, onSuccess, pre
             } : {}),
           },
         });
-        if (bookingError || (booking as any)?.error) {
-          toast.warning(`Sale saved, but the delivery booking failed: ${(booking as any)?.error ?? bookingError?.message}`);
+        const failure = await bookingFailure(booking, bookingError);
+        if (failure) {
+          toast.warning(`Sale saved, but delivery was not booked: ${failure.message} Retry from the invoice's Logistics section — do not record the sale again.`, { duration: 15000 });
         } else {
           toast.success(linkedPartExDelivery
             ? 'Delivery and part-exchange collection booked with Cycle Courier Co'
@@ -468,8 +470,9 @@ export default function RecordSaleDialog({ isOpen, onClose, bike, onSuccess, pre
             bike_type: partEx.bike_type,
           },
         });
-        if (collectionError || (collection as any)?.error) {
-          toast.warning(`Sale saved, but the part-exchange collection failed: ${(collection as any)?.error ?? collectionError?.message}`);
+        const failure = await bookingFailure(collection, collectionError);
+        if (failure) {
+          toast.warning(`Sale saved, but the part-exchange collection failed: ${failure.message}`, { duration: 15000 });
         } else {
           toast.success('Part-exchange collection booked with Cycle Courier Co');
         }
