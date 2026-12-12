@@ -674,57 +674,13 @@ export default function RecordSaleDialog({ isOpen, onClose, bike, onSuccess, pre
                 </p>
               </div>
 
-              <div className="flex items-center justify-between gap-3 border-t pt-3 sm:col-span-2">
-                <div>
-                  <Label htmlFor="collect-part-ex">Book part-exchange collection</Label>
-                  <p className="text-xs text-muted-foreground">
-                    {linkedPartExDelivery
-                      ? 'A linked Cycle Courier return brings this bike back from the buyer'
-                      : 'Cycle Courier collects the incoming bike from the seller'}
-                  </p>
-                </div>
-                <Switch id="collect-part-ex" checked={collectPartEx} onCheckedChange={setCollectPartEx} />
-              </div>
 
-              {collectPartEx && linkedPartExDelivery && (
-                <p className="rounded-md bg-muted/50 p-3 text-xs text-muted-foreground sm:col-span-2">
-                  The collection uses the buyer’s delivery address. Cycle Courier books the delivery and return together with separate tracking numbers.
-                </p>
-              )}
-
-              {collectPartEx && standalonePartExCollection && (
-                <>
-                  <div className="sm:col-span-2">
-                    <Button type="button" variant="outline" size="sm" onClick={copyPartExBuyerAddress}>Copy buyer address</Button>
-                  </div>
-                  <div className="space-y-1.5 sm:col-span-2">
-                    <Label htmlFor="px-pickup-street">Collection street</Label>
-                    <Input id="px-pickup-street" value={partExPickup.street} onChange={(e) => setPartExPickup({ ...partExPickup, street: e.target.value })} />
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label htmlFor="px-pickup-city">City</Label>
-                    <Input id="px-pickup-city" value={partExPickup.city} onChange={(e) => setPartExPickup({ ...partExPickup, city: e.target.value })} />
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label htmlFor="px-pickup-postcode">Postcode</Label>
-                    <Input id="px-pickup-postcode" value={partExPickup.postcode} onChange={(e) => setPartExPickup({ ...partExPickup, postcode: e.target.value })} />
-                  </div>
-                  <div className="space-y-1.5 sm:col-span-2">
-                    <Label htmlFor="px-pickup-country">Country</Label>
-                    <Input id="px-pickup-country" value={partExPickup.country} onChange={(e) => setPartExPickup({ ...partExPickup, country: e.target.value })} />
-                  </div>
-                  <div className="space-y-1.5 sm:col-span-2">
-                    <Label htmlFor="px-pickup-instructions">Collection instructions (optional)</Label>
-                    <Textarea id="px-pickup-instructions" rows={2} value={partExPickup.instructions} onChange={(e) => setPartExPickup({ ...partExPickup, instructions: e.target.value })} />
-                  </div>
-                </>
-              )}
             </div>
           )}
 
           <Separator />
 
-          <div className="space-y-3">
+          <div className="space-y-3" role="group" aria-label="Delivery and collection">
             <div>
               <Label htmlFor="sale-fulfilment">Fulfilment</Label>
               <p className="text-xs text-muted-foreground">How the customer gets the bike</p>
@@ -811,6 +767,55 @@ export default function RecordSaleDialog({ isOpen, onClose, bike, onSuccess, pre
                     </div>
                   </>
                 )}
+              </div>
+            )}
+            {hasPartEx && (
+              <div className="grid grid-cols-1 gap-3 rounded-md border p-3 sm:grid-cols-2">
+              <div className="flex items-center justify-between gap-3 border-t pt-3 sm:col-span-2">
+                <div>
+                  <Label htmlFor="collect-part-ex">Book part-exchange collection</Label>
+                  <p className="text-xs text-muted-foreground">
+                    {linkedPartExDelivery
+                      ? 'A linked Cycle Courier return brings this bike back from the buyer'
+                      : 'Cycle Courier collects the incoming bike from the seller'}
+                  </p>
+                </div>
+                <Switch id="collect-part-ex" checked={collectPartEx} onCheckedChange={setCollectPartEx} />
+              </div>
+
+              {collectPartEx && linkedPartExDelivery && (
+                <p className="rounded-md bg-muted/50 p-3 text-xs text-muted-foreground sm:col-span-2">
+                  The collection uses the buyer’s delivery address. Cycle Courier books the delivery and return together with separate tracking numbers.
+                </p>
+              )}
+
+              {collectPartEx && standalonePartExCollection && (
+                <>
+                  <div className="sm:col-span-2">
+                    <Button type="button" variant="outline" size="sm" onClick={copyPartExBuyerAddress}>Copy buyer address</Button>
+                  </div>
+                  <div className="space-y-1.5 sm:col-span-2">
+                    <Label htmlFor="px-pickup-street">Collection street</Label>
+                    <Input id="px-pickup-street" value={partExPickup.street} onChange={(e) => setPartExPickup({ ...partExPickup, street: e.target.value })} />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="px-pickup-city">City</Label>
+                    <Input id="px-pickup-city" value={partExPickup.city} onChange={(e) => setPartExPickup({ ...partExPickup, city: e.target.value })} />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="px-pickup-postcode">Postcode</Label>
+                    <Input id="px-pickup-postcode" value={partExPickup.postcode} onChange={(e) => setPartExPickup({ ...partExPickup, postcode: e.target.value })} />
+                  </div>
+                  <div className="space-y-1.5 sm:col-span-2">
+                    <Label htmlFor="px-pickup-country">Country</Label>
+                    <Input id="px-pickup-country" value={partExPickup.country} onChange={(e) => setPartExPickup({ ...partExPickup, country: e.target.value })} />
+                  </div>
+                  <div className="space-y-1.5 sm:col-span-2">
+                    <Label htmlFor="px-pickup-instructions">Collection instructions (optional)</Label>
+                    <Textarea id="px-pickup-instructions" rows={2} value={partExPickup.instructions} onChange={(e) => setPartExPickup({ ...partExPickup, instructions: e.target.value })} />
+                  </div>
+                </>
+              )}
               </div>
             )}
           </div>
