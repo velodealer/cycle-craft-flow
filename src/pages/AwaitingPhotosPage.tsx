@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Progress } from '@/components/ui/progress';
 import { bikeRef } from '@/lib/bikeReference';
+import BikeThumbnail from '@/components/bike/BikeThumbnail';
 
 const GUIDED_TOTAL = 18;
 
@@ -19,7 +20,7 @@ export default function AwaitingPhotosPage() {
   useEffect(() => {
     (async () => {
       const { data } = await supabase.from('bikes')
-        .select('id, reference, make, model, year, colour, size, status, updated_at, listing_photos')
+        .select('id, reference, make, model, year, colour, size, status, updated_at, photos, listing_photos')
         .in('status', ['photos', 'inspection', 'pending_approval', 'repair', 'ready'] as any).order('updated_at', { ascending: true });
       const all = data ?? [];
       const ids = all.map((b: any) => b.id);
@@ -49,6 +50,7 @@ export default function AwaitingPhotosPage() {
     return (
       <Card key={b.id}>
         <CardContent className="flex flex-wrap items-center gap-3 p-3">
+          <BikeThumbnail photos={b.photos} listingPhotos={b.listing_photos} alt={`${b.make} ${b.model}`} className="h-14 w-14" />
           <Link to={`/bikes/${b.id}`} className="min-w-0 flex-1">
             <div className="truncate font-medium">{[b.year, b.make, b.model].filter(Boolean).join(' ') || 'Bike'}</div>
             <div className="text-xs text-muted-foreground">{bikeRef(b)}{b.size ? ` · ${b.size}` : ''}{b.colour ? ` · ${b.colour}` : ''}{early.some((e) => e.id === b.id) ? ' · in workshop' : b.status === 'repair' ? ' · repairs deferred' : ''}</div>

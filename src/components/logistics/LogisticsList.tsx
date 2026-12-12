@@ -36,6 +36,7 @@ interface Collection {
     model: string;
     frame_number: string | null;
     photos: string[] | null;
+    listing_photos: string[] | null;
   } | null;
 }
 
@@ -66,7 +67,8 @@ const LogisticsList = ({ status }: LogisticsListProps) => {
             make,
             model,
             frame_number,
-            photos
+            photos,
+            listing_photos
           )
         `)
         .in("status", statuses)

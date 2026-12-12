@@ -20,7 +20,6 @@ import { toast } from '@/hooks/use-toast';
 import { listBikeOnEbay, getEbayStatus, type EbayStatus } from '@/services/ebay';
 import { listBikeOnSquarespace, getSquarespaceStatus, type SquarespaceStatus } from '@/services/squarespace';
 import { listBikeOnShopify, getShopifyStatus, type ShopifyStatus, type ShopifyListing } from '@/services/shopify';
-import { effectiveListingImages } from '@/lib/listingImages';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Download } from 'lucide-react';
 import { useListingChannels } from '@/hooks/useListingChannels';
@@ -662,7 +661,7 @@ export default function ListingsPage() {
                 return (
                   <ListCard key={bike.id} onClick={() => navigate(`/bikes/${bike.id}`)}>
                     <div className="flex gap-3">
-                      <BikeThumbnail photos={effectiveListingImages(bike)} alt={`${bike.make} ${bike.model}`} className="h-16 w-16 shrink-0" />
+                      <BikeThumbnail photos={bike.photos} listingPhotos={bike.listing_photos} alt={`${bike.make} ${bike.model}`} className="h-16 w-16 shrink-0" />
                       <div className="min-w-0 flex-1 space-y-2">
                         <div className="font-semibold leading-tight break-words">
                           {bike.make} {bike.model}

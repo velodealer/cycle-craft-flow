@@ -21,6 +21,8 @@ export interface InvestorMetricBike {
   finance_scheme: string | null;
   is_export: boolean | null;
   intake_date: string | null;
+  photos?: string[] | null;
+  listing_photos?: string[] | null;
 }
 
 export interface InvestorBikeCosts {

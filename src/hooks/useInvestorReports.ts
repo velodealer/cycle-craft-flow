@@ -25,7 +25,7 @@ export interface InvestorReport extends InvestorSummary {
   openingBalance: number | null;
 }
 
-const BIKE_SELECT = 'id, investor_id, reference, make, model, year, status, sold_at, purchase_price, purchase_cost, asking_price, sale_price, collection_cost, delivery_cost, profit_share_pct, finance_scheme, is_export, intake_date';
+const BIKE_SELECT = 'id, investor_id, reference, make, model, year, status, sold_at, purchase_price, purchase_cost, asking_price, sale_price, collection_cost, delivery_cost, profit_share_pct, finance_scheme, is_export, intake_date, photos, listing_photos';
 
 export function useInvestorReports() {
   const { businessId, hasRole } = useAuth();

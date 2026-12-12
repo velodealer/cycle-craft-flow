@@ -41,6 +41,7 @@ interface Bike {
   sale_price: number | null;
   created_at: string;
   photos: string[] | null;
+  listing_photos: string[] | null;
   storage_bay_id: string | null;
   frame_number: string | null;
   serial_number?: string | null;
@@ -113,7 +114,7 @@ export default function BikeList({ onEdit, onAdd }: BikeListProps) {
       const data = await fetchAllRows<Bike>((from, to) => {
         let query = supabase
           .from('bikes')
-          .select('id, reference, make, model, year, status, source, asking_price, purchase_price, purchase_cost, sale_price, created_at, photos, storage_bay_id, frame_number, serial_number, size, purchase_date')
+          .select('id, reference, make, model, year, status, source, asking_price, purchase_price, purchase_cost, sale_price, created_at, photos, listing_photos, storage_bay_id, frame_number, serial_number, size, purchase_date')
           .order('created_at', { ascending: false })
           .order('id');
         const filter = bikeStatusFilter(statusFilter);

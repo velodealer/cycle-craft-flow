@@ -1,5 +1,7 @@
 # Sale preparation
 
+- Internal list thumbnails use BikeThumbnail with listing_photos and photos; keep thumbnail fallback separate from marketplace publishing, which never uses intake photos.
+
 - SaleDraftActions is shared by Bikes and Listings; list queries load only draft existence, and reopening loads the full bike as the signed-in caller to avoid displaying buyer details in inventory lists.
 - RecordSaleDialog stores every incoming bike in sale_drafts.payload.partExchanges and restores legacy partEx drafts so draft upgrades cannot lose an incoming bike.
 - Mixed part exchanges use record_stock_sale (wrapping record_bike_sale for bike handling); invoices.part_exchange_value is the summed allowance, while incoming bikes/parts retain individual purchase_price/cost_price and part_exchange_invoice_id links.

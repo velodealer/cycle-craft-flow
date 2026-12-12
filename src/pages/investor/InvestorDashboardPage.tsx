@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { isBikeInStock } from '@/lib/bikeStockFilter';
+import BikeThumbnail from '@/components/bike/BikeThumbnail';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -26,6 +27,7 @@ interface InvestorBike {
   finance_scheme: string | null;
   intake_date: string | null;
   photos: string[] | null;
+  listing_photos: string[] | null;
 }
 
 const fmt = (n: number | null | undefined) => (n != null ? `£${Number(n).toFixed(2)}` : '-');
@@ -53,7 +55,7 @@ export default function InvestorDashboardPage() {
         const [{ data: bikeData, error: bikeErr }, { data: account, error: accountErr }] = await Promise.all([
           supabase
             .from('bikes')
-            .select('id, make, model, year, status, purchase_cost, purchase_price, collection_cost, delivery_cost, sale_price, asking_price, profit_share_pct, finance_scheme, intake_date, photos')
+            .select('id, make, model, year, status, purchase_cost, purchase_price, collection_cost, delivery_cost, sale_price, asking_price, profit_share_pct, finance_scheme, intake_date, photos, listing_photos')
             .eq('investor_id', userId)
             .order('intake_date', { ascending: false }),
           supabase.from('investor_accounts').select('opening_balance').eq('investor_id', userId).maybeSingle(),
@@ -166,8 +168,8 @@ export default function InvestorDashboardPage() {
                     return (
                       <TableRow key={b.id}>
                         <TableCell>
-                          <div className="font-medium">{b.make} {b.model}</div>
-                          {b.year && <div className="text-xs text-muted-foreground">{b.year}</div>}
+                          <div className="flex items-center gap-3"><BikeThumbnail photos={b.photos} listingPhotos={b.listing_photos} alt={`${b.make} ${b.model}`} className="h-12 w-12" /><div><div className="font-medium">{b.make} {b.model}</div>
+                          {b.year && <div className="text-xs text-muted-foreground">{b.year}</div>}</div></div>
                         </TableCell>
                         <TableCell><Badge variant="outline">{b.status.replace(/_/g, ' ')}</Badge></TableCell>
                         <TableCell>{fmt(c.acquisition)}</TableCell>

@@ -1,5 +1,9 @@
 # Roadmap — production readiness
 
+## Bike list thumbnails
+- [x] Load Listing Photos in bike, logistics and workshop lists; use the shared thumbnail fallback in Listings and investor bike lists
+- [x] Simulated desktop/phone checks passed on Bikes, Listings, Intake, Cleaning, Inspection, Jobs, Repairs, Logistics, Photos, investor reports, allocation and investor home; global search priority also verified
+
 ## Split-for-parts archive
 - [x] Exclude split bikes from in-stock lists and Reports; retain explicit archived filter and investment history
 - [x] Thirty-two regression tests and simulated desktop/phone stock, archive, All Statuses and report totals passed; existing dashboard stage totals already exclude split bikes
