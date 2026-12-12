@@ -1,11 +1,12 @@
 # Roadmap — production readiness
 
 ## Sale drafts and multiple part exchanges
-- [ ] Add draft reopen/delete actions to Bikes and Listings
-- [ ] Save multiple incoming bikes transactionally with summed allowances, preserving old drafts and single-bike callers
-- [ ] Process every incoming bike for specifications, stock accounting, invoice display and sale reversal
-- [ ] Preserve one linked courier swap and book additional bikes as separate collections
-- [ ] Verify money rules, draft reopen/delete and multiple-bike sale on phone and desktop
+- [x] Add draft reopen/delete actions to Bikes and Listings
+- [x] Save multiple incoming bikes transactionally with summed allowances, preserving old drafts and single-bike callers
+- [x] Process every incoming bike for specifications, stock accounting, invoice display and sale reversal; deploy reversal and confirm invalid sessions are rejected
+- [x] Preserve one linked courier swap and book additional bikes as separate collections
+- [x] Sixteen regression tests and simulated phone/desktop draft, deletion/retry, multiple-bike sale, accounting requests, courier routing and invoice checks passed
+- [ ] Verify live signed-in sales, accounting postings and courier bookings (external Supabase session unavailable here; simulations placed no real orders)
 
 ## Complete groupset fitting
 - [x] Add a Complete groupset option in Drivetrain that fits one stripped drivetrain/groupset stock item at a single cost

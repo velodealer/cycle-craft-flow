@@ -6,6 +6,7 @@ import { serviceClient, getQboAuth, qboFetch, requireUser } from '../_shared/qui
 import { logBikeActivity } from '../_shared/activity.ts';
 import { getXeroAuth, xeroFetch } from '../_shared/xero.ts';
 import { assertTenantRow } from '../_shared/tenant.ts';
+import { partExchangeBikeIds } from '../_shared/part-exchange-links.ts';
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
@@ -99,7 +100,7 @@ Deno.serve(async (req) => {
       ? await supabase.from('bikes').select('id').in('part_exchange_invoice_id', invoiceIds)
       : { data: [], error: null };
     if (incomingError) throw new Error('Could not load every part-exchange bike. Nothing has been reversed.');
-    const pxBikeIds = [...new Set([...invoices.map((invoice) => invoice.part_exchange_bike_id).filter(Boolean), ...(linkedIncoming ?? []).map((bike) => bike.id)])] as string[];
+    const pxBikeIds = partExchangeBikeIds(invoices, linkedIncoming ?? []);
     let pxBikes: any[] = [];
     if (pxBikeIds.length) {
       const { data, error: pxErr } = await supabase

@@ -1,5 +1,7 @@
 # Accounting price updates
 
+- Multiple part exchanges are enumerated by bikes.part_exchange_invoice_id; invoices.part_exchange_bike_id is only the first/legacy pointer, and reversal merges both via part-exchange-links.ts so no acquired bike or stock journal is skipped.
+
 - Delivery overrides resolve profiles by Auth user_id, use all active same-dealership staff roles, and record profile IDs as actors; missing reasons or manager roles remain blocked.
 - Booking callers read non-2xx response JSON through src/lib/bookingError.ts, so provider and deferred-job reasons survive the SDK's generic error.
 - Linked courier retries from either bike resolve the sale invoice to one outbound request; saveCourierMovement reuses unbooked rows and never overwrites delivered/cancelled legs, so both Logistics cards retain their identities.

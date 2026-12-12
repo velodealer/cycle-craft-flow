@@ -114,7 +114,9 @@ export default function RecordSaleDialog({ isOpen, onClose, bike, onSuccess, pre
 
   useEffect(() => {
     if (!isOpen) return;
+    let active = true;
     setDraftLoadFailed(false);
+    setLoadingDraft(false);
     setIsExport(Boolean(bike?.is_export));
     setSalePrice(bike?.sale_price != null ? String(bike.sale_price) : bike?.asking_price != null ? String(bike.asking_price) : '');
     setCustomerId(initialCustomerId || NEW_CUSTOMER);
@@ -136,23 +138,25 @@ export default function RecordSaleDialog({ isOpen, onClose, bike, onSuccess, pre
       .from('external_owners')
       .select('id, name, email, phone, address')
       .order('name')
-      .then(({ data }) => setCustomers(data ?? []));
-    supabase
+      .then(({ data }) => { if (active) setCustomers(data ?? []); });
+    const deliveryDefault = Promise.resolve(supabase
       .from('app_settings')
       .select('value')
       .eq('key', `default_delivery_charge:${businessId}`)
-      .maybeSingle()
+      .maybeSingle())
       .then(({ data }) => {
-        const value = Number(data?.value as any);
-        if (Number.isFinite(value) && value >= 0) setDeliveryCharge(String(value));
-      });
+        const raw = data?.value;
+        const value = typeof raw === 'number' || typeof raw === 'string' ? Number(raw) : NaN;
+        return Number.isFinite(value) && value >= 0 ? String(value) : '75';
+      }).catch(() => '75');
     if (prefill) {
+      deliveryDefault.then((value) => { if (active) setDeliveryCharge(value); });
       if (prefill.customerId) setCustomerId(prefill.customerId);
       setHasPartEx(true);
       setPartExEntries([{ ...emptyPartExchange(), bikeId: prefill.partExBikeId, make: prefill.make, model: prefill.model, value: String(prefill.value) }]);
       supabase.from('bikes').select('bike_type').eq('id', prefill.partExBikeId).maybeSingle()
         .then(({ data }) => {
-          if (data?.bike_type) setPartExEntries((entries) => entries.map((entry, index) => index === 0 ? { ...entry, bike_type: data.bike_type } : entry));
+          if (active && data?.bike_type) setPartExEntries((entries) => entries.map((entry, index) => index === 0 ? { ...entry, bike_type: data.bike_type } : entry));
         });
     } else if (bike?.id) {
       setLoadingDraft(true);
@@ -161,9 +165,13 @@ export default function RecordSaleDialog({ isOpen, onClose, bike, onSuccess, pre
         .select('payload')
         .eq('bike_id', bike.id)
         .maybeSingle())
-        .then(({ data, error }) => {
+        .then(async ({ data, error }) => {
+          if (!active) return;
           if (error) throw error;
           const d = data?.payload as any;
+          const defaultCharge = await deliveryDefault;
+          if (!active) return;
+          setDeliveryCharge(d?.deliveryCharge ?? defaultCharge);
           if (!d) return;
           if (d.customerId) setCustomerId(d.customerId);
           if (d.newCustomer) setNewCustomer((c) => ({ ...c, ...d.newCustomer }));
@@ -181,9 +189,10 @@ export default function RecordSaleDialog({ isOpen, onClose, bike, onSuccess, pre
           if (d.chargeDelivery !== undefined) setChargeDelivery(d.chargeDelivery);
           if (d.bookCourier !== undefined) setBookCourier(d.bookCourier);
           if (d.delivery) setDelivery(d.delivery);
-        }).catch((error) => { setDraftLoadFailed(true); toast.error(`Could not load the saved sale draft: ${error.message}. Close and reopen to retry; your draft has not been changed.`); })
-        .finally(() => setLoadingDraft(false));
+        }).catch((error) => { if (active) { setDraftLoadFailed(true); toast.error(`Could not load the saved sale draft: ${error.message}. Close and reopen to retry; your draft has not been changed.`); } })
+        .finally(() => { if (active) setLoadingDraft(false); });
     }
+    return () => { active = false; };
   }, [isOpen, bike?.id, bike?.is_export, bike?.sale_price, bike?.asking_price, initialCustomerId]);
 
   const draftPayload = () => ({
