@@ -1,5 +1,9 @@
 # Roadmap — production readiness
 
+## eBay inspection-grade removal
+- [x] Stop adding InspectABike grades to eBay seller condition details
+- [ ] Clean every affected existing eBay inventory item and read it back
+
 ## Investor holding and deployment
 - [x] Add recorded holding days, sold turnaround and clearly labelled annualised bike ROI
 - [x] Show deployed acquisition capital, available funds and owner allocation opportunities

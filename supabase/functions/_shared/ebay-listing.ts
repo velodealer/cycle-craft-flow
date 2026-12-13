@@ -6,6 +6,7 @@ import { buildEbayTitle, finalEbayTitle } from './ebay-title.ts';
 import { buildAspects, type AspectResult } from './ebay-aspects.ts';
 import { loadListingTemplate, renderListingHtml, loadBikeComponents } from './listing-template.ts';
 import { effectiveListingImages } from './listing-images.ts';
+import { conditionDescription } from './ebay-condition-description.ts';
 
 export interface BikeRow {
   id: string;
@@ -362,22 +363,6 @@ async function resolveCondition(
   );
 }
 
-/** Plain text, at most 1,000 characters, cut at a sentence end. */
-function conditionDescription(notes: string | null | undefined, grade: number | null, grade_label: string | null = null): string {
-  const text = String(notes ?? '')
-    .replace(/<[^>]*>/g, ' ')
-    .replace(/&nbsp;/gi, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
-  const prefix = (grade_label ? `Condition: ${grade_label}. ` : '') + (grade != null ? `InspectABike grade: ${grade}/5. ` : '');
-  const full = `${prefix}${text}`.trim();
-  const LIMIT = 1000;
-  if (full.length <= LIMIT) return full;
-  const cut = full.slice(0, LIMIT - 1);
-  const boundary = Math.max(cut.lastIndexOf('. '), cut.lastIndexOf('! '), cut.lastIndexOf('? '));
-  return (boundary > 200 ? cut.slice(0, boundary + 1) : cut.replace(/\s+\S*$/, '') + '…').trim();
-}
-
 
 function skuFor(bike: BikeRow) {
   return String(bike.reference || bike.id).replace(/[^A-Za-z0-9._-]/g, '-').slice(0, 50);
@@ -676,13 +661,9 @@ export async function prepareListing(supabase: Client, bike: BikeRow): Promise<P
     warnings.push(`eBay doesn't accept "${conditionLabel(wantedCondition)}" in this category, so it was listed as "${conditionLabel(condition!)}".`);
   } else add('condition', 'ok', `Condition: ${conditionLabel(condition!)}`);
 
-  // Condition notes, led by the InspectABike grade.
-  const { data: inspection, error: inspErr } = await supabase
-    .from('inspections').select('overall_grade').eq('bike_id', bike.id)
-    .not('overall_grade', 'is', null).order('created_at', { ascending: false }).limit(1).maybeSingle();
-  if (inspErr) throw new Error(`Could not load the inspection grade: ${inspErr.message}`);
-  const grade = (inspection as any)?.overall_grade != null ? Number((inspection as any).overall_grade) : null;
-  const condDesc = conditionDescription(bike.condition_notes, grade, collapsedFrom ? conditionLabel(collapsedFrom) : null);
+  // Seller condition details use only the dealer's notes and eBay's own condition mapping.
+  // InspectABike grades stay inside VeloDealer and are never sent to eBay.
+  const condDesc = conditionDescription(bike.condition_notes, collapsedFrom ? conditionLabel(collapsedFrom) : null);
   if (!String(bike.condition_notes ?? '').trim()) {
     add('condition_notes', 'warn', 'No condition notes', 'Used bikes sell better and get fewer disputes with condition notes.');
     warnings.push('Used bikes sell better and get fewer disputes with condition notes.');
