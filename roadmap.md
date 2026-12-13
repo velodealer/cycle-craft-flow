@@ -1,10 +1,13 @@
 # Roadmap — production readiness
 
 ## Legacy investor CSVs
-- [ ] Add isolated, validated legacy imports with duplicate protection and reversible removal
-- [ ] Review the supplied spreadsheet and standard CSVs without creating stock bikes
-- [ ] Keep historic profits in available funds; deduct current unsold acquisition costs only across owner and investor screens
-- [ ] Test parsing, money rules, permissions, saving, retry and desktop/phone review
+- [x] Add isolated, validated legacy imports with duplicate protection and reversible removal
+- [x] Review the supplied spreadsheet and standard CSVs without creating stock bikes
+- [x] Keep historic profits in available funds; deduct current unsold acquisition costs only across owner and investor screens
+- [x] Test parsing, money rules, permissions, saving, retry and desktop/phone review
+
+- [x] Twenty-nine regression tests, live rollback-only import/privacy tests and simulated 1280px/402px flows passed; the supplied CSV remains unsaved until the owner chooses an investor and confirms
+- [ ] Verify a real signed-in browser upload (external Supabase session unavailable; simulated browser saves and live database rollback calls passed)
 
 ## Purchased-bike component costs
 - [x] Preserve existing purchase prices when saving component costs; retain component-only acquisition pricing
