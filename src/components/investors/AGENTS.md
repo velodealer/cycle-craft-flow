@@ -8,3 +8,5 @@
 - Allocation edits/removal use manage_investor_bike with expected investor/share checks and bike-row locking; the owner/admin-only database trigger protects direct writes too. Only unsold/unarchived bikes may change, removal returns ownership to the dealership without changing bike values, and both actions write before/after bike history.
 
 - The allocation picker loads fitted parts, jobs, component additions and logistics, then uses investorBikeMetrics for total build cost so its display matches investor reports; acquisition-based fund deductions stay separate unless the owner changes that rule.
+
+- AllocateBikeDialog fits within the dynamic viewport, keeps its header/actions outside a scrollable details region, and preserves the nested bike-list scrolling, so Allocate remains reachable on short screens and phones.

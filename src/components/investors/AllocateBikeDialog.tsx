@@ -121,12 +121,13 @@ export default function AllocateBikeDialog({ open, onOpenChange, investorId, inv
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-xl">
-        <DialogHeader>
+      <DialogContent className="flex max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] flex-col overflow-hidden sm:max-w-xl">
+        <DialogHeader className="shrink-0">
           <DialogTitle>Allocate a bike</DialogTitle>
           <DialogDescription>Move an unsold bike from dealership-owned stock to {investorName}. Its prices and workflow stage stay unchanged.</DialogDescription>
         </DialogHeader>
-        <form onSubmit={allocate} className="space-y-4">
+        <form onSubmit={allocate} className="flex min-h-0 flex-1 flex-col gap-4">
+          <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain pr-1" role="region" aria-label="Allocation details" tabIndex={0}>
           <div className="space-y-2">
             <Label htmlFor="bike-search">Dealership-owned bike</Label>
             <div className="relative">
@@ -177,7 +178,8 @@ export default function AllocateBikeDialog({ open, onOpenChange, investorId, inv
             <p className="text-xs text-muted-foreground">Their percentage of positive net profit after costs and VAT.</p>
           </div>
           {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-          <DialogFooter>
+          </div>
+          <DialogFooter className="shrink-0 border-t pt-3">
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
             <Button type="submit" disabled={saving || !bikeId || bikesQuery.isFetching || Boolean(bikesQuery.error)}>{saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}Allocate bike</Button>
           </DialogFooter>
