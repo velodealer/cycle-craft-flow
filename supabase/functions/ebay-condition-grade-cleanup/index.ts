@@ -101,9 +101,9 @@ Deno.serve(async (req) => {
         }
 
         const replacement: Record<string, unknown> = { ...current };
-        const cleaned = stripInspectABikeGrade(existing);
-        if (cleaned) replacement.conditionDescription = cleaned;
-        else delete replacement.conditionDescription;
+        // Send an explicit empty string when no dealer notes remain. Omitting this
+        // field leaves eBay's previous seller condition text in place on some listings.
+        replacement.conditionDescription = stripInspectABikeGrade(existing);
         await ebayFetch(conn, path, { method: 'PUT', body: JSON.stringify(replacement) });
 
         // Read back each changed inventory item; never report a cleanup that eBay did not retain.
