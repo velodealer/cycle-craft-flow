@@ -62,7 +62,7 @@ export function useInvestorReports() {
           .select('bike_id, cost_price, quantity, purchase_vat_treatment')
           .not('bike_id', 'is', null)
           .range(from, to)),
-        fetchAllRows<LegacyImport>((from, to) => supabase.from('investor_legacy_imports').select('id, investor_id, source_name, entries, balance_adjustment, created_at').order('created_at', { ascending: false }).range(from, to).returns<LegacyImport[]>()),
+        fetchAllRows<LegacyImport>((from, to) => supabase.from('investor_legacy_imports').select('id, investor_id, source_name, entries, removed_indices, balance_adjustment, created_at').order('created_at', { ascending: false }).order('id').range(from, to).returns<LegacyImport[]>()),
         fetchAllRows<InvestorPayout>((from, to) => supabase.from('investor_payouts').select('id, investor_id, amount, paid_on, note, created_at').order('paid_on', { ascending: false }).order('id').range(from, to)),
       ]);
 

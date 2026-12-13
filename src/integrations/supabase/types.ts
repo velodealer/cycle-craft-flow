@@ -2181,6 +2181,7 @@ export type Database = {
           fingerprint: string
           id: string
           investor_id: string
+          removed_indices: number[]
           source_name: string
           updated_at: string
         }
@@ -2194,6 +2195,7 @@ export type Database = {
           fingerprint: string
           id?: string
           investor_id: string
+          removed_indices?: number[]
           source_name: string
           updated_at?: string
         }
@@ -2206,6 +2208,7 @@ export type Database = {
           fingerprint?: string
           id?: string
           investor_id?: string
+          removed_indices?: number[]
           source_name?: string
           updated_at?: string
         }
@@ -4712,6 +4715,10 @@ export type Database = {
       }
       record_stock_sale: { Args: { p: Json }; Returns: Json }
       regenerate_bike_reference: { Args: { _bike_id: string }; Returns: string }
+      remove_legacy_investment: {
+        Args: { _import_id: string; _index: number; _investor_id: string }
+        Returns: undefined
+      }
       remove_slot_part: { Args: { p: Json }; Returns: Json }
       save_bike_component_costs: {
         Args: { _bike_id: string; _costs: Json }

@@ -1,6 +1,6 @@
 # Investor reports
 
-- Legacy investor CSVs use `legacyInvestments.ts` for deterministic parsing and recorded returns, with an atomic SECURITY INVOKER import RPC, immutable tenant-scoped batches and server-derived duplicate fingerprints; no live stock or accounting writes occur. `summariseInvestor` is the shared fund rule: opening capital + realised live/legacy returns + explicit rounding adjustments − manual payouts − current unsold acquisition costs.
+- Legacy investor CSVs use `legacyInvestments.ts` for parsing and recorded returns, immutable original batches and duplicate fingerprints; individual removal uses the owner/admin-only SECURITY INVOKER `remove_legacy_investment` RPC and append-only original entry indices. `activeLegacyEntries` keeps indices stable; `legacyTotals` excludes removed returns and drops the batch adjustment only when no entries remain. No live stock or accounting writes occur. `summariseInvestor` is the shared fund rule: opening capital + realised live/legacy returns + explicit rounding adjustments − manual payouts − current unsold acquisition costs.
 - Worksheet sale labels may carry parenthesised notes; use only the adjacent recorded money value and reject multiple sale rows, so annotations cannot inflate historic revenue.
 
 - Manual payouts use immutable tenant-scoped investor_payouts rows and an owner/admin-only SECURITY INVOKER RPC with stable request UUIDs for safe retries; they reduce available funds but never opening capital, profits or ROI, and do not send bank payments.

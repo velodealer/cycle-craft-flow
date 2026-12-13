@@ -48,6 +48,7 @@ export const purchaseVatPrivacy = { tables: ['parts', 'bikes'], fields: ['purcha
 
 export const legacyInvestorPrivacy = {
   table: 'investor_legacy_imports', subjectLinks: ['investor_id to profiles.user_id'],
+  fields: ['entries', 'removed_indices (append-only exclusion markers; original audit entries retained)'],
   purpose: 'Investor relationship administration and historical financial reporting', lawfulBases: ['contract', 'legal obligation'],
   erasure: 'included in dealership export; cascade on authorised investor/dealership erasure, subject to six-year financial-record retention',
 } as const;

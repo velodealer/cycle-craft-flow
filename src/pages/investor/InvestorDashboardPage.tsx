@@ -63,7 +63,7 @@ export default function InvestorDashboardPage() {
   // Use the signed-in account id directly so the page never waits on the profile load.
   const userId = user?.id ?? null;
 
-  const legacyQuery = useQuery({ queryKey: ['investor-legacy', userId], enabled: Boolean(userId), queryFn: () => fetchAllRows<LegacyImport>((from, to) => supabase.from('investor_legacy_imports').select('id, investor_id, source_name, entries, balance_adjustment, created_at').eq('investor_id', userId!).order('created_at', { ascending: false }).range(from, to).returns<LegacyImport[]>()) });
+  const legacyQuery = useQuery({ queryKey: ['investor-legacy', userId], enabled: Boolean(userId), queryFn: () => fetchAllRows<LegacyImport>((from, to) => supabase.from('investor_legacy_imports').select('id, investor_id, source_name, entries, removed_indices, balance_adjustment, created_at').eq('investor_id', userId!).order('created_at', { ascending: false }).order('id').range(from, to).returns<LegacyImport[]>()) });
 
   const payoutQuery = useQuery({ queryKey: ['investor-payouts', userId], enabled: Boolean(userId), queryFn: () => fetchAllRows<InvestorPayout>((from, to) => supabase.from('investor_payouts').select('id, investor_id, amount, paid_on, note, created_at').eq('investor_id', userId!).order('paid_on', { ascending: false }).order('id').range(from, to)) });
 

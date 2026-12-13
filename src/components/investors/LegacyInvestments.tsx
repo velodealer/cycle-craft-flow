@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Upload, Trash2 } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
-import { readLegacyCsv, legacyTotals, type LegacyImport, type parseLegacyInvestments } from '@/lib/legacyInvestments';
+import { readLegacyCsv, legacyTotals, activeLegacyEntries, type LegacyImport, type parseLegacyInvestments } from '@/lib/legacyInvestments';
 import { gbp } from '@/lib/gbp';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -21,6 +21,7 @@ export default function LegacyInvestments({ investorId, imports, openingBalance,
   const [reading, setReading] = useState(false);
   const [readError, setReadError] = useState('');
   const [page, setPage] = useState(1);
+  const [removal, setRemoval] = useState<{ importId: string; index: number; bike: string; investorReturn: number; last: boolean; adjustment: number } | null>(null);
   const queryClient = useQueryClient();
   const refresh = () => Promise.all(['investor-reports', 'investor-legacy'].map(key => queryClient.invalidateQueries({ queryKey: [key] })));
   const save = useMutation({
@@ -41,7 +42,15 @@ export default function LegacyInvestments({ investorId, imports, openingBalance,
     }, onSuccess: async () => { await refresh(); toast({ title: 'Legacy import removed', description: 'Its returns are removed from the balance; opening funds are unchanged.' }); },
   });
   const total = legacyTotals(imports);
-  const allEntries = imports.flatMap(i => i.entries.map((entry, index) => ({ entry, key: `${i.id}-${index}` })));
+  const removeBike = useMutation({
+    mutationFn: async () => {
+      if (!removal) throw new Error('Choose a legacy bike to remove.');
+      const { error } = await supabase.rpc('remove_legacy_investment', { _import_id: removal.importId, _investor_id: investorId, _index: removal.index });
+      if (error) throw error;
+    },
+    onSuccess: async () => { await refresh(); setRemoval(null); toast({ title: 'Legacy bike removed', description: 'Investor history and balance updated. Opening funds and stock bikes are unchanged.' }); },
+  });
+  const allEntries = imports.flatMap(i => activeLegacyEntries(i).map(({ entry, index }) => ({ entry, index, batch: i, key: `${i.id}-${index}` })));
   const currentPage = Math.min(page, Math.max(1, Math.ceil(allEntries.length / 25)));
   const visibleEntries = allEntries.slice((currentPage - 1) * 25, currentPage * 25);
   const upload = async (file?: File) => {
@@ -61,18 +70,26 @@ export default function LegacyInvestments({ investorId, imports, openingBalance,
       <CardContent className="space-y-4">
         {!total.count ? <p className="text-sm text-muted-foreground">No legacy investments imported yet.</p> : <>
           <p className="text-sm"><strong>{total.count} historic bikes</strong> · {gbp(total.investorReturn)} recorded investor returns · {gbp(total.adjustment)} balance adjustments</p>
-          <div className="grid gap-3 sm:grid-cols-2">{visibleEntries.map(({ entry, key }) => <div key={key} className="rounded-md border p-3 text-sm">
+          <div className="grid gap-3 sm:grid-cols-2">{visibleEntries.map(({ entry, key, index, batch }) => <div key={key} className="rounded-md border p-3 text-sm">
             <p className="font-medium break-words">{entry.bike}</p><dl className="mt-2 space-y-1">
               <Row label="Purchase" value={gbp(entry.purchase)} /><Row label="Sale" value={gbp(entry.sale)} />
               <Row label="Recorded net profit" value={entry.net_profit == null ? 'Not recorded' : gbp(entry.net_profit)} /><Row label="Investor return" value={gbp(entry.investor_return)} />
-            </dl></div>)}</div>
+            </dl>{canManage && <Button size="sm" variant="ghost" className="mt-2" aria-label={`Remove legacy bike ${entry.bike}`} disabled={removeBike.isPending || remove.isPending} onClick={() => { removeBike.reset(); setRemoval({ importId: batch.id, index, bike: entry.bike, investorReturn: entry.investor_return, last: activeLegacyEntries(batch).length === 1, adjustment: Number(batch.balance_adjustment) }); }}><Trash2 className="mr-1 h-3 w-3" />Remove bike</Button>}</div>)}</div>
           {allEntries.length > 25 && <div className="flex justify-between items-center gap-2"><Button variant="outline" disabled={currentPage === 1} onClick={() => setPage(currentPage-1)}>Previous</Button><span className="text-sm">Page {currentPage} of {Math.ceil(allEntries.length/25)}</span><Button variant="outline" disabled={currentPage*25 >= allEntries.length} onClick={() => setPage(currentPage+1)}>Next</Button></div>}
-          <div className="space-y-2">{imports.map(i => <div key={i.id} className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground"><span className="break-all">{i.source_name} · {i.entries.length} bikes · {new Date(i.created_at).toLocaleDateString('en-GB')}</span>{canManage && <Button size="sm" variant="ghost" aria-label={`Remove import ${i.source_name}`} disabled={remove.isPending} onClick={() => { if (window.confirm('Remove this legacy import and its balance contribution? Opening funds and stock bikes will not change.')) remove.mutate(i.id); }}><Trash2 className="mr-1 h-3 w-3" />Remove import</Button>}</div>)}</div>
+          <div className="space-y-2">{imports.map(i => <div key={i.id} className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground"><span className="break-all">{i.source_name} · {activeLegacyEntries(i).length} bikes · {new Date(i.created_at).toLocaleDateString('en-GB')}</span>{canManage && <Button size="sm" variant="ghost" aria-label={`Remove import ${i.source_name}`} disabled={remove.isPending || removeBike.isPending} onClick={() => { if (window.confirm('Remove this legacy import and its balance contribution? Opening funds and stock bikes will not change.')) remove.mutate(i.id); }}><Trash2 className="mr-1 h-3 w-3" />Remove import</Button>}</div>)}</div>
           <p className="text-xs text-muted-foreground">Recorded historic figures are not recalculated under today’s VAT rules. Historic purchases are not deducted again from available funds.</p>
         </>}
         {remove.error && <p role="alert" className="text-sm text-destructive">{remove.error.message}</p>}
       </CardContent>
     </Card>
+    <Dialog open={Boolean(removal)} onOpenChange={value => { if (!value && !removeBike.isPending) setRemoval(null); }}>
+      <DialogContent>
+        <DialogHeader><DialogTitle>Remove legacy bike?</DialogTitle><DialogDescription>Remove {removal?.bike} from active legacy history? Its recorded investor return of {gbp(removal?.investorReturn ?? 0)} will no longer contribute to balance or ROI. Opening funds and live stock stay unchanged. The original import is retained for audit.</DialogDescription></DialogHeader>
+        {removal?.last && removal.adjustment !== 0 && <p className="text-sm">This is the last bike in this import, so its {gbp(removal.adjustment)} rounding adjustment will also stop contributing.</p>}
+        {removeBike.error && <p role="alert" className="text-sm text-destructive">{removeBike.error.message}</p>}
+        <DialogFooter><Button variant="outline" disabled={removeBike.isPending} onClick={() => setRemoval(null)}>Cancel</Button><Button variant="destructive" disabled={removeBike.isPending} onClick={() => removeBike.mutate()}>{removeBike.isPending ? 'Removing…' : 'Remove legacy bike'}</Button></DialogFooter>
+      </DialogContent>
+    </Dialog>
     <Dialog open={open} onOpenChange={value => { if (!save.isPending && !reading) setOpen(value); }}>
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
         <DialogHeader><DialogTitle>Import legacy investments</DialogTitle><DialogDescription>Review historic bikes and returns before updating this investor. No bikes will be added to inventory.</DialogDescription></DialogHeader>

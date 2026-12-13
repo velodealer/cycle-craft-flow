@@ -1,5 +1,5 @@
 import { assertEquals, assertThrows } from 'jsr:@std/assert';
-import { parseLegacyInvestments, legacyTotals } from '../../../src/lib/legacyInvestments.ts';
+import { parseLegacyInvestments, legacyTotals, activeLegacyEntries } from '../../../src/lib/legacyInvestments.ts';
 import { summariseInvestor, type InvestorMetricBike } from '../../../src/lib/investorMetrics.ts';
 
 Deno.test('standard CSV keeps recorded profit, quoted names and gross purchases', () => {
@@ -52,4 +52,25 @@ Deno.test('only current unsold bikes tie up funds; completed live returns also r
 Deno.test('removing history reverses its returns and adjustment without changing live purchases', () => {
   assertEquals(summariseInvestor([], {}, 2500, false, []).remainingBalance, 2500);
   assertEquals(legacyTotals([]).investorReturn, 0);
+});
+Deno.test('individual removal keeps stable indices and excludes only its recorded return', () => {
+  const batch = { ...legacy[0], entries: [...legacy[0].entries, { bike: 'Second', purchase: 500, sale: 600, investor_return: 50, net_profit: 100 }], removed_indices: [0] };
+  assertEquals(activeLegacyEntries(batch).map(row => [row.index, row.entry.bike]), [[1, 'Second']]);
+  const summary = summariseInvestor([], {}, 2500, false, [batch]);
+  assertEquals(summary.remainingBalance, 2550.01);
+  assertEquals(summary.realisedReturn, 50);
+  assertEquals(summary.realisedRoi, 2);
+  assertEquals(summary.legacy.count, 1);
+  assertEquals(batch.entries.length, 2);
+});
+Deno.test('removing final legacy bike also removes rounding adjustment, not opening funds', () => {
+  const summary = summariseInvestor([], {}, 2500, false, [{ ...legacy[0], removed_indices: [0] }]);
+  assertEquals(summary.remainingBalance, 2500);
+  assertEquals(summary.legacy.adjustment, 0);
+  assertEquals(summary.realisedReturn, 0);
+});
+Deno.test('removing a loss increases funds by reversing its negative return once', () => {
+  const batch = { ...legacy[0], entries: [{ ...legacy[0].entries[0], investor_return: -50 }], balance_adjustment: 0 };
+  assertEquals(summariseInvestor([], {}, 2500, false, [batch]).remainingBalance, 2450);
+  assertEquals(summariseInvestor([], {}, 2500, false, [{ ...batch, removed_indices: [0, 0] }]).remainingBalance, 2500);
 });

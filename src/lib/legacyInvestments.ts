@@ -1,11 +1,15 @@
 /** Historic figures are imported as recorded, never re-priced or sent to accounting. */
 export interface LegacyInvestment { bike: string; purchase: number; sale: number; investor_return: number; net_profit: number | null }
-export interface LegacyImport { id: string; investor_id: string; source_name: string; entries: LegacyInvestment[]; balance_adjustment: number; created_at: string }
+export interface LegacyImport { id: string; investor_id: string; source_name: string; entries: LegacyInvestment[]; removed_indices?: number[]; balance_adjustment: number; created_at: string }
+export function activeLegacyEntries(batch: Pick<LegacyImport, 'entries' | 'removed_indices'>) {
+  const removed = new Set(batch.removed_indices ?? []);
+  return batch.entries.flatMap((entry, index) => removed.has(index) ? [] : [{ entry, index }]);
+}
 export const roundLegacyMoney = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
-export function legacyTotals(imports: Pick<LegacyImport, 'entries' | 'balance_adjustment'>[]) {
-  const entries = imports.flatMap(i => i.entries);
+export function legacyTotals(imports: Pick<LegacyImport, 'entries' | 'balance_adjustment' | 'removed_indices'>[]) {
+  const entries = imports.flatMap(i => activeLegacyEntries(i).map(row => row.entry));
   const sum = (field: 'purchase' | 'sale' | 'investor_return') => roundLegacyMoney(entries.reduce((s, e) => s + e[field], 0));
-  return { count: entries.length, purchase: sum('purchase'), sale: sum('sale'), investorReturn: sum('investor_return'), adjustment: roundLegacyMoney(imports.reduce((s, i) => s + Number(i.balance_adjustment), 0)) };
+  return { count: entries.length, purchase: sum('purchase'), sale: sum('sale'), investorReturn: sum('investor_return'), adjustment: roundLegacyMoney(imports.reduce((s, i) => s + (activeLegacyEntries(i).length ? Number(i.balance_adjustment) : 0), 0)) };
 }
 function csvRows(text: string): string[][] {
   const rows: string[][] = []; let row: string[] = [], cell = '', quoted = false;
