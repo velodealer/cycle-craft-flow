@@ -2226,6 +2226,58 @@ export type Database = {
           },
         ]
       }
+      investor_payouts: {
+        Row: {
+          amount: number
+          business_id: string
+          created_at: string
+          created_by: string
+          id: string
+          investor_id: string
+          note: string | null
+          paid_on: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount: number
+          business_id: string
+          created_at?: string
+          created_by: string
+          id?: string
+          investor_id: string
+          note?: string | null
+          paid_on: string
+          updated_at?: string
+        }
+        Update: {
+          amount?: number
+          business_id?: string
+          created_at?: string
+          created_by?: string
+          id?: string
+          investor_id?: string
+          note?: string | null
+          paid_on?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "investor_payouts_business_id_fkey"
+            columns: ["business_id"]
+            isOneToOne: false
+            referencedRelation: "businesses"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "investor_payouts_investor_id_fkey"
+            columns: ["investor_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["user_id"]
+          },
+        ]
+      }
       invoice_counters: {
         Row: {
           business_id: string
@@ -4525,6 +4577,32 @@ export type Database = {
         Returns: undefined
       }
       record_bike_sale: { Args: { p: Json }; Returns: Json }
+      record_investor_payout: {
+        Args: {
+          _amount: number
+          _id: string
+          _investor_id: string
+          _note?: string
+          _paid_on: string
+        }
+        Returns: {
+          amount: number
+          business_id: string
+          created_at: string
+          created_by: string
+          id: string
+          investor_id: string
+          note: string | null
+          paid_on: string
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "investor_payouts"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       record_part_sale: {
         Args: {
           _customer_name: string

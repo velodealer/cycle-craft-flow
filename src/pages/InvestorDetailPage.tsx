@@ -1,3 +1,4 @@
+import InvestorPayouts from '@/components/investors/InvestorPayouts';
 import LegacyInvestments from '@/components/investors/LegacyInvestments';
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
@@ -44,7 +45,7 @@ export default function InvestorDetailPage() {
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Stat label="Opening balance" value={report.openingBalance == null ? 'Not set' : investorGbp(report.openingBalance)} />
-        <Stat label="Balance remaining" value={report.remainingBalance == null ? 'Not set' : investorGbp(report.remainingBalance)} sub="Capital + realised returns − unsold purchases" />
+        <Stat label="Balance remaining" value={report.remainingBalance == null ? 'Not set' : investorGbp(report.remainingBalance)} sub="Capital + realised returns − payouts − unsold purchases" />
         <Stat label="Bike purchase cost" value={investorGbp(report.bikeCost)} sub={`${report.totalBikes} bikes · ${investorGbp(report.totalCost)} total costs`} />
         <Stat label="Realised return" value={investorGbp(report.realisedReturn)} sub={`${investorGbp(report.saleRevenue)} sale revenue`} />
         <Stat label="Realised ROI" value={pct(report.realisedRoi)} sub="Completed sales ÷ opening balance" />
@@ -84,6 +85,8 @@ export default function InvestorDetailPage() {
           )}
         </CardContent>
       </Card>
+
+      <InvestorPayouts investorId={id} payouts={report.payouts} remainingBalance={report.remainingBalance} canRecord={hasRole('owner')} />
 
       <LegacyInvestments investorId={id} imports={report.legacyImports} openingBalance={report.openingBalance} canManage={canManage} />
 

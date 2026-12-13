@@ -51,3 +51,9 @@ export const legacyInvestorPrivacy = {
   purpose: 'Investor relationship administration and historical financial reporting', lawfulBases: ['contract', 'legal obligation'],
   erasure: 'included in dealership export; cascade on authorised investor/dealership erasure, subject to six-year financial-record retention',
 } as const;
+
+export const investorPayoutPrivacy = {
+  table: 'investor_payouts', subjectLinks: ['investor_id to profiles.user_id', 'created_by to profiles.user_id'],
+  purpose: 'Investor payout administration and financial audit history', lawfulBases: ['contract', 'legal obligation'],
+  erasure: 'Included in dealership export; cascade on approved profile/dealership erasure subject to six-year financial-record retention',
+} as const;

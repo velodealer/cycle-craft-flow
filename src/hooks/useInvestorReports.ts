@@ -1,3 +1,4 @@
+import { type InvestorPayout } from '@/lib/investorPayouts';
 import { type LegacyImport } from '@/lib/legacyInvestments';
 import { purchaseVat } from '@/lib/purchaseVat';
 import { useQuery } from '@tanstack/react-query';
@@ -39,7 +40,7 @@ export function useInvestorReports() {
     queryKey: ['investor-reports', businessId, vatRegistered],
     enabled: Boolean(businessId) && allowed && !vatLoading,
     queryFn: async (): Promise<InvestorReport[]> => {
-      const [investors, accounts, bikes, jobs, parts, legacyImports] = await Promise.all([
+      const [investors, accounts, bikes, jobs, parts, legacyImports, payouts] = await Promise.all([
         loadInvestorDirectory(),
         fetchAllRows<InvestorAccount>((from, to) => supabase
           .from('investor_accounts')
@@ -62,6 +63,7 @@ export function useInvestorReports() {
           .not('bike_id', 'is', null)
           .range(from, to)),
         fetchAllRows<LegacyImport>((from, to) => supabase.from('investor_legacy_imports').select('id, investor_id, source_name, entries, balance_adjustment, created_at').order('created_at', { ascending: false }).range(from, to).returns<LegacyImport[]>()),
+        fetchAllRows<InvestorPayout>((from, to) => supabase.from('investor_payouts').select('id, investor_id, amount, paid_on, note, created_at').order('paid_on', { ascending: false }).order('id').range(from, to)),
       ]);
 
       const costsByBike: Record<string, InvestorBikeCosts> = {};
@@ -86,7 +88,7 @@ export function useInvestorReports() {
           investor,
           account,
           openingBalance,
-          ...summariseInvestor(investorBikes, costsByBike, openingBalance, vatRegistered, legacyImports.filter(i => i.investor_id === investor.user_id)),
+          ...summariseInvestor(investorBikes, costsByBike, openingBalance, vatRegistered, legacyImports.filter(i => i.investor_id === investor.user_id), payouts.filter(p => p.investor_id === investor.user_id)),
         };
       });
     },

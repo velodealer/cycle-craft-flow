@@ -1,3 +1,5 @@
+import InvestorPayouts from '@/components/investors/InvestorPayouts';
+import { type InvestorPayout } from '@/lib/investorPayouts';
 import LegacyInvestments from '@/components/investors/LegacyInvestments';
 import { useQuery } from '@tanstack/react-query';
 import { fetchAllRows } from '@/lib/fetchAll';
@@ -63,6 +65,8 @@ export default function InvestorDashboardPage() {
 
   const legacyQuery = useQuery({ queryKey: ['investor-legacy', userId], enabled: Boolean(userId), queryFn: () => fetchAllRows<LegacyImport>((from, to) => supabase.from('investor_legacy_imports').select('id, investor_id, source_name, entries, balance_adjustment, created_at').eq('investor_id', userId!).order('created_at', { ascending: false }).range(from, to).returns<LegacyImport[]>()) });
 
+  const payoutQuery = useQuery({ queryKey: ['investor-payouts', userId], enabled: Boolean(userId), queryFn: () => fetchAllRows<InvestorPayout>((from, to) => supabase.from('investor_payouts').select('id, investor_id, amount, paid_on, note, created_at').eq('investor_id', userId!).order('paid_on', { ascending: false }).order('id').range(from, to)) });
+
   useEffect(() => {
     if (authLoading) return;
     if (!userId) { setLoading(false); setError('You are not signed in. Please sign in again.'); return; }
@@ -107,7 +111,7 @@ export default function InvestorDashboardPage() {
   }, [userId, authLoading, reloadKey, vatRegistered]);
 
   const metricCosts = Object.fromEntries(Object.entries(costsByBike).map(([id, cost]) => [id, { partsCost: cost, jobsCost: 0 }]));
-  const summary = summariseInvestor(bikes as InvestorMetricBike[], metricCosts, openingBalance, vatRegistered, legacyQuery.data ?? []);
+  const summary = summariseInvestor(bikes as InvestorMetricBike[], metricCosts, openingBalance, vatRegistered, legacyQuery.data ?? [], payoutQuery.data ?? []);
   const computeBike = (b: InvestorBike) => {
     const m = investorBikeMetrics(b as InvestorMetricBike, metricCosts[b.id], vatRegistered);
     return { acquisition: m.acquisition, totalCosts: m.totalCost, revenue: m.revenue, gross: m.grossProfit, vat: m.netVat, net: m.netProfit, myReturn: m.investorReturn, isSold: m.isSold };
@@ -118,7 +122,7 @@ export default function InvestorDashboardPage() {
   const unrealisedReturn = summary.projectedReturn - summary.realisedReturn;
   const realisedRoi = summary.realisedRoi;
   const projectedRoi = summary.projectedRoi;
-  const awaiting = loading || legacyQuery.isLoading || Boolean(legacyQuery.error);
+  const awaiting = loading || legacyQuery.isLoading || payoutQuery.isLoading || Boolean(legacyQuery.error) || Boolean(payoutQuery.error);
 
   return (
     <div className="space-y-6">
@@ -144,7 +148,9 @@ export default function InvestorDashboardPage() {
         <StatCard icon={<TrendingUp className="h-4 w-4" />} label="Realised ROI" value={awaiting ? '…' : realisedRoi == null ? '—' : `${realisedRoi.toFixed(2)}%`} sub={projectedRoi == null ? 'Opening balance needed' : `${projectedRoi.toFixed(2)}% projected`} />
       </div>
 
-      <StatCard icon={<Wallet className="h-4 w-4" />} label="Balance remaining" value={awaiting ? '…' : summary.remainingBalance == null ? 'Not recorded' : fmt(summary.remainingBalance)} sub="Capital + realised returns − unsold purchases" />
+      <StatCard icon={<Wallet className="h-4 w-4" />} label="Balance remaining" value={awaiting ? '…' : summary.remainingBalance == null ? 'Not recorded' : fmt(summary.remainingBalance)} sub="Capital + realised returns − payouts − unsold purchases" />
+      {payoutQuery.error && <div role="alert" className="text-sm text-destructive">Payouts could not be loaded. Balances are incomplete. <Button variant="outline" size="sm" onClick={() => payoutQuery.refetch()}>Retry payouts</Button></div>}
+      {!payoutQuery.isLoading && !payoutQuery.error && userId && <InvestorPayouts investorId={userId} payouts={payoutQuery.data ?? []} remainingBalance={summary.remainingBalance} />}
       {legacyQuery.error && <div role="alert" className="text-sm text-destructive">Legacy investments could not be loaded. Balances are incomplete. <Button variant="outline" size="sm" onClick={() => legacyQuery.refetch()}>Retry</Button></div>}
       {!legacyQuery.isLoading && !legacyQuery.error && userId && <LegacyInvestments investorId={userId} imports={legacyQuery.data ?? []} openingBalance={openingBalance} />}
 

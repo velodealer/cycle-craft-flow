@@ -1,3 +1,4 @@
+import { payoutTotal, type InvestorPayout } from './investorPayouts.ts';
 import { legacyTotals, type LegacyImport } from './legacyInvestments.ts';
 import { bikeVat } from './bikeVat.ts';
 import { isBikeInStock } from './bikeStockFilter.ts';
@@ -100,8 +101,10 @@ export function summariseInvestor(
   openingBalance: number | null,
   vatRegistered = true,
   legacyImports: LegacyImport[] = [],
+  payouts: InvestorPayout[] = [],
 ) {
   const legacy = legacyTotals(legacyImports);
+  const totalPayouts = payoutTotal(payouts);
   const metrics = bikes.map((bike) => investorBikeMetrics(bike, costsByBike[bike.id], vatRegistered));
   const sold = metrics.filter((metric) => metric.isSold);
   const active = metrics.filter((metric) => isBikeInStock(metric.bike));
@@ -112,12 +115,14 @@ export function summariseInvestor(
     metrics,
     legacy,
     legacyImports,
+    payouts,
+    totalPayouts,
     totalBikes: metrics.length,
     activeBikes: active.length,
     soldBikes: sold.length,
     bikeCost: sum(metrics.map((metric) => metric.acquisition)),
     /** Completed investments return capital; only unsold stock ties up acquisition funds. */
-    remainingBalance: openingBalance == null ? null : money(openingBalance + realisedReturn + legacy.adjustment - sum(active.map(metric => metric.acquisition))),
+    remainingBalance: openingBalance == null ? null : money(openingBalance + realisedReturn + legacy.adjustment - totalPayouts - sum(active.map(metric => metric.acquisition))),
     totalCost: sum(metrics.map((metric) => metric.totalCost)),
     saleRevenue: sum([...sold.map((metric) => metric.revenue), legacy.sale]),
     currentAskingValue: sum(active.map((metric) => metric.revenue)),
