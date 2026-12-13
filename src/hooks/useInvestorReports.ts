@@ -30,7 +30,7 @@ export interface InvestorReport extends InvestorSummary {
   isActive: boolean;
 }
 
-const BIKE_SELECT = 'id, investor_id, reference, make, model, year, status, sold_at, purchase_price, purchase_cost, purchase_price_from_components, component_parts_cost, asking_price, sale_price, collection_cost, delivery_cost, profit_share_pct, finance_scheme, purchase_vat_treatment, is_export, intake_date, photos, listing_photos';
+const BIKE_SELECT = 'id, investor_id, reference, make, model, year, status, sold_at, purchase_date, purchase_price, purchase_cost, purchase_price_from_components, component_parts_cost, asking_price, sale_price, collection_cost, delivery_cost, profit_share_pct, finance_scheme, purchase_vat_treatment, is_export, intake_date, photos, listing_photos';
 
 export function useInvestorReports() {
   const { businessId, hasRole } = useAuth();

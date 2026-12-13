@@ -1,3 +1,5 @@
+import InvestorPerformance from '@/components/investors/InvestorPerformance';
+import { investmentHolding } from '@/lib/investorDeployment';
 import InvestorPayouts from '@/components/investors/InvestorPayouts';
 import { type InvestorPayout } from '@/lib/investorPayouts';
 import LegacyInvestments from '@/components/investors/LegacyInvestments';
@@ -44,6 +46,7 @@ interface InvestorBike {
   purchase_vat_treatment?: string | null;
   is_export?: boolean | null;
   intake_date: string | null;
+  purchase_date?: string | null;
   photos: string[] | null;
   listing_photos: string[] | null;
 }
@@ -78,7 +81,7 @@ export default function InvestorDashboardPage() {
         const [{ data: bikeData, error: bikeErr }, { data: account, error: accountErr }] = await Promise.all([
           supabase
             .from('bikes')
-            .select('id, reference, make, model, year, status, sold_at, purchase_cost, purchase_price, purchase_price_from_components, component_parts_cost, collection_cost, delivery_cost, sale_price, asking_price, profit_share_pct, finance_scheme, purchase_vat_treatment, is_export, intake_date, photos, listing_photos')
+            .select('id, reference, make, model, year, status, sold_at, purchase_cost, purchase_price, purchase_price_from_components, component_parts_cost, collection_cost, delivery_cost, sale_price, asking_price, profit_share_pct, finance_scheme, purchase_vat_treatment, is_export, intake_date, purchase_date, photos, listing_photos')
             .eq('investor_id', userId)
             .order('intake_date', { ascending: false }),
           supabase.from('investor_accounts').select('opening_balance').eq('investor_id', userId).maybeSingle(),
@@ -150,6 +153,8 @@ export default function InvestorDashboardPage() {
 
       <StatCard icon={<Wallet className="h-4 w-4" />} label="Balance remaining" value={awaiting ? '…' : summary.remainingBalance == null ? 'Not recorded' : fmt(summary.remainingBalance)} sub="Capital + realised returns − payouts − unsold purchases" />
 
+      <InvestorPerformance report={summary} loading={awaiting || Boolean(error)} />
+
       <Card>
         <CardHeader>
           <CardTitle>Your bikes</CardTitle>
@@ -173,6 +178,7 @@ export default function InvestorDashboardPage() {
                       <Link to={`/investor/bikes/${b.id}`} className="break-words font-semibold hover:underline">{b.make} {b.model}</Link>
                       {b.year && <p className="text-xs text-muted-foreground">{b.year}</p>}
                       <Badge variant="outline" className="mt-1 whitespace-normal">{b.status.replace(/_/g, ' ')}</Badge>
+                      <p className="mt-1 text-xs text-muted-foreground">{investmentHolding(investorBikeMetrics(b as InvestorMetricBike)).label}</p>
                     </div>
                   </div>
                   <dl className="mt-4 grid grid-cols-2 gap-3 text-sm">
@@ -218,7 +224,7 @@ export default function InvestorDashboardPage() {
                           <div className="flex items-center gap-3"><BikeThumbnail photos={b.photos} listingPhotos={b.listing_photos} alt={`${b.make} ${b.model}`} className="h-12 w-12" /><div><div className="font-medium">{b.make} {b.model}</div>
                           {b.year && <div className="text-xs text-muted-foreground">{b.year}</div>}</div></div>
                         </TableCell>
-                        <TableCell><Badge variant="outline">{b.status.replace(/_/g, ' ')}</Badge></TableCell>
+                        <TableCell><Badge variant="outline">{b.status.replace(/_/g, ' ')}</Badge><p className="mt-1 text-xs text-muted-foreground">{investmentHolding(investorBikeMetrics(b as InvestorMetricBike)).label}</p></TableCell>
                         <TableCell>{fmt(c.acquisition)}</TableCell>
                         <TableCell>{fmt(b.collection_cost)}</TableCell>
                         <TableCell>{fmt(b.delivery_cost)}</TableCell>

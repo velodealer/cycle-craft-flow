@@ -14,3 +14,5 @@
 - Investor administrative status is stored separately in investor_status to preserve unset opening balances and all financial history; set_investor_status is tenant-scoped and SECURITY INVOKER. InvestorOverview uses equal-weight valid ROI averages, counts retained legacy purchases/bikes, and reserves potential sales for unsold live asking prices.
 
 - My investments places funded bikes below summary figures and before payouts/legacy history; narrow screens use semantic lists with expandable cost breakdowns and wide screens retain the comparison table, so all financial facts remain available without sideways phone scrolling.
+
+- Holding/annualised metrics use investorDeployment.ts and recorded purchase/sale dates, excluding undated legacy and zero-day annualisation; InvestorPerformance is shared by dealer detail and investor home so formulas and labels agree. CapitalDeployment uses unsold acquisition deductions and preserves negative cash/over-100% utilisation; owner opportunities are informational, never automatic writes.

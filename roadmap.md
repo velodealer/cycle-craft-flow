@@ -1,5 +1,10 @@
 # Roadmap — production readiness
 
+## Investor holding and deployment
+- [x] Add recorded holding days, sold turnaround and clearly labelled annualised bike ROI
+- [x] Show deployed acquisition capital, available funds and owner allocation opportunities
+- [x] 24 calculation regressions and simulated desktop/phone investor, owner, detail and status-filter checks passed; no real accounts changed
+
 ## Investor mobile view
 - [x] Move Your bikes below numbers and above payouts/legacy history
 - [x] Add narrow-screen cards with expandable costs and bike links; preserve wide-screen table and all financial facts

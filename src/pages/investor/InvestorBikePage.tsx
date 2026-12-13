@@ -1,3 +1,5 @@
+import { investmentHolding } from '@/lib/investorDeployment';
+import { isInvestorBikeSold } from '@/lib/investorMetrics';
 import { bikeVat } from '@/lib/bikeVat';
 import { additionalComponentPartsCost } from '@/lib/componentBuildCosts';
 import { useEffect, useState, useCallback } from 'react';
@@ -102,6 +104,8 @@ export default function InvestorBikePage() {
         </div>
         <Badge variant="outline">{String(bike.status).replace(/_/g, ' ')}</Badge>
       </div>
+
+      <p className="text-sm text-muted-foreground">{investmentHolding({ bike, isSold: isInvestorBikeSold(bike), acquisition: 0, investorReturn: 0 }).label}</p>
 
       <StatusProgressBar currentStatus={bike.status} bikeId={bike.id} />
 
