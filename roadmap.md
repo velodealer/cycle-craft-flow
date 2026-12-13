@@ -1,5 +1,10 @@
 # Roadmap — production readiness
 
+## Manual investor payouts
+- [ ] Add owner-only, tenant-scoped payout recording and history
+- [ ] Deduct payouts from balances across owner and investor views without changing ROI
+- [ ] Verify money rules, permissions, retry safety and desktop/phone flow
+
 ## Legacy investor CSVs
 - [x] Recognise annotated Sale labels in Mansoor's worksheet without adding note amounts; ten regression tests and desktop/phone real-file upload simulations passed
 - [x] Add isolated, validated legacy imports with duplicate protection and reversible removal
