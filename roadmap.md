@@ -1,5 +1,11 @@
 # Roadmap — production readiness
 
+## Legacy investor CSVs
+- [ ] Add isolated, validated legacy imports with duplicate protection and reversible removal
+- [ ] Review the supplied spreadsheet and standard CSVs without creating stock bikes
+- [ ] Keep historic profits in available funds; deduct current unsold acquisition costs only across owner and investor screens
+- [ ] Test parsing, money rules, permissions, saving, retry and desktop/phone review
+
 ## Purchased-bike component costs
 - [x] Preserve existing purchase prices when saving component costs; retain component-only acquisition pricing
 - [x] Include added component costs once in bike, Repairs, Reports, investor and split-for-parts cost/profit views; source changes to consignment also keep the calculated extra total
