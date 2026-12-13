@@ -1,9 +1,10 @@
 # Roadmap — production readiness
 
 ## Investor allocation changes
-- [ ] Add secure profit-split edits and allocation removal with recorded history
-- [ ] Add desktop/phone controls and refresh investor balances and stock views
-- [ ] Test permissions, preserved bike values, balance release and failed-save retry
+- [x] Add secure profit-split edits and allocation removal with recorded history
+- [x] Add desktop/phone controls and refresh investor balances and stock views
+- [x] Twenty regression tests, live rollback checks and desktop/phone simulations passed for permissions, preserved bike values, balance release and failed-save retry
+- [ ] Verify a real signed-in allocation edit/removal (external Supabase cannot mint an agent session; no real allocation was changed)
 - [x] Confirmed unsold-only profit-split edits; completed returns remain fixed
 
 ## Manual investor payouts

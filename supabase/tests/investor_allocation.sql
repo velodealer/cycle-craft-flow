@@ -3,7 +3,7 @@ DO $$
 DECLARE manager uuid; tenant uuid; investor uuid; mechanic uuid; original public.bikes; changed public.bikes; rejected boolean; count_before bigint;
 BEGIN
  SELECT p.user_id,p.business_id INTO manager,tenant FROM public.profiles p JOIN public.businesses b ON b.id=p.business_id WHERE p.deleted_at IS NULL AND b.status='active' AND (p.role IN ('owner','admin') OR EXISTS(SELECT 1 FROM public.staff_roles s WHERE s.profile_id=p.id AND s.role IN ('owner','admin'))) AND EXISTS(SELECT 1 FROM public.bikes i WHERE i.business_id=p.business_id AND i.source='investor' AND i.sold_at IS NULL AND i.status NOT IN ('sold','collected','delivered','split_for_parts')) LIMIT 1;
- SELECT * INTO original FROM public.bikes WHERE business_id=tenant AND source='investor' AND sold_at IS NULL AND status NOT IN ('sold','collected','delivered','split_for_parts') LIMIT 1;
+ SELECT b.* INTO original FROM public.bikes b JOIN public.profiles p ON p.user_id=b.investor_id WHERE b.business_id=tenant AND b.source='investor' AND b.sold_at IS NULL AND b.status NOT IN ('sold','collected','delivered','split_for_parts') AND p.role NOT IN ('owner','admin') AND NOT EXISTS(SELECT 1 FROM public.staff_roles s WHERE s.profile_id=p.id AND s.role IN ('owner','admin')) LIMIT 1;
  investor:=original.investor_id;
  SELECT p.user_id INTO mechanic FROM public.profiles p WHERE p.business_id=tenant AND p.deleted_at IS NULL AND p.role='mechanic' AND NOT EXISTS(SELECT 1 FROM public.staff_roles s WHERE s.profile_id=p.id AND s.role IN ('owner','admin')) LIMIT 1;
  IF manager IS NULL OR original.id IS NULL THEN RAISE EXCEPTION 'No allocated unsold bike for regression checks'; END IF;
