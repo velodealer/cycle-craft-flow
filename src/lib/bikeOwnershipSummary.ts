@@ -21,3 +21,15 @@ export function bikeOwnershipSummary(bikes: readonly { source: string; asking_pr
     };
   });
 }
+
+/** Combine the displayed ownership groups without rounding money a second time. */
+export function combinedBikeOwnershipSummary(groups: ReturnType<typeof bikeOwnershipSummary>) {
+  return {
+    source: 'all', label: 'Total — all ownership',
+    count: groups.reduce((sum, group) => sum + group.count, 0),
+    value: groups.reduce((pence, group) => pence + Math.round(group.value * 100), 0) / 100,
+    purchaseValue: groups.reduce((pence, group) => pence + Math.round(group.purchaseValue * 100), 0) / 100,
+    unpricedCount: groups.reduce((sum, group) => sum + group.unpricedCount, 0),
+    missingPurchaseCount: groups.reduce((sum, group) => sum + group.missingPurchaseCount, 0),
+  };
+}
