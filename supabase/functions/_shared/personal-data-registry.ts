@@ -70,3 +70,9 @@ export const bikeTrackingDatesPrivacy = {
   purpose: 'Consignment administration and holding-time reporting', lawfulBases: ['contract', 'legitimate interests'],
   erasure: 'Existing bike export and approved erasure; retain where needed for six-year financial obligations',
 } as const;
+
+export const investorStatusPrivacy = {
+  table: 'investor_status', subjectLinks: ['investor_id to profiles.user_id', 'updated_by to profiles.user_id'],
+  purpose: 'Investor relationship active/inactive administration', lawfulBases: ['contract', 'legitimate interests'],
+  erasure: 'included in dealership export; cascade on approved profile/dealership erasure, subject to six-year financial retention where required',
+} as const;

@@ -27,6 +27,7 @@ export interface InvestorReport extends InvestorSummary {
   investor: InvestorDirectoryProfile;
   account: InvestorAccount | null;
   openingBalance: number | null;
+  isActive: boolean;
 }
 
 const BIKE_SELECT = 'id, investor_id, reference, make, model, year, status, sold_at, purchase_price, purchase_cost, purchase_price_from_components, component_parts_cost, asking_price, sale_price, collection_cost, delivery_cost, profit_share_pct, finance_scheme, purchase_vat_treatment, is_export, intake_date, photos, listing_photos';
@@ -40,7 +41,7 @@ export function useInvestorReports() {
     queryKey: ['investor-reports', businessId, vatRegistered],
     enabled: Boolean(businessId) && allowed && !vatLoading,
     queryFn: async (): Promise<InvestorReport[]> => {
-      const [investors, accounts, bikes, jobs, parts, legacyImports, payouts] = await Promise.all([
+      const [investors, accounts, bikes, jobs, parts, legacyImports, payouts, statuses] = await Promise.all([
         loadInvestorDirectory(),
         fetchAllRows<InvestorAccount>((from, to) => supabase
           .from('investor_accounts')
@@ -64,6 +65,7 @@ export function useInvestorReports() {
           .range(from, to)),
         fetchAllRows<LegacyImport>((from, to) => supabase.from('investor_legacy_imports').select('id, investor_id, source_name, entries, removed_indices, balance_adjustment, created_at').order('created_at', { ascending: false }).order('id').range(from, to).returns<LegacyImport[]>()),
         fetchAllRows<InvestorPayout>((from, to) => supabase.from('investor_payouts').select('id, investor_id, amount, paid_on, note, created_at').order('paid_on', { ascending: false }).order('id').range(from, to)),
+        fetchAllRows<{ investor_id: string; is_active: boolean }>((from, to) => supabase.from('investor_status').select('investor_id, is_active').order('investor_id').range(from, to)),
       ]);
 
       const costsByBike: Record<string, InvestorBikeCosts> = {};
@@ -86,6 +88,7 @@ export function useInvestorReports() {
         const investorBikes = bikes.filter((bike) => (bike as InvestorMetricBike & { investor_id?: string }).investor_id === investor.user_id);
         return {
           investor,
+          isActive: statuses.find(status => status.investor_id === investor.user_id)?.is_active ?? true,
           account,
           openingBalance,
           ...summariseInvestor(investorBikes, costsByBike, openingBalance, vatRegistered, legacyImports.filter(i => i.investor_id === investor.user_id), payouts.filter(p => p.investor_id === investor.user_id)),

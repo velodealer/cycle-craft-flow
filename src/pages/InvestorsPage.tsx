@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { Briefcase, ChevronLeft, ChevronRight, Plus, Search } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
@@ -13,6 +13,9 @@ import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { ListCard, ListCardRow } from '@/components/ui/list-card';
 import { gbp } from '@/lib/gbp';
+import { Badge } from '@/components/ui/badge';
+import InvestorStatusAction from '@/components/investors/InvestorStatusAction';
+import { investorOverview, matchesInvestorStatus, type InvestorStatusFilter } from '@/lib/investorOverview';
 import { INVESTOR_MANAGER_ROLES, INVESTOR_REPORT_ROLES } from '@/lib/investorAccess';
 
 const PAGE_SIZE = 25;
@@ -22,24 +25,28 @@ const pct = (value: number | null) => value == null ? 'Set balance' : `${value.t
 export default function InvestorsPage() {
   const { loading: authLoading, hasRole } = useAuth();
   const reportsQuery = useInvestorReports();
-  const [searchInput, setSearchInput] = useState('');
+  const [params, setParams] = useSearchParams();
+  const status: InvestorStatusFilter = params.get('status') === 'active' ? 'active' : params.get('status') === 'inactive' ? 'inactive' : 'all';
+  const searchInput = params.get('search') ?? '';
   const search = useDebounce(searchInput, 200).trim().toLowerCase();
-  const [page, setPage] = useState(1);
+  const page = Math.max(1, Number(params.get('page')) || 1);
+  const setPage = (value: number) => setParams(previous => { previous.set('page', String(value)); return previous; });
   const [adding, setAdding] = useState(false);
   const queryClient = useQueryClient();
   const canManage = hasRole(...INVESTOR_MANAGER_ROLES);
 
   const reports = useMemo(() => (reportsQuery.data ?? []).filter((report) =>
-    !search || `${report.investor.name} ${report.investor.email}`.toLowerCase().includes(search),
-  ), [reportsQuery.data, search]);
+    matchesInvestorStatus(report.isActive, status) && (!search || `${report.investor.name} ${report.investor.email}`.toLowerCase().includes(search)),
+  ), [reportsQuery.data, search, status]);
   const pageCount = Math.max(1, Math.ceil(reports.length / PAGE_SIZE));
   const currentPage = Math.min(page, pageCount);
   const visible = reports.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
-  const totals = (reportsQuery.data ?? []).reduce((sum, report) => ({
-    opening: sum.opening + (report.openingBalance ?? 0),
-    bikes: sum.bikes + report.totalBikes,
-    cost: sum.cost + report.bikeCost,
-  }), { opening: 0, bikes: 0, cost: 0 });
+  const totals = investorOverview(reports);
+  const opening = reports.reduce((sum, report) => sum + (report.openingBalance ?? 0), 0);
+  const loaded = !reportsQuery.isLoading && !reportsQuery.error && reportsQuery.data != null;
+  const money = (value: number | null) => !loaded ? '—' : value == null ? '—' : investorGbp(value);
+  const number = (value: number | null) => !loaded || value == null ? '—' : value.toLocaleString('en-GB', { maximumFractionDigits: 1 });
+  const averagePct = (value: number | null) => !loaded || value == null ? '—' : pct(value);
 
   if (!authLoading && !hasRole(...INVESTOR_REPORT_ROLES)) {
     return <p className="text-sm text-muted-foreground">You do not have access to investor reports.</p>;
@@ -53,17 +60,28 @@ export default function InvestorsPage() {
         actions={canManage ? <Button onClick={() => setAdding(true)}><Plus className="mr-2 h-4 w-4" />Add investor</Button> : undefined}
       />
 
+      <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Investor status filter">
+        {(['all', 'active', 'inactive'] as const).map(value => <Button key={value} size="sm" variant={status === value ? 'default' : 'outline'} aria-pressed={status === value} onClick={() => setParams(previous => { previous.set('status', value); previous.delete('page'); return previous; })}>{value === 'all' ? 'All' : value === 'active' ? 'Active' : 'Inactive'}</Button>)}
+        <div className="relative min-w-0 w-full sm:ml-auto sm:max-w-md">
+          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <Input aria-label="Search investors" className="pl-9" placeholder="Search name or email" value={searchInput} onChange={event => { setParams(previous => { previous.set('search', event.target.value); previous.delete('page'); return previous; }, { replace: true }); }} />
+        </div>
+      </div>
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Summary label="Investors" value={String(reportsQuery.data?.length ?? 0)} />
-        <Summary label="Opening balances" value={investorGbp(totals.opening)} />
-        <Summary label="Investor bikes" value={String(totals.bikes)} />
-        <Summary label="Bike purchase cost" value={investorGbp(totals.cost)} />
+        <Summary label="Investors" value={number(totals.count)} sub="Matching the selected filters" />
+        <Summary label="Opening balances" value={money(opening)} />
+        <Summary label="Total bikes" value={number(totals.bikes)} sub={`${totals.liveBikes} live · ${totals.legacyBikes} legacy`} />
+        <Summary label="Total purchase costs" value={money(totals.purchase)} sub="Live acquisition + retained legacy purchases" />
+        <Summary label="Total potential sales" value={money(totals.potentialSales)} sub={`${totals.unsoldBikes} unsold live bikes at asking price`} />
+        <Summary label="Realised sale revenue" value={money(totals.saleRevenue)} sub="Live and retained legacy sales" />
+        <Summary label="Avg realised ROI" value={averagePct(totals.realisedRoi.value)} sub={`${totals.realisedRoi.count} investors with valid ROI`} />
+        <Summary label="Avg projected ROI" value={averagePct(totals.projectedRoi.value)} sub="Includes unsold estimates" />
+        <Summary label="Avg purchase costs / investor" value={money(totals.avgPurchase)} />
+        <Summary label="Avg potential sales / investor" value={money(totals.avgPotentialSales)} />
+        <Summary label="Avg bikes / investor" value={number(totals.avgBikes)} />
+        <Summary label="Realised investor returns" value={money(totals.realisedReturn)} />
       </div>
-
-      <div className="relative max-w-md">
-        <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-        <Input aria-label="Search investors" className="pl-9" placeholder="Search name or email" value={searchInput} onChange={(event) => { setSearchInput(event.target.value); setPage(1); }} />
-      </div>
+      <p className="text-xs text-muted-foreground">Totals and averages cover all matching investors, not just this page. ROI is the equal-weight average of each investor’s ROI; investors without a positive opening balance are excluded. Potential sales use unsold live asking prices, with missing prices contributing no value. Purchase costs exclude preparation costs. Inactive status does not change finances or staff access.</p>
 
       {reportsQuery.isLoading && <p className="text-sm text-muted-foreground">Loading investor reports…</p>}
       {reportsQuery.error && <div role="alert" className="rounded-md border border-destructive/50 p-4 text-sm"><p className="text-destructive">{reportsQuery.error.message}</p><Button className="mt-3" variant="outline" size="sm" onClick={() => reportsQuery.refetch()}>Retry</Button></div>}
@@ -75,32 +93,34 @@ export default function InvestorsPage() {
         <>
           <div className="space-y-3 md:hidden">
             {visible.map((report) => (
-              <Link key={report.investor.user_id} to={`/investors/${report.investor.user_id}`} className="block">
+              <div key={report.investor.user_id}>
                 <ListCard>
-                  <div><p className="font-semibold">{report.investor.name}</p><p className="break-all text-xs text-muted-foreground">{report.investor.email}</p></div>
+                  <div><Link className="font-semibold hover:underline" to={`/investors/${report.investor.user_id}`}>{report.investor.name}</Link> <Badge variant={report.isActive ? 'secondary' : 'outline'}>{report.isActive ? 'Active' : 'Inactive'}</Badge><p className="break-all text-xs text-muted-foreground">{report.investor.email}</p></div>
                   <ListCardRow label="Opening balance" value={report.openingBalance == null ? 'Not set' : investorGbp(report.openingBalance)} />
                   <ListCardRow label="Balance remaining" value={report.remainingBalance == null ? 'Not set' : investorGbp(report.remainingBalance)} />
                   <ListCardRow label="Bikes" value={`${report.activeBikes} active · ${report.soldBikes} sold`} />
                   <ListCardRow label="Bike purchase cost" value={investorGbp(report.bikeCost)} />
                   <ListCardRow label="Realised return / ROI" value={`${investorGbp(report.realisedReturn)} · ${pct(report.realisedRoi)}`} />
                   <ListCardRow label="Projected return / ROI" value={`${investorGbp(report.projectedReturn)} · ${pct(report.projectedRoi)}`} />
+                  <ListCardRow label="Potential sales" value={investorGbp(report.currentAskingValue)} />
+                  {canManage && <InvestorStatusAction investorId={report.investor.user_id} name={report.investor.name} isActive={report.isActive} />}
                 </ListCard>
-              </Link>
+              </div>
             ))}
           </div>
           <div className="hidden rounded-md border md:block">
             <Table>
-              <TableHeader><TableRow><TableHead>Investor</TableHead><TableHead>Opening balance</TableHead><TableHead>Remaining</TableHead><TableHead>Bikes</TableHead><TableHead>Purchase cost</TableHead><TableHead>Realised return</TableHead><TableHead>Realised ROI</TableHead><TableHead>Projected ROI</TableHead></TableRow></TableHeader>
+              <TableHeader><TableRow><TableHead>Investor</TableHead><TableHead>Opening balance</TableHead><TableHead>Remaining</TableHead><TableHead>Bikes</TableHead><TableHead>Purchase cost</TableHead><TableHead>Realised return</TableHead><TableHead>Realised ROI</TableHead><TableHead>Projected ROI</TableHead><TableHead>Potential sales</TableHead>{canManage && <TableHead>Status</TableHead>}</TableRow></TableHeader>
               <TableBody>{visible.map((report) => (
                 <TableRow key={report.investor.user_id}>
-                  <TableCell><Link className="font-medium hover:underline" to={`/investors/${report.investor.user_id}`}>{report.investor.name}</Link><p className="text-xs text-muted-foreground">{report.investor.email}</p></TableCell>
+                  <TableCell><Link className="font-medium hover:underline" to={`/investors/${report.investor.user_id}`}>{report.investor.name}</Link> <Badge variant={report.isActive ? 'secondary' : 'outline'}>{report.isActive ? 'Active' : 'Inactive'}</Badge><p className="text-xs text-muted-foreground">{report.investor.email}</p></TableCell>
                   <TableCell>{report.openingBalance == null ? <span className="text-muted-foreground">Not set</span> : investorGbp(report.openingBalance)}</TableCell>
                   <TableCell>{report.remainingBalance == null ? <span className="text-muted-foreground">Not set</span> : investorGbp(report.remainingBalance)}</TableCell>
                   <TableCell>{report.totalBikes}<p className="text-xs text-muted-foreground">{report.activeBikes} active · {report.soldBikes} sold</p></TableCell>
                   <TableCell>{investorGbp(report.bikeCost)}</TableCell>
                   <TableCell>{investorGbp(report.realisedReturn)}</TableCell>
                   <TableCell>{pct(report.realisedRoi)}</TableCell>
-                  <TableCell>{pct(report.projectedRoi)}</TableCell>
+                  <TableCell>{pct(report.projectedRoi)}</TableCell><TableCell>{investorGbp(report.currentAskingValue)}</TableCell>{canManage && <TableCell><InvestorStatusAction investorId={report.investor.user_id} name={report.investor.name} isActive={report.isActive} /></TableCell>}
                 </TableRow>
               ))}</TableBody>
             </Table>
@@ -115,6 +135,6 @@ export default function InvestorsPage() {
   );
 }
 
-function Summary({ label, value }: { label: string; value: string }) {
-  return <Card><CardContent className="p-4"><p className="text-xs text-muted-foreground">{label}</p><p className="mt-1 text-xl font-semibold tabular-nums">{value}</p></CardContent></Card>;
+function Summary({ label, value, sub }: { label: string; value: string; sub?: string }) {
+  return <Card><CardContent className="p-4"><p className="text-xs text-muted-foreground">{label}</p><p className="mt-1 text-xl font-semibold tabular-nums">{value}</p>{sub && <p className="mt-1 text-xs text-muted-foreground">{sub}</p>}</CardContent></Card>;
 }

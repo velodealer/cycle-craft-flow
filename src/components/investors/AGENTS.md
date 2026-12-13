@@ -10,3 +10,5 @@
 - The allocation picker loads fitted parts, jobs, component additions and logistics, then uses investorBikeMetrics for total build cost so its display matches investor reports; acquisition-based fund deductions stay separate unless the owner changes that rule.
 
 - AllocateBikeDialog fits within the dynamic viewport, keeps its header/actions outside a scrollable details region, and preserves the nested bike-list scrolling, so Allocate remains reachable on short screens and phones.
+
+- Investor administrative status is stored separately in investor_status to preserve unset opening balances and all financial history; set_investor_status is tenant-scoped and SECURITY INVOKER. InvestorOverview uses equal-weight valid ROI averages, counts retained legacy purchases/bikes, and reserves potential sales for unsold live asking prices.

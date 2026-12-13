@@ -1,3 +1,4 @@
+import InvestorStatusAction from '@/components/investors/InvestorStatusAction';
 import InvestorAllocationActions from '@/components/investors/InvestorAllocationActions';
 import InvestorPayouts from '@/components/investors/InvestorPayouts';
 import LegacyInvestments from '@/components/investors/LegacyInvestments';
@@ -39,8 +40,10 @@ export default function InvestorDetailPage() {
       <PageHeader
         title={report.investor.name}
         description={report.investor.email}
-        actions={canManage ? <><Button variant="outline" onClick={() => setEditingBalance(true)}><Pencil className="mr-2 h-4 w-4" />{report.account ? 'Edit opening balance' : 'Set opening balance'}</Button><Button onClick={() => setAllocating(true)}><Plus className="mr-2 h-4 w-4" />Allocate bike</Button></> : undefined}
+        actions={canManage ? <><InvestorStatusAction investorId={id} name={report.investor.name} isActive={report.isActive} /><Button variant="outline" onClick={() => setEditingBalance(true)}><Pencil className="mr-2 h-4 w-4" />{report.account ? 'Edit opening balance' : 'Set opening balance'}</Button><Button onClick={() => setAllocating(true)}><Plus className="mr-2 h-4 w-4" />Allocate bike</Button></> : undefined}
       />
+
+      <Badge variant={report.isActive ? 'secondary' : 'outline'}>{report.isActive ? 'Active investor' : 'Inactive investor'}</Badge>
 
       {report.openingBalance == null && <div className="rounded-md border bg-muted/30 p-4 text-sm"><p className="font-medium">Opening balance not set</p><p className="mt-1 text-muted-foreground">Set the original cash contribution to calculate realised and projected ROI.</p></div>}
 

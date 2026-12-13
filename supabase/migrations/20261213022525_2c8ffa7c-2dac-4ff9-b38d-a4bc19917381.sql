@@ -1,0 +1,2 @@
+REVOKE ALL ON TABLE public.investor_status FROM anon, PUBLIC;
+COMMENT ON TABLE public.investor_status IS 'Investor active/inactive administration. Authenticated GraphQL discoverability is intentional: row-level policies restrict reads to own investor or authorised same-dealership managers/accountants; only same-dealership owners/admins can write. Status never changes finances or staff access.';
