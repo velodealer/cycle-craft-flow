@@ -1,3 +1,4 @@
+import { purchaseAgeLabel } from '@/lib/purchaseAge';
 import { useEffect, useState } from 'react';
 import { hidesFinancials } from '@/lib/staffRoles';
 import { bikeRef } from '@/lib/bikeReference';
@@ -406,6 +407,7 @@ export default function BikeDetailView({
                 </Button>
               )}
               <StageFlap stage={bike.status} />
+              <span className="text-xs text-muted-foreground">{purchaseAgeLabel(bike.purchase_date)}</span>
             </div>
           </div>
         </div>

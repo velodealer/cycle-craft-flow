@@ -1,5 +1,10 @@
 # Roadmap — production readiness
 
+## Purchase age
+- [x] Show purchase age in every Bikes layout and on bike details
+- [x] Add current purchase-age and sold purchase-to-sale averages to Reports, excluding missing dates
+- [x] Twelve date/summary tests and simulated desktop/tablet/phone checks passed for list/detail labels and both report averages
+
 ## Bikes list pricing
 - [x] Show asking, full cost, net profit and sold price on desktop/tablet/phone
 - [x] Add direct price editing with calculated-price locks and unchanged bike stage

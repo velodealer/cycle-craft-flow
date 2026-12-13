@@ -33,7 +33,9 @@ export default function KpiStrip({ rows, range, compareRange }: Props) {
           <MetricCard label="Avg purchase price" value={cash(current.avgPurchase)} sub="recorded prices only" />
           <MetricCard label="Avg asking price" value={cash(current.avgAsking)} sub="recorded prices only" />
           <MetricCard label="Avg age" value={days(current.avgAge)} sub="days since intake" />
+          <MetricCard label="Avg days since purchase" value={days(current.avgPurchaseAge)} sub="recorded purchase dates only" />
         </div>
+        {current.missingPurchaseDates > 0 && <p className="text-xs text-muted-foreground">{current.missingPurchaseDates} current {current.missingPurchaseDates === 1 ? 'bike' : 'bikes'} without a valid purchase date excluded from the purchase-age average.</p>}
         {current.unpriced > 0 && <p className="text-xs text-muted-foreground">{current.unpriced} bikes without asking prices excluded from asking-price and projected-profit averages.</p>}
       </section>
       <section aria-labelledby="sold-summary" className="space-y-3">
@@ -49,8 +51,10 @@ export default function KpiStrip({ rows, range, compareRange }: Props) {
           <MetricCard label="Avg purchase price" value={cash(sold.avgPurchase)} delta={d('avgPurchase')} />
           <MetricCard label="Avg sale price" value={cash(sold.avgRevenue)} delta={d('avgRevenue')} />
           <MetricCard label="Avg cost / bike" value={cash(sold.avgCost)} delta={d('avgCost')} />
-          <MetricCard label="Avg days to sell" value={days(sold.avgDaysToSell)} delta={d('avgDaysToSell')} invert />
+          <MetricCard label="Avg days to sell" value={days(sold.avgDaysToSell)} delta={d('avgDaysToSell')} sub="from intake to sale" invert />
+          <MetricCard label="Avg purchase to sale" value={days(sold.avgPurchaseToSale)} delta={d('avgPurchaseToSale')} sub="recorded dates only" invert />
         </div>
+        {sold.missingPurchaseDates > 0 && <p className="text-xs text-muted-foreground">{sold.missingPurchaseDates} sold {sold.missingPurchaseDates === 1 ? 'bike' : 'bikes'} without valid purchase-to-sale dates excluded from that average.</p>}
       </section>
     </div>
   );

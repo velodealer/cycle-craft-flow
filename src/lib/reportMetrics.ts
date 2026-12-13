@@ -1,3 +1,4 @@
+import { daysSincePurchase } from './purchaseAge.ts';
 import {
   canonicalSize,
   groupsetLabel,
@@ -52,6 +53,8 @@ export interface BikeRow {
   prepCost: number;
   daysToSell: number | null;
   ageDays: number;
+  purchaseAgeDays?: number | null;
+  purchaseToSaleDays?: number | null;
   isSold: boolean;
   isStock: boolean;
   priceBand: string;
@@ -154,6 +157,8 @@ export function buildBikeRows(data: ReportsData, vatRegistered = true): BikeRow[
       prepCost: partsCost + labourCost,
       daysToSell,
       ageDays: daysBetween(intakeDate),
+      purchaseAgeDays: daysSincePurchase(b.purchase_date),
+      purchaseToSaleDays: isSold && saleDate ? daysSincePurchase(b.purchase_date, saleDate) : null,
       isSold,
       isStock: isBikeInStock(b),
       priceBand: priceBand(revenue || Number(b.asking_price || 0)),

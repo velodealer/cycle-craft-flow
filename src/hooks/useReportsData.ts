@@ -33,7 +33,7 @@ export function useReportsData(range: Range) {
           await Promise.all([
             supabase
               .from('bikes')
-              .select('id, reference, make, model, status, is_export, intake_date, purchase_price, purchase_cost, purchase_price_from_components, component_parts_cost, collection_cost, delivery_cost, asking_price, sale_price, sold_at, size, colour, condition, bike_type, frame_material, is_electric, spec_values, source, acquired_via, finance_scheme, purchase_vat_treatment, storage_bay_id, investor_id, created_at, updated_at')
+              .select('id, reference, make, model, status, is_export, intake_date, purchase_date, purchase_price, purchase_cost, purchase_price_from_components, component_parts_cost, collection_cost, delivery_cost, asking_price, sale_price, sold_at, size, colour, condition, bike_type, frame_material, is_electric, spec_values, source, acquired_via, finance_scheme, purchase_vat_treatment, storage_bay_id, investor_id, created_at, updated_at')
               .limit(LIMIT),
             supabase
               .from('parts')

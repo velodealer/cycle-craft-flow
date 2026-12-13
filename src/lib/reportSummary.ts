@@ -14,6 +14,8 @@ export interface SummaryBike {
   hasAskingPrice?: boolean;
   intakeDate: string | null;
   ageDays: number;
+  purchaseAgeDays?: number | null;
+  purchaseToSaleDays?: number | null;
   daysToSell: number | null;
 }
 
@@ -35,6 +37,8 @@ export function reportSummary(rows: SummaryBike[], range: { from: Date; to: Date
       avgPurchase: average(current.filter((r) => r.hasPurchasePrice !== false), 'purchaseCost'),
       avgAsking: average(priced, 'askingPrice'),
       avgAge: average(current.filter((r) => r.intakeDate), 'ageDays'),
+      avgPurchaseAge: average(current.filter((r) => r.purchaseAgeDays != null && Number.isFinite(r.purchaseAgeDays) && r.purchaseAgeDays >= 0), 'purchaseAgeDays'),
+      missingPurchaseDates: current.filter((r) => r.purchaseAgeDays == null || !Number.isFinite(r.purchaseAgeDays) || r.purchaseAgeDays < 0).length,
       unpriced: current.length - priced.length,
     },
     sold: {
@@ -48,6 +52,8 @@ export function reportSummary(rows: SummaryBike[], range: { from: Date; to: Date
       avgRevenue: average(sold, 'revenue'),
       avgCost: average(sold, 'totalCost'),
       avgDaysToSell: average(sold.filter((r) => r.daysToSell != null), 'daysToSell'),
+      avgPurchaseToSale: average(sold.filter((r) => r.purchaseToSaleDays != null && Number.isFinite(r.purchaseToSaleDays) && r.purchaseToSaleDays >= 0), 'purchaseToSaleDays'),
+      missingPurchaseDates: sold.filter((r) => r.purchaseToSaleDays == null || !Number.isFinite(r.purchaseToSaleDays) || r.purchaseToSaleDays < 0).length,
     },
   };
 }
