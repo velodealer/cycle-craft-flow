@@ -12,3 +12,5 @@
 - AllocateBikeDialog fits within the dynamic viewport, keeps its header/actions outside a scrollable details region, and preserves the nested bike-list scrolling, so Allocate remains reachable on short screens and phones.
 
 - Investor administrative status is stored separately in investor_status to preserve unset opening balances and all financial history; set_investor_status is tenant-scoped and SECURITY INVOKER. InvestorOverview uses equal-weight valid ROI averages, counts retained legacy purchases/bikes, and reserves potential sales for unsold live asking prices.
+
+- My investments places funded bikes below summary figures and before payouts/legacy history; narrow screens use semantic lists with expandable cost breakdowns and wide screens retain the comparison table, so all financial facts remain available without sideways phone scrolling.

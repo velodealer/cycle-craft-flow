@@ -1,5 +1,11 @@
 # Roadmap — production readiness
 
+## Investor mobile view
+- [x] Move Your bikes below numbers and above payouts/legacy history
+- [x] Add narrow-screen cards with expandable costs and bike links; preserve wide-screen table and all financial facts
+- [x] Desktop and 402px/320px simulations passed: ordering, no sideways scrolling, expanded costs, bike links and unchanged balance
+
+
 ## Investor overview and status
 - [x] Add portfolio totals, retained legacy purchases/bikes, unsold potential sales and per-investor averages
 - [x] Add owner/admin status controls, All/Active/Inactive filters and filter-aware metrics without changing finances or staff access

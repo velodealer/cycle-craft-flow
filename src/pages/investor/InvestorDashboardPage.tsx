@@ -149,10 +149,6 @@ export default function InvestorDashboardPage() {
       </div>
 
       <StatCard icon={<Wallet className="h-4 w-4" />} label="Balance remaining" value={awaiting ? '…' : summary.remainingBalance == null ? 'Not recorded' : fmt(summary.remainingBalance)} sub="Capital + realised returns − payouts − unsold purchases" />
-      {payoutQuery.error && <div role="alert" className="text-sm text-destructive">Payouts could not be loaded. Balances are incomplete. <Button variant="outline" size="sm" onClick={() => payoutQuery.refetch()}>Retry payouts</Button></div>}
-      {!payoutQuery.isLoading && !payoutQuery.error && userId && <InvestorPayouts investorId={userId} payouts={payoutQuery.data ?? []} remainingBalance={summary.remainingBalance} />}
-      {legacyQuery.error && <div role="alert" className="text-sm text-destructive">Legacy investments could not be loaded. Balances are incomplete. <Button variant="outline" size="sm" onClick={() => legacyQuery.refetch()}>Retry</Button></div>}
-      {!legacyQuery.isLoading && !legacyQuery.error && userId && <LegacyInvestments investorId={userId} imports={legacyQuery.data ?? []} openingBalance={openingBalance} />}
 
       <Card>
         <CardHeader>
@@ -165,7 +161,36 @@ export default function InvestorDashboardPage() {
           ) : bikes.length === 0 ? (
             <p className="text-sm text-muted-foreground text-center py-8">You don't have any invested bikes yet.</p>
           ) : (
-            <div className="rounded-md border overflow-x-auto">
+            <>
+            <ul className="space-y-3 xl:hidden" aria-label="Your bike cards">
+              {bikes.map((b) => {
+                const c = computeBike(b);
+                const partsJobs = (costsByBike[b.id] || 0) + additionalComponentPartsCost(b);
+                return <li key={b.id} className="min-w-0 rounded-lg border p-4">
+                  <div className="flex items-start gap-3">
+                    <BikeThumbnail photos={b.photos} listingPhotos={b.listing_photos} alt={`${b.make} ${b.model}`} className="h-16 w-16 shrink-0" />
+                    <div className="min-w-0 flex-1">
+                      <Link to={`/investor/bikes/${b.id}`} className="break-words font-semibold hover:underline">{b.make} {b.model}</Link>
+                      {b.year && <p className="text-xs text-muted-foreground">{b.year}</p>}
+                      <Badge variant="outline" className="mt-1 whitespace-normal">{b.status.replace(/_/g, ' ')}</Badge>
+                    </div>
+                  </div>
+                  <dl className="mt-4 grid grid-cols-2 gap-3 text-sm">
+                    <div><dt className="text-xs text-muted-foreground">Total costs</dt><dd className="font-semibold tabular-nums">{fmt(c.totalCosts)}</dd></div>
+                    <div><dt className="text-xs text-muted-foreground">{c.isSold ? 'Sale price' : 'Asking price'}</dt><dd className="font-semibold tabular-nums">{fmt(c.revenue)}</dd></div>
+                    <div className="col-span-2"><dt className="text-xs text-muted-foreground">Your share</dt><dd className="font-semibold tabular-nums">{fmt(c.myReturn)} <span className="font-normal text-xs text-muted-foreground">{b.profit_share_pct ?? 0}% · {c.isSold ? 'realised' : 'estimated'}</span></dd></div>
+                  </dl>
+                  <details className="mt-3 border-t pt-2">
+                    <summary className="cursor-pointer py-2 text-sm font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">Cost breakdown<span className="sr-only"> for {b.make} {b.model}</span></summary>
+                    <dl className="mt-2 space-y-2 text-sm">
+                      {[['Acquisition', fmt(c.acquisition)], ['Collection', fmt(b.collection_cost)], ['Delivery', fmt(b.delivery_cost)], ['Parts + Jobs', fmt(partsJobs)], ['VAT (margin)', c.vat > 0 ? fmt(c.vat) : '-'], ['Net profit', fmt(c.net)]].map(([label, value]) => <div key={label} className="flex justify-between gap-3"><dt className="text-muted-foreground">{label}</dt><dd className={`shrink-0 tabular-nums ${label === 'Net profit' && c.net < 0 ? 'text-destructive' : ''}`}>{value}</dd></div>)}
+                    </dl>
+                  </details>
+                  <Button asChild variant="outline" size="sm" className="mt-3 w-full"><Link to={`/investor/bikes/${b.id}`}>View bike<span className="sr-only">: {b.make} {b.model}</span></Link></Button>
+                </li>;
+              })}
+            </ul>
+            <div className="hidden rounded-md border overflow-x-auto xl:block">
               <Table>
                 <TableHeader>
                   <TableRow>
@@ -215,9 +240,16 @@ export default function InvestorDashboardPage() {
                 </TableBody>
               </Table>
             </div>
+            </>
           )}
         </CardContent>
       </Card>
+
+      {payoutQuery.error && <div role="alert" className="text-sm text-destructive">Payouts could not be loaded. Balances are incomplete. <Button variant="outline" size="sm" onClick={() => payoutQuery.refetch()}>Retry payouts</Button></div>}
+      {!payoutQuery.isLoading && !payoutQuery.error && userId && <InvestorPayouts investorId={userId} payouts={payoutQuery.data ?? []} remainingBalance={summary.remainingBalance} />}
+      {legacyQuery.error && <div role="alert" className="text-sm text-destructive">Legacy investments could not be loaded. Balances are incomplete. <Button variant="outline" size="sm" onClick={() => legacyQuery.refetch()}>Retry</Button></div>}
+      {!legacyQuery.isLoading && !legacyQuery.error && userId && <LegacyInvestments investorId={userId} imports={legacyQuery.data ?? []} openingBalance={openingBalance} />}
+
     </div>
   );
 }
