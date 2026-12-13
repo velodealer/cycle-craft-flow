@@ -1,9 +1,10 @@
 # Roadmap — production readiness
 
 ## Manual investor payouts
-- [ ] Add owner-only, tenant-scoped payout recording and history
-- [ ] Deduct payouts from balances across owner and investor views without changing ROI
-- [ ] Verify money rules, permissions, retry safety and desktop/phone flow
+- [x] Add owner/admin-only, tenant-scoped payout recording and history
+- [x] Deduct payouts from balances across owner and investor views without changing ROI
+- [x] Twenty-five money/import regressions, live rollback permission/validation/retry checks, and desktop/phone simulations passed
+- [ ] Verify a real signed-in payout save (external Supabase cannot mint an agent session; no real payout was recorded)
 
 ## Legacy investor CSVs
 - [x] Recognise annotated Sale labels in Mansoor's worksheet without adding note amounts; ten regression tests and desktop/phone real-file upload simulations passed
