@@ -1,10 +1,12 @@
 # Roadmap — production readiness
 
 ## Purchased-bike component costs
-- [ ] Preserve existing purchase prices when saving component costs; retain component-only acquisition pricing
-- [ ] Include added component costs once in bike, Repairs, Reports and investor cost/profit views
-- [ ] Restore the approved £325 wheel cost on BPS-SPE-009R without changing its £708.91 purchase price
-- [ ] Run cost-rule, live rollback and desktop/phone checks
+- [x] Preserve existing purchase prices when saving component costs; retain component-only acquisition pricing
+- [x] Include added component costs once in bike, Repairs, Reports, investor and split-for-parts cost/profit views; source changes to consignment also keep the calculated extra total
+- [x] Restore the approved £325 wheel cost on BPS-SPE-009R without changing its £708.91 purchase price; live total is £1,033.91
+- [x] Fifty-seven cost/VAT/report/investor tests, live save/edit/clear/ownership-change rollback checks and simulated desktop/phone checks passed
+- [x] Read quote-build, inventory-summary, purchase-accounting and marketplace paths: quote builds update their own newly created bike; acquisition-only and asking/sale-price paths remain unchanged
+- [ ] Verify real signed-in wheel Save buttons (external Supabase cannot mint an agent session; simulated checks exercised all save paths)
 
 ## Multi-role investors
 - [x] Confirm Sulayman holds mechanic and investor roles; identify primary-only directory, allocation and balance checks
