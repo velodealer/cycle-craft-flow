@@ -2171,6 +2171,61 @@ export type Database = {
           },
         ]
       }
+      investor_legacy_imports: {
+        Row: {
+          balance_adjustment: number
+          business_id: string
+          created_at: string
+          created_by: string
+          entries: NonNullable<Json>
+          fingerprint: string
+          id: string
+          investor_id: string
+          source_name: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          balance_adjustment?: number
+          business_id?: string
+          created_at?: string
+          created_by?: string
+          entries: NonNullable<Json>
+          fingerprint: string
+          id?: string
+          investor_id: string
+          source_name: string
+          updated_at?: string
+        }
+        Update: {
+          balance_adjustment?: number
+          business_id?: string
+          created_at?: string
+          created_by?: string
+          entries?: NonNullable<Json>
+          fingerprint?: string
+          id?: string
+          investor_id?: string
+          source_name?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "investor_legacy_imports_business_id_fkey"
+            columns: ["business_id"]
+            isOneToOne: false
+            referencedRelation: "businesses"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "investor_legacy_imports_investor_id_fkey"
+            columns: ["investor_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["user_id"]
+          },
+        ]
+      }
       invoice_counters: {
         Row: {
           business_id: string
@@ -4430,6 +4485,16 @@ export type Database = {
       has_role: {
         Args: { required_role: Database["public"]["Enums"]["user_role"] }
         Returns: boolean
+      }
+      import_investor_legacy: {
+        Args: {
+          _balance_adjustment?: number
+          _entries: Json
+          _investor_id: string
+          _opening_balance?: number
+          _source_name: string
+        }
+        Returns: string
       }
       invoice_reprice_totals: {
         Args: {
