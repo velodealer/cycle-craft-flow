@@ -1,5 +1,13 @@
 # Roadmap — production readiness
 
+## Investor overview and status
+- [x] Add portfolio totals, retained legacy purchases/bikes, unsold potential sales and per-investor averages
+- [x] Add owner/admin status controls, All/Active/Inactive filters and filter-aware metrics without changing finances or staff access
+- [x] Twenty-one calculation regressions, rollback-only status permission/isolation/retry checks and desktop/phone/accountant simulations passed
+- [x] Include administrative status in dealership data exports and privacy coverage
+- [ ] Verify a real signed-in status save (external Supabase session unavailable; no real investor statuses changed)
+
+
 ## Report date updates and consignments
 - [x] Make missing-date report warnings open an editable, searchable popup
 - [x] Track Consigned on separately; exclude consignments from purchase-date warnings and averages

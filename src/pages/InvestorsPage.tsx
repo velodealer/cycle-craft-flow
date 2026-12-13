@@ -109,7 +109,7 @@ export default function InvestorsPage() {
             ))}
           </div>
           <div className="hidden rounded-md border md:block">
-            <Table>
+            <Table className="min-w-[1150px] [&_td]:whitespace-nowrap">
               <TableHeader><TableRow><TableHead>Investor</TableHead><TableHead>Opening balance</TableHead><TableHead>Remaining</TableHead><TableHead>Bikes</TableHead><TableHead>Purchase cost</TableHead><TableHead>Realised return</TableHead><TableHead>Realised ROI</TableHead><TableHead>Projected ROI</TableHead><TableHead>Potential sales</TableHead>{canManage && <TableHead>Status</TableHead>}</TableRow></TableHeader>
               <TableBody>{visible.map((report) => (
                 <TableRow key={report.investor.user_id}>
