@@ -1,4 +1,4 @@
-import { purchaseAgeLabel } from '@/lib/purchaseAge';
+import { bikeTrackingAgeLabel } from '@/lib/purchaseAge';
 import { useEffect, useState } from 'react';
 import { hidesFinancials } from '@/lib/staffRoles';
 import { bikeRef } from '@/lib/bikeReference';
@@ -407,7 +407,7 @@ export default function BikeDetailView({
                 </Button>
               )}
               <StageFlap stage={bike.status} />
-              <span className="text-xs text-muted-foreground">{purchaseAgeLabel(bike.purchase_date)}</span>
+              <span className="text-xs text-muted-foreground">{bikeTrackingAgeLabel(bike)}</span>
             </div>
           </div>
         </div>
@@ -810,10 +810,10 @@ export default function BikeDetailView({
                     <p className="text-base">{bike.is_export ? 'No VAT (Export)' : bike.finance_scheme?.replaceAll('_', ' ') || '-'}</p>
                   </div>
                   )}
-                  {bike.purchase_date && (
+                  {(bike.source === 'customer_consignment' ? bike.consigned_on : bike.purchase_date) && (
                     <div>
-                      <p className="label-text">Purchase date</p>
-                      <p className="text-base tabular">{new Date(bike.purchase_date).toLocaleDateString('en-GB')}</p>
+                      <p className="label-text">{bike.source === 'customer_consignment' ? 'Consigned on' : 'Purchase date'}</p>
+                      <p className="text-base tabular">{new Date(bike.source === 'customer_consignment' ? `${bike.consigned_on}T00:00:00` : bike.purchase_date).toLocaleDateString('en-GB')}</p>
                     </div>
                   )}
                 </div>

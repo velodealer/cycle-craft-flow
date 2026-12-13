@@ -20,3 +20,14 @@ export function purchaseAgeLabel(purchaseDate: string | null | undefined, asOf: 
   const days = daysSincePurchase(purchaseDate, asOf);
   return days == null ? (purchaseDate ? 'Purchase date needs checking' : 'Purchase date not recorded') : `${days} ${days === 1 ? 'day' : 'days'} since purchase`;
 }
+
+export function bikeTrackingAgeLabel(bike: { source?: string; purchase_date?: string | null; consigned_on?: string | null }, asOf: Date | string = new Date()) {
+  if (bike.source !== 'customer_consignment') return purchaseAgeLabel(bike.purchase_date, asOf);
+  const days = daysSincePurchase(bike.consigned_on, asOf);
+  return days == null ? (bike.consigned_on ? 'Consigned on date needs checking' : 'Consigned on date not recorded') : `${days} ${days === 1 ? 'day' : 'days'} since consigned`;
+}
+
+export function bikeTrackingDatePayload(source: string, value: string, asOf: Date | string = new Date()) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || daysSincePurchase(value, asOf) == null) throw new Error('Choose a valid date no later than today or the recorded sale date.');
+  return source === 'customer_consignment' ? { consigned_on: value } : { purchase_date: `${value}T00:00:00.000Z` };
+}

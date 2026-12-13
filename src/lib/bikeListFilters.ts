@@ -3,6 +3,7 @@ export type MissingField = 'all' | 'purchase_date' | 'purchase_price' | 'asking_
 
 export interface FilterableBike {
   purchase_date?: string | null;
+  source?: string;
   purchase_price: number | null;
   purchase_cost: number | null;
   asking_price: number | null;
@@ -22,7 +23,7 @@ export const buyPrice = (b: FilterableBike) => b.purchase_price ?? b.purchase_co
 export const sellPrice = (b: FilterableBike) => b.sale_price ?? b.asking_price ?? null;
 
 const checks: Record<Exclude<MissingField, 'all' | 'any'>, (b: FilterableBike) => boolean> = {
-  purchase_date: (b) => blank(b.purchase_date),
+  purchase_date: (b) => b.source !== 'customer_consignment' && blank(b.purchase_date),
   purchase_price: (b) => noPrice(buyPrice(b)),
   asking_price: (b) => noPrice(b.asking_price),
   photos: (b) => !b.photos || b.photos.length === 0,

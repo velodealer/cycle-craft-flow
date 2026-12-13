@@ -423,6 +423,7 @@ export type Database = {
           component_parts_cost: number
           condition: string | null
           condition_notes: string | null
+          consigned_on: string | null
           created_at: string
           delivery_cost: number | null
           delivery_method: string | null
@@ -505,6 +506,7 @@ export type Database = {
           component_parts_cost?: number
           condition?: string | null
           condition_notes?: string | null
+          consigned_on?: string | null
           created_at?: string
           delivery_cost?: number | null
           delivery_method?: string | null
@@ -586,6 +588,7 @@ export type Database = {
           component_parts_cost?: number
           condition?: string | null
           condition_notes?: string | null
+          consigned_on?: string | null
           created_at?: string
           delivery_cost?: number | null
           delivery_method?: string | null
@@ -4394,6 +4397,7 @@ export type Database = {
           component_parts_cost: number
           condition: string | null
           condition_notes: string | null
+          consigned_on: string | null
           created_at: string
           delivery_cost: number | null
           delivery_method: string | null
@@ -4605,6 +4609,7 @@ export type Database = {
           component_parts_cost: number
           condition: string | null
           condition_notes: string | null
+          consigned_on: string | null
           created_at: string
           delivery_cost: number | null
           delivery_method: string | null

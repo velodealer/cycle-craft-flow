@@ -64,3 +64,9 @@ export const investorAllocationPrivacy = {
   purpose: 'Investor allocation and profit split audit history', lawfulBases: ['contract', 'legal obligation'],
   erasure: 'Existing bike activity export/erasure and financial retention requirements apply',
 } as const;
+
+export const bikeTrackingDatesPrivacy = {
+  table: 'bikes', fields: ['consigned_on'], subjectLinks: ['external_owner_id to external_owners.id'],
+  purpose: 'Consignment administration and holding-time reporting', lawfulBases: ['contract', 'legitimate interests'],
+  erasure: 'Existing bike export and approved erasure; retain where needed for six-year financial obligations',
+} as const;

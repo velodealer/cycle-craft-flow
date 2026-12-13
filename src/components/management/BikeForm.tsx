@@ -67,6 +67,7 @@ const bikeSchema = z.object({
   collection_cost: z.number().optional(),
   delivery_cost: z.number().optional(),
   purchase_date: z.date().optional(),
+  consigned_on: z.date().optional(),
   finance_scheme: z.enum(['vat_qualifying', 'margin_scheme', 'commercial_vat']),
   is_export: z.boolean().default(false),
   description: z.string().optional(),
@@ -192,7 +193,8 @@ export default function BikeForm({ bike, onSuccess, onCancel }: BikeFormProps) {
       asking_price: bike?.asking_price || undefined,
       collection_cost: bike?.collection_cost ?? undefined,
       delivery_cost: bike?.delivery_cost ?? undefined,
-      purchase_date: bike?.purchase_date ? new Date(bike.purchase_date) : undefined,
+      purchase_date: bike?.source !== 'customer_consignment' && bike?.purchase_date ? new Date(bike.purchase_date) : undefined,
+      consigned_on: bike?.consigned_on ? new Date(`${bike.consigned_on}T00:00:00`) : undefined,
       finance_scheme: bike?.is_export ? 'vat_qualifying' : bike?.finance_scheme || 'margin_scheme',
       is_export: Boolean(bike?.is_export),
       description: bike?.description || '',
@@ -214,7 +216,7 @@ export default function BikeForm({ bike, onSuccess, onCancel }: BikeFormProps) {
     try {
       const { arrange_collection, collection_sender_name, collection_sender_email, 
               collection_sender_phone, collection_address_street, collection_address_city,
-              collection_address_postcode, collection_instructions, purchase_date, ...bikeFields } = values;
+              collection_address_postcode, collection_instructions, purchase_date, consigned_on, ...bikeFields } = values;
 
       // Spec/flags pulled from a 99spokes lookup (make/model/size/year already
       // live in the form fields, so they are stripped out here).
@@ -243,7 +245,7 @@ export default function BikeForm({ bike, onSuccess, onCancel }: BikeFormProps) {
         investor_id: bikeFields.source === 'investor' ? bikeFields.investor_id : null,
         profit_share_pct: bikeFields.source === 'investor' ? bikeFields.profit_share_pct : null,
         purchase_cost: bikeFields.source === 'investor' ? bikeFields.purchase_cost : (bikeFields as any).purchase_cost ?? null,
-        purchase_date: purchase_date ? purchase_date.toISOString() : null,
+        ...(bikeFields.source === 'customer_consignment' ? { consigned_on: consigned_on ? format(consigned_on, 'yyyy-MM-dd') : null } : { purchase_date: purchase_date ? `${format(purchase_date, 'yyyy-MM-dd')}T00:00:00.000Z` : null, consigned_on: null }),
         fulfillment_type: 'stocked_by_me',
         // Only set status on create, or when arranging collection for a bike
         // still awaiting intake. Plain edits never change the stage.
@@ -852,10 +854,10 @@ export default function BikeForm({ bike, onSuccess, onCancel }: BikeFormProps) {
 
               <FormField
                 control={form.control}
-                name="purchase_date"
+                name={form.watch('source') === 'customer_consignment' ? 'consigned_on' : 'purchase_date'}
                 render={({ field }) => (
                   <FormItem className="flex flex-col">
-                    <FormLabel>Purchase Date</FormLabel>
+                    <FormLabel>{form.watch('source') === 'customer_consignment' ? 'Consigned on' : 'Purchase Date'}</FormLabel>
                     <Popover>
                       <PopoverTrigger asChild>
                         <FormControl>
@@ -882,7 +884,7 @@ export default function BikeForm({ bike, onSuccess, onCancel }: BikeFormProps) {
                         />
                       </PopoverContent>
                     </Popover>
-                    <FormDescription>When the bike was acquired (optional, for retrospective entries)</FormDescription>
+                    <FormDescription>{form.watch('source') === 'customer_consignment' ? 'When the consigned bike came to us. No purchase date is needed.' : 'When the bike was purchased (optional, for retrospective entries)'}</FormDescription>
                     <FormMessage />
                   </FormItem>
                 )}

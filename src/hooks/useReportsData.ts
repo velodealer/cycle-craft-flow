@@ -33,7 +33,7 @@ export function useReportsData(range: Range) {
           await Promise.all([
             supabase
               .from('bikes')
-              .select('id, reference, make, model, status, is_export, intake_date, purchase_date, purchase_price, purchase_cost, purchase_price_from_components, component_parts_cost, collection_cost, delivery_cost, asking_price, sale_price, sold_at, size, colour, condition, bike_type, frame_material, is_electric, spec_values, source, acquired_via, finance_scheme, purchase_vat_treatment, storage_bay_id, investor_id, created_at, updated_at')
+              .select('id, reference, make, model, status, is_export, intake_date, purchase_date, consigned_on, purchase_price, purchase_cost, purchase_price_from_components, component_parts_cost, collection_cost, delivery_cost, asking_price, sale_price, sold_at, size, colour, condition, bike_type, frame_material, is_electric, spec_values, source, acquired_via, finance_scheme, purchase_vat_treatment, storage_bay_id, investor_id, created_at, updated_at, photos, listing_photos')
               .limit(LIMIT),
             supabase
               .from('parts')
@@ -91,5 +91,5 @@ export function useReportsData(range: Range) {
 
   // Data is fetched once and re-sliced per section by range so that comparison
   // periods need no extra round trips.
-  return { data, loading, error, range, reload: () => setReloadKey((k) => k + 1) };
+  return { data, loading, error, range, reload: () => setReloadKey((k) => k + 1), updateBikeDate: (id: string, patch: { purchase_date?: string; consigned_on?: string }) => setData(previous => previous ? { ...previous, bikes: previous.bikes.map(bike => bike.id === id ? { ...bike, ...patch } : bike) } : previous) };
 }

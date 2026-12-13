@@ -59,3 +59,6 @@ Worksheet sale annotations are recognised locally to locate the existing recorde
 ## Investor allocation changes
 
 Owners/admins may edit unsold investor bike profit splits or return those bikes to dealership ownership. Existing bike_activity records store previous/new investor links, ownership and split percentages with the staff actor, for investment administration and financial audit (contract/legal obligation). Completed investments stay locked. No personal fields or processors are added; existing dealership isolation, data export and financial retention apply.
+
+## Bike tracking dates
+`bikes.consigned_on` records when a customer consignment arrived, separately from purchase_date, to administer the consignment relationship and measure holding time (contract/legitimate interests). No date is inferred or backfilled. Reports allow authorised owners/admins/accountants to edit dates under existing dealership-scoped bike policies; updates are recorded in existing bike activity. No new processor or public exposure is added. Existing bike export, approved erasure and financial-record retention apply; retain where required for six-year financial obligations, otherwise only while the relationship/operational purpose remains relevant.

@@ -11,7 +11,7 @@ const bike = (patch: Partial<SummaryBike> = {}): SummaryBike => ({
 
 Deno.test('current stock separates ownership, cost, asking value and per-bike averages', () => {
   const { current } = reportSummary([bike(), bike({ source: 'Customer Consignment', purchaseCost: 400, askingPrice: 800, projectedProfit: 200, ageDays: 20 })], range);
-  assertEquals(current, { units: 2, ownedUnits: 1, purchaseCost: 1000, askingValue: 2000, avgProfit: 300, avgPurchase: 500, avgAsking: 1000, avgAge: 30, avgPurchaseAge: null, missingPurchaseDates: 2, unpriced: 0 });
+  assertEquals(current, { units: 2, ownedUnits: 1, purchaseCost: 1000, askingValue: 2000, avgProfit: 300, avgPurchase: 500, avgAsking: 1000, avgAge: 30, avgPurchaseAge: null, missingPurchaseDates: 1, avgConsignmentAge: null, missingConsignmentDates: 1, unpriced: 0 });
 });
 
 Deno.test('sold units, revenue, profit, costs and averages only use sales in the period', () => {
@@ -22,7 +22,7 @@ Deno.test('sold units, revenue, profit, costs and averages only use sales in the
     bike({ isSold: true, isStock: false, saleDate: '2026-11-20', revenue: 9000, margin: 8000 }),
   ], range);
   assertEquals(current.units, 1);
-  assertEquals(sold, { units: 2, ownedUnits: 1, revenue: 2500, profit: 1000, totalCost: 1400, avgProfit: 500, avgPurchase: 600, avgRevenue: 1250, avgCost: 700, avgDaysToSell: 20, avgPurchaseToSale: null, missingPurchaseDates: 2 });
+  assertEquals(sold, { units: 2, ownedUnits: 1, revenue: 2500, profit: 1000, totalCost: 1400, avgProfit: 500, avgPurchase: 600, avgRevenue: 1250, avgCost: 700, avgDaysToSell: 20, avgPurchaseToSale: null, missingPurchaseDates: 2, avgConsignmentToSale: null });
 });
 
 Deno.test('changing the sold period does not change current inventory', () => {
@@ -63,4 +63,23 @@ Deno.test('sold purchase-to-sale average follows sold period and never uses ongo
   ], range);
   assertEquals(sold.avgPurchaseToSale, 15);
   assertEquals(sold.missingPurchaseDates, 1);
+});
+Deno.test('consignments never count as missing purchases and use independent recorded ages', () => {
+  const { current } = reportSummary([
+    bike({ purchaseAgeDays: 10 }), bike({ purchaseAgeDays: null }),
+    bike({ source: 'Customer Consignment', purchaseAgeDays: 999, consignmentAgeDays: 20 }),
+    bike({ source: 'Customer Consignment', purchaseAgeDays: null, consignmentAgeDays: null }),
+  ], range);
+  assertEquals(current.avgPurchaseAge, 10);
+  assertEquals(current.missingPurchaseDates, 1);
+  assertEquals(current.avgConsignmentAge, 20);
+  assertEquals(current.missingConsignmentDates, 1);
+});
+Deno.test('sold consignments use consigned-to-sale duration, not purchase-to-sale', () => {
+  const { sold } = reportSummary([
+    bike({ isSold: true, isStock: false, saleDate: '2026-12-10', purchaseToSaleDays: 10 }),
+    bike({ isSold: true, isStock: false, source: 'Customer Consignment', saleDate: '2026-12-10', purchaseToSaleDays: 999, consignmentToSaleDays: 30 }),
+  ], range);
+  assertEquals(sold.avgPurchaseToSale, 10); assertEquals(sold.missingPurchaseDates, 0);
+  assertEquals(sold.avgConsignmentToSale, 30);
 });

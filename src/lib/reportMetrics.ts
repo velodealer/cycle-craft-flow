@@ -33,6 +33,9 @@ export interface BikeRow {
   isElectric: boolean;
   groupset: string;
   source: string;
+  isConsignment?: boolean;
+  purchaseDate?: string | null;
+  consignedOn?: string | null;
   acquiredVia: string;
   scheme: string;
   bayId: string | null;
@@ -55,6 +58,8 @@ export interface BikeRow {
   ageDays: number;
   purchaseAgeDays?: number | null;
   purchaseToSaleDays?: number | null;
+  consignmentAgeDays?: number | null;
+  consignmentToSaleDays?: number | null;
   isSold: boolean;
   isStock: boolean;
   priceBand: string;
@@ -137,6 +142,9 @@ export function buildBikeRows(data: ReportsData, vatRegistered = true): BikeRow[
       isElectric: !!b.is_electric,
       groupset: groupsetLabel(b),
       source: titleCase(b.source),
+      isConsignment: b.source === 'customer_consignment',
+      purchaseDate: b.purchase_date,
+      consignedOn: b.consigned_on,
       acquiredVia: titleCase(b.acquired_via),
       scheme: isExport ? 'Export (0% sale VAT)' : titleCase(b.finance_scheme),
       bayId: b.storage_bay_id || null,
@@ -157,8 +165,10 @@ export function buildBikeRows(data: ReportsData, vatRegistered = true): BikeRow[
       prepCost: partsCost + labourCost,
       daysToSell,
       ageDays: daysBetween(intakeDate),
-      purchaseAgeDays: daysSincePurchase(b.purchase_date),
-      purchaseToSaleDays: isSold && saleDate ? daysSincePurchase(b.purchase_date, saleDate) : null,
+      purchaseAgeDays: b.source === 'customer_consignment' ? null : daysSincePurchase(b.purchase_date),
+      purchaseToSaleDays: b.source !== 'customer_consignment' && isSold && saleDate ? daysSincePurchase(b.purchase_date, saleDate) : null,
+      consignmentAgeDays: b.source === 'customer_consignment' ? daysSincePurchase(b.consigned_on) : null,
+      consignmentToSaleDays: b.source === 'customer_consignment' && isSold && saleDate ? daysSincePurchase(b.consigned_on, saleDate) : null,
       isSold,
       isStock: isBikeInStock(b),
       priceBand: priceBand(revenue || Number(b.asking_price || 0)),

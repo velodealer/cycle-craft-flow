@@ -1,8 +1,10 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import MetricCard from './MetricCard';
 import { delta, money, num, rangeLabel, type Range } from '@/lib/reports';
 import { type BikeRow } from '@/lib/reportMetrics';
-import { reportSummary } from '@/lib/reportSummary';
+import { reportSummary, isConsignmentRow, validAge } from '@/lib/reportSummary';
+import BikeDatesDialog from './BikeDatesDialog';
+import { soldIn } from '@/lib/reportMetrics';
 import type { ReportsData } from '@/hooks/useReportsData';
 
 interface Props {
@@ -10,9 +12,12 @@ interface Props {
   data: ReportsData;
   range: Range;
   compareRange: Range | null;
+  onDateSaved: (id: string, patch: { purchase_date?: string; consigned_on?: string }) => void;
 }
 
-export default function KpiStrip({ rows, range, compareRange }: Props) {
+export default function KpiStrip({ rows, data, range, compareRange, onDateSaved }: Props) {
+  const [dateRows, setDateRows] = useState<BikeRow[] | null>(null);
+  const currentRows = rows.filter(row => row.isStock && !row.isSold);
   const { current, sold } = useMemo(() => reportSummary(rows, range), [rows, range]);
   const prev = useMemo(() => compareRange ? reportSummary(rows, compareRange).sold : null, [rows, compareRange]);
   const d = (k: keyof typeof sold) => prev ? delta(sold[k], prev[k]) : null;
@@ -34,8 +39,10 @@ export default function KpiStrip({ rows, range, compareRange }: Props) {
           <MetricCard label="Avg asking price" value={cash(current.avgAsking)} sub="recorded prices only" />
           <MetricCard label="Avg age" value={days(current.avgAge)} sub="days since intake" />
           <MetricCard label="Avg days since purchase" value={days(current.avgPurchaseAge)} sub="recorded purchase dates only" />
+          <button type="button" className="text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary" aria-label="View consignment dates" onClick={() => setDateRows(currentRows.filter(isConsignmentRow))}><MetricCard label="Avg days since consigned" value={days(current.avgConsignmentAge)} sub="recorded consigned dates only · click to edit" /></button>
         </div>
-        {current.missingPurchaseDates > 0 && <p className="text-xs text-muted-foreground">{current.missingPurchaseDates} current {current.missingPurchaseDates === 1 ? 'bike' : 'bikes'} without a valid purchase date excluded from the purchase-age average.</p>}
+        {current.missingPurchaseDates > 0 && <button type="button" className="text-left text-xs text-muted-foreground underline underline-offset-4" onClick={() => setDateRows(currentRows.filter(row => !isConsignmentRow(row) && !validAge(row.purchaseAgeDays)))}>{current.missingPurchaseDates} current {current.missingPurchaseDates === 1 ? 'bike' : 'bikes'} without a valid purchase date excluded from the purchase-age average.</button>}
+        {current.missingConsignmentDates > 0 && <button type="button" className="block text-left text-xs text-muted-foreground underline underline-offset-4" onClick={() => setDateRows(currentRows.filter(row => isConsignmentRow(row) && !validAge(row.consignmentAgeDays)))}>{current.missingConsignmentDates} consignment {current.missingConsignmentDates === 1 ? 'bike' : 'bikes'} without a valid Consigned on date excluded from the consignment-age average.</button>}
         {current.unpriced > 0 && <p className="text-xs text-muted-foreground">{current.unpriced} bikes without asking prices excluded from asking-price and projected-profit averages.</p>}
       </section>
       <section aria-labelledby="sold-summary" className="space-y-3">
@@ -53,9 +60,11 @@ export default function KpiStrip({ rows, range, compareRange }: Props) {
           <MetricCard label="Avg cost / bike" value={cash(sold.avgCost)} delta={d('avgCost')} />
           <MetricCard label="Avg days to sell" value={days(sold.avgDaysToSell)} delta={d('avgDaysToSell')} sub="from intake to sale" invert />
           <MetricCard label="Avg purchase to sale" value={days(sold.avgPurchaseToSale)} delta={d('avgPurchaseToSale')} sub="recorded dates only" invert />
+          <MetricCard label="Avg consigned to sale" value={days(sold.avgConsignmentToSale)} delta={d('avgConsignmentToSale')} sub="recorded consignment dates only" invert />
         </div>
-        {sold.missingPurchaseDates > 0 && <p className="text-xs text-muted-foreground">{sold.missingPurchaseDates} sold {sold.missingPurchaseDates === 1 ? 'bike' : 'bikes'} without valid purchase-to-sale dates excluded from that average.</p>}
+        {sold.missingPurchaseDates > 0 && <button type="button" className="text-left text-xs text-muted-foreground underline underline-offset-4" onClick={() => setDateRows(soldIn(rows, range).filter(row => !isConsignmentRow(row) && !validAge(row.purchaseToSaleDays)))}>{sold.missingPurchaseDates} sold {sold.missingPurchaseDates === 1 ? 'bike' : 'bikes'} without valid purchase-to-sale dates excluded from that average.</button>}
       </section>
+      {dateRows && <BikeDatesDialog rows={dateRows} bikes={data.bikes} onClose={() => setDateRows(null)} onSaved={onDateSaved} />}
     </div>
   );
 }

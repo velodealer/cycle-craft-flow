@@ -1,4 +1,4 @@
-import { purchaseAgeLabel } from '@/lib/purchaseAge';
+import { bikeTrackingAgeLabel } from '@/lib/purchaseAge';
 import BikeListPrices from '@/components/bike/BikeListPrices';
 import { preparationCosts, type BikePriceRecord, type PricePart, type PriceJob } from '@/lib/bikeListPrices';
 import { type InvestorBikeCosts } from '@/lib/investorMetrics';
@@ -52,6 +52,7 @@ interface Bike extends BikePriceRecord {
   serial_number?: string | null;
   size?: string | null;
   purchase_date?: string | null;
+  consigned_on?: string | null;
 }
 
 // Sizes are stored as free text in mixed formats ("54cm", "54", "M - 54", "Large").
@@ -126,7 +127,7 @@ export default function BikeList({ onEdit, onAdd }: BikeListProps) {
       const data = await fetchAllRows<Bike>((from, to) => {
         let query = supabase
           .from('bikes')
-          .select('id, reference, make, model, year, status, source, asking_price, purchase_price, purchase_cost, sale_price, created_at, photos, listing_photos, storage_bay_id, frame_number, serial_number, size, purchase_date, sold_at, purchase_price_from_components, component_parts_cost, collection_cost, delivery_cost, profit_share_pct, finance_scheme, purchase_vat_treatment, is_export, intake_date')
+          .select('id, reference, make, model, year, status, source, asking_price, purchase_price, purchase_cost, sale_price, created_at, photos, listing_photos, storage_bay_id, frame_number, serial_number, size, purchase_date, consigned_on, sold_at, purchase_price_from_components, component_parts_cost, collection_cost, delivery_cost, profit_share_pct, finance_scheme, purchase_vat_treatment, is_export, intake_date')
           .order('created_at', { ascending: false })
           .order('id');
         const filter = bikeStatusFilter(statusFilter);
@@ -428,7 +429,7 @@ export default function BikeList({ onEdit, onAdd }: BikeListProps) {
                      </button>
                    </div>
                     <div className="id-text">{bikeRef(bike as any)}</div>
-                    <p className="text-xs text-muted-foreground">{purchaseAgeLabel(bike.purchase_date)}</p>
+                    <p className="text-xs text-muted-foreground">{bikeTrackingAgeLabel(bike)}</p>
                     <div className="flex flex-wrap gap-2">
                       {getStatusBadge(bike.status)}
                       {getSourceBadge(bike.source)}
@@ -505,7 +506,7 @@ export default function BikeList({ onEdit, onAdd }: BikeListProps) {
                           </button>
                         </div>
                         <div className="id-text">{bikeRef(bike as any)}</div>
-                    <p className="text-xs text-muted-foreground">{purchaseAgeLabel(bike.purchase_date)}</p>
+                    <p className="text-xs text-muted-foreground">{bikeTrackingAgeLabel(bike)}</p>
                         <div className="mt-1">{getSourceBadge(bike.source)}</div>
                         {draftActions(bike)}
                         </div>
@@ -536,7 +537,7 @@ export default function BikeList({ onEdit, onAdd }: BikeListProps) {
                 <div className="flex min-w-0 gap-3">
                   <button type="button" className="shrink-0" onClick={() => onEdit(bike)}><BikeThumbnail photos={bike.photos} listingPhotos={(bike as any).listing_photos} alt={`${bike.make} ${bike.model}`} className="h-14 w-14" /></button>
                   <div className="min-w-0"><div className="flex min-w-0 items-center gap-1"><a href={bikeHref(bike.id)} onClick={(e) => handleTitleClick(e, bike)} className="text-left font-semibold hover:underline">{bike.year ? `${bike.year} ` : ''}{bike.make} {bike.model}</a><button type="button" aria-label={`Open ${bike.make} ${bike.model} in a new tab`} title="Open in new tab" className="shrink-0 rounded p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground" onClick={() => openInNewTab(bike)}><ExternalLink className="h-3.5 w-3.5" /></button></div><div className="id-text">{bikeRef(bike as any)}</div>
-                    <p className="text-xs text-muted-foreground">{purchaseAgeLabel(bike.purchase_date)}</p><div className="mt-1 flex flex-wrap gap-2">{getStatusBadge(bike.status)}{getSourceBadge(bike.source)}</div></div>
+                    <p className="text-xs text-muted-foreground">{bikeTrackingAgeLabel(bike)}</p><div className="mt-1 flex flex-wrap gap-2">{getStatusBadge(bike.status)}{getSourceBadge(bike.source)}</div></div>
                 </div>
                 <div>{draftActions(bike)}<LocationSelect bikeId={bike.id} value={bike.storage_bay_id} onChange={(bayId) => handleLocationChange(bike.id, bayId)} size="sm" /></div>
               </div>

@@ -1,5 +1,11 @@
 # Roadmap — production readiness
 
+## Report date updates and consignments
+- [x] Make missing-date report warnings open an editable, searchable popup
+- [x] Track Consigned on separately; exclude consignments from purchase-date warnings and averages
+- [x] Verify report/date rules and desktop/phone saving, retry and unchanged stage; 24-bike scrolling also passed at 1351x649
+- [ ] Verify a real signed-in date save (external Supabase does not provide an agent session)
+
 ## Purchase age
 - [x] Show purchase age in every Bikes layout and on bike details
 - [x] Add current purchase-age and sold purchase-to-sale averages to Reports, excluding missing dates

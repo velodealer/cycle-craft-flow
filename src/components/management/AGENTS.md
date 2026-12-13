@@ -6,4 +6,4 @@
 - RecordPartSaleDialog saves frame fields through record_stock_sale, then attaches catalogue specifications and components to the returned incoming bike IDs in bike-only order, so intervening parts cannot misalign attachments.
 - Bikes uses BikeListPrices on every layout; its pure helper totals preparation costs and applies existing bike VAT rules, and inline saves send changed price fields only, never stage/ownership fields. Calculated purchase costs remain locked and cost/profit visibility follows authorised finance roles.
 
-- Bike purchase-age labels use purchaseAge.ts on every list layout, without fallback to intake/creation dates, to match Reports purchase-date averages.
+- Bike tracking-age labels use purchaseAge.ts on every list layout, without fallback dates; customer consignments use consigned_on and never require purchase_date. BikeForm switches date fields by ownership source, preserving old consignment purchase timestamps without assigning new ones.

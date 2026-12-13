@@ -26,7 +26,7 @@ export default function ReportsPage() {
   const [range, setRange] = useState(presetRange('90d'));
   const [compare, setCompare] = useState<CompareMode>('prev');
   const [filters, setFilters] = useState<ReportFilterState>(EMPTY_FILTERS);
-  const { data, loading, error, reload } = useReportsData(range);
+  const { data, loading, error, reload, updateBikeDate } = useReportsData(range);
 
   const { vatRegistered } = useVatRegistered();
 
@@ -75,7 +75,7 @@ export default function ReportsPage() {
             </p>
           </div>
 
-          <KpiStrip rows={rows} data={data} range={range} compareRange={compareRange} />
+          <KpiStrip rows={rows} data={data} range={range} compareRange={compareRange} onDateSaved={updateBikeDate} />
 
           <Tabs defaultValue="overview" className="space-y-6">
             <TabsList className="flex-wrap h-auto">

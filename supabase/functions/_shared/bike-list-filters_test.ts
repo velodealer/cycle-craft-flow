@@ -22,3 +22,8 @@ Deno.test('buy and sell price ranges are inclusive and skip blank bounds', () =>
   assertEquals(inRange(null, '', ''), true);
   assertEquals(inRange(null, '1', ''), false);
 });
+Deno.test('consignment bikes do not need purchase dates in bike-list filters', () => {
+  assertEquals(matchesMissing(bike({ source: 'customer_consignment', purchase_date: null }), 'purchase_date'), false);
+  assertEquals(matchesMissing(bike({ source: 'customer_consignment', purchase_date: null }), 'any'), false);
+  assertEquals(matchesMissing(bike({ source: 'owned', purchase_date: null }), 'purchase_date'), true);
+});
