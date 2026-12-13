@@ -10,6 +10,7 @@ Deno.test('seller condition details contain dealer notes without an InspectABike
     conditionDescription('Used but Good Condition. Contact for any details'),
     'Used but Good Condition. Contact for any details',
   );
+  assertEquals(conditionDescription(null), '');
 });
 
 Deno.test('eBay condition mapping note is retained without adding an inspection grade', () => {

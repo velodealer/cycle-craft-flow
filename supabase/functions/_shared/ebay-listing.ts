@@ -794,7 +794,9 @@ export async function pushBikeToEbay(
     condition: p.condition,
     product,
   };
-  if (p.conditionDescription && p.condition !== 'NEW') inventoryBody.conditionDescription = p.conditionDescription;
+  // Explicitly send an empty value for used bikes with no notes so a sync also
+  // clears any previous seller condition text instead of leaving it behind on eBay.
+  if (p.condition !== 'NEW') inventoryBody.conditionDescription = p.conditionDescription;
 
   await ebayFetch(conn, `/sell/inventory/v1/inventory_item/${encodeURIComponent(sku)}`, {
     method: 'PUT',

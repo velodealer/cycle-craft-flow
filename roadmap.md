@@ -2,7 +2,7 @@
 
 ## eBay inspection-grade removal
 - [x] Stop adding InspectABike grades to eBay seller condition details
-- [ ] Clean every affected existing eBay inventory item and read it back
+- [x] Clean every affected existing eBay inventory item and read it back: 20 cleaned, 34 checked, none remaining
 
 ## Investor holding and deployment
 - [x] Add recorded holding days, sold turnaround and clearly labelled annualised bike ROI
