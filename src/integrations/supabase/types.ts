@@ -2284,6 +2284,49 @@ export type Database = {
           },
         ]
       }
+      investor_status: {
+        Row: {
+          business_id: string
+          created_at: string
+          investor_id: string
+          is_active: boolean
+          updated_at: string
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          business_id?: string
+          created_at?: string
+          investor_id: string
+          is_active?: boolean
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          business_id?: string
+          created_at?: string
+          investor_id?: string
+          is_active?: boolean
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "investor_status_business_id_fkey"
+            columns: ["business_id"]
+            isOneToOne: false
+            referencedRelation: "businesses"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "investor_status_investor_id_fkey"
+            columns: ["investor_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["user_id"]
+          },
+        ]
+      }
       invoice_counters: {
         Row: {
           business_id: string
@@ -4748,6 +4791,23 @@ export type Database = {
         SetofOptions: {
           from: "*"
           to: "investor_accounts"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      set_investor_status: {
+        Args: { _investor_id: string; _is_active: boolean }
+        Returns: {
+          business_id: string
+          created_at: string
+          investor_id: string
+          is_active: boolean
+          updated_at: string
+          updated_by: string | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "investor_status"
           isOneToOne: true
           isSetofReturn: false
         }
