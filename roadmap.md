@@ -1,9 +1,15 @@
 # Roadmap — production readiness
 
+## Bikes list pricing
+- [x] Show asking, full cost, net profit and sold price on desktop/tablet/phone
+- [x] Add direct price editing with calculated-price locks and unchanged bike stage
+- [x] 24 pricing/component regressions and simulated desktop/tablet/phone edits passed, including save-failure retry, finance visibility and VAT/export profit
+- [ ] Verify a real signed-in price save and accounting-provider repricing (external Supabase cannot mint an agent session; no real prices changed)
+
 ## Allocation build-cost display
 - [x] Show acquisition and full build cost separately, including fitted parts, component additions, labour and logistics
 - [x] Confirmed BPS-SPE-DBJS live acquisition £1,750 plus fitted parts £750; twelve regressions and desktop/phone allocation simulations passed
-- [ ] Confirm full-cost versus acquisition-only balance deduction (waiting on the owner’s answer; current acquisition-only rule is unchanged)
+- [x] No balance-policy change requested; retain acquisition-only deduction
 
 ## Investor allocation changes
 - [x] Add secure profit-split edits and allocation removal with recorded history

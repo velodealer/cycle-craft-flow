@@ -1,3 +1,8 @@
+import BikeListPrices from '@/components/bike/BikeListPrices';
+import { preparationCosts, type BikePriceRecord, type PricePart, type PriceJob } from '@/lib/bikeListPrices';
+import { type InvestorBikeCosts } from '@/lib/investorMetrics';
+import { useAuth } from '@/hooks/useAuth';
+import { useVatRegistered } from '@/hooks/useVatRegistered';
 import SaleDraftActions from '@/components/bike/SaleDraftActions';
 import { useSaleDrafts } from '@/hooks/useSaleDrafts';
 import { useDebounce } from '@/hooks/useDebounce';
@@ -25,9 +30,8 @@ import LocationSelect from '@/components/bike/LocationSelect';
 import { ListCard, ListCardRow, ListEmpty } from '@/components/ui/list-card';
 import { useStorageBays } from '@/hooks/useStorageBays';
 import { StageFlap } from '@/components/velo/StageFlap';
-import { MarginTriple } from '@/components/velo/MarginTriple';
 
-interface Bike {
+interface Bike extends BikePriceRecord {
   id: string;
   reference: string | null;
   make: string;
@@ -108,13 +112,20 @@ export default function BikeList({ onEdit, onAdd }: BikeListProps) {
   const [sellMax, setSellMax] = useState('');
   const [page, setPage] = useState(1);
   const { bays } = useStorageBays();
+  const { hasRole } = useAuth();
+  const canSeeCosts = hasRole('admin', 'owner', 'accountant');
+  const { vatRegistered, loading: vatLoading } = useVatRegistered();
+  const [costsByBike, setCostsByBike] = useState<Record<string, InvestorBikeCosts>>({});
+  const [exportBikeIds, setExportBikeIds] = useState<Set<string>>(new Set());
+  const [pricesLoading, setPricesLoading] = useState(true);
+  const [pricesError, setPricesError] = useState('');
 
   const loadBikes = async () => {
     try {
       const data = await fetchAllRows<Bike>((from, to) => {
         let query = supabase
           .from('bikes')
-          .select('id, reference, make, model, year, status, source, asking_price, purchase_price, purchase_cost, sale_price, created_at, photos, listing_photos, storage_bay_id, frame_number, serial_number, size, purchase_date')
+          .select('id, reference, make, model, year, status, source, asking_price, purchase_price, purchase_cost, sale_price, created_at, photos, listing_photos, storage_bay_id, frame_number, serial_number, size, purchase_date, sold_at, purchase_price_from_components, component_parts_cost, collection_cost, delivery_cost, profit_share_pct, finance_scheme, purchase_vat_treatment, is_export, intake_date')
           .order('created_at', { ascending: false })
           .order('id');
         const filter = bikeStatusFilter(statusFilter);
@@ -124,6 +135,21 @@ export default function BikeList({ onEdit, onAdd }: BikeListProps) {
         return query.range(from, to) as any;
       });
       setBikes(data);
+      if (canSeeCosts) {
+        setPricesLoading(true);
+        setPricesError('');
+        try {
+          const [parts, jobs, exports] = data.length ? await Promise.all([
+            fetchAllRows<PricePart>((from, to) => supabase.from('parts').select('bike_id, cost_price, quantity, purchase_vat_treatment').not('bike_id', 'is', null).order('id').range(from, to)),
+            fetchAllRows<PriceJob>((from, to) => supabase.from('jobs').select('bike_id, actual_cost, estimated_cost').not('bike_id', 'is', null).order('id').range(from, to)),
+            fetchAllRows<{ bike_id: string | null }>((from, to) => supabase.from('invoices').select('bike_id').eq('type', 'sale').eq('is_export', true).neq('status', 'cancelled').not('bike_id', 'is', null).order('id').range(from, to)),
+          ]) : [[], [], []];
+          setCostsByBike(preparationCosts(parts, jobs, vatRegistered));
+          setExportBikeIds(new Set(exports.flatMap(invoice => invoice.bike_id ? [invoice.bike_id] : [])));
+        } catch (error: unknown) {
+          setPricesError(error instanceof Error ? error.message : 'Could not load bike costs.');
+        } finally { setPricesLoading(false); }
+      } else { setPricesLoading(false); }
     } catch (error: any) {
       toast({
         title: 'Error loading bikes',
@@ -136,8 +162,8 @@ export default function BikeList({ onEdit, onAdd }: BikeListProps) {
   };
 
   useEffect(() => {
-    loadBikes();
-  }, [statusFilter, sourceFilter]);
+    if (!canSeeCosts || !vatLoading) loadBikes();
+  }, [statusFilter, sourceFilter, canSeeCosts, vatRegistered, vatLoading]);
 
   useEffect(() => {
     setPage(1);
@@ -208,6 +234,8 @@ export default function BikeList({ onEdit, onAdd }: BikeListProps) {
   const handleLocationChange = (bikeId: string, bayId: string | null) => {
     setBikes((prev) => prev.map((b) => (b.id === bikeId ? { ...b, storage_bay_id: bayId } : b)));
   };
+
+  const prices = (bike: Bike) => <BikeListPrices bike={{ ...bike, is_export: Boolean(bike.is_export) || exportBikeIds.has(bike.id) }} costs={costsByBike[bike.id]} vatRegistered={vatRegistered} loading={pricesLoading || vatLoading} unavailable={Boolean(pricesError)} onSaved={loadBikes} />;
 
   const getStatusBadge = (status: string) => <StageFlap stage={status} />;
 
@@ -364,6 +392,7 @@ export default function BikeList({ onEdit, onAdd }: BikeListProps) {
           )}
         </div>
 
+        {pricesError && <div role="alert" className="mb-3 text-sm text-destructive">Cost and profit are unavailable; asking and sold prices are still shown. <Button size="sm" variant="outline" onClick={loadBikes}>Retry prices</Button></div>}
         {saleDrafts.isError && <p className="mb-3 text-sm text-destructive">Sale drafts could not be loaded. <Button size="sm" variant="outline" onClick={() => saleDrafts.refetch()}>Retry sale drafts</Button></p>}
         {/* Mobile cards */}
         <div className="space-y-3 md:hidden">
@@ -406,14 +435,7 @@ export default function BikeList({ onEdit, onAdd }: BikeListProps) {
                   </div>
                 </div>
 
-                <ListCardRow
-                  label="Asking"
-                  value={bike.asking_price ? `£${bike.asking_price.toFixed(2)}` : '-'}
-                />
-                <ListCardRow
-                  label="Sale"
-                  value={bike.sale_price ? `£${bike.sale_price.toFixed(2)}` : '-'}
-                />
+                {prices(bike)}
                 {draftActions(bike)}
                 <ListCardRow label="Added" value={new Date(bike.created_at).toLocaleDateString()} />
 
@@ -495,10 +517,7 @@ export default function BikeList({ onEdit, onAdd }: BikeListProps) {
                         size="sm"
                       />
                     </TableCell>
-                    <TableCell className="text-right text-sm tabular">
-                      <div>{bike.asking_price ? `Ask £${bike.asking_price.toFixed(0)}` : 'Ask £—'}</div>
-                      <div className="text-muted-foreground">{bike.sale_price ? `Sale £${bike.sale_price.toFixed(0)}` : `Added ${new Date(bike.created_at).toLocaleDateString('en-GB')}`}</div>
-                    </TableCell>
+                    <TableCell className="text-sm tabular">{prices(bike)}</TableCell>
                   </TableRow>
                 ))
               )}
@@ -517,6 +536,7 @@ export default function BikeList({ onEdit, onAdd }: BikeListProps) {
                 </div>
                 <div>{draftActions(bike)}<LocationSelect bikeId={bike.id} value={bike.storage_bay_id} onChange={(bayId) => handleLocationChange(bike.id, bayId)} size="sm" /></div>
               </div>
+              {prices(bike)}
             </ListCard>
           ))}
         </div>
