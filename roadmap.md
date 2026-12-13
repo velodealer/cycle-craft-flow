@@ -1,6 +1,7 @@
 # Roadmap — production readiness
 
 ## Legacy investor CSVs
+- [x] Recognise annotated Sale labels in Mansoor's worksheet without adding note amounts; ten regression tests and desktop/phone real-file upload simulations passed
 - [x] Add isolated, validated legacy imports with duplicate protection and reversible removal
 - [x] Review the supplied spreadsheet and standard CSVs without creating stock bikes
 - [x] Keep historic profits in available funds; deduct current unsold acquisition costs only across owner and investor screens

@@ -53,7 +53,11 @@ export function parseLegacyInvestments(text: string) {
         const values: Record<string,string> = {};
         for (let end = r + 1; end < rows.length; end++) {
           if (end > r + 1 && label(rows[end+1]?.[c]) === 'purchase') break;
-          values[label(rows[end][c])] = rows[end][c+1];
+          // Notes describe the recorded sale; numbers inside them are not extra revenue.
+          const rawLabel = rows[end][c] ?? '';
+          const valueKey = /^sale\s*\([^)]*\)$/i.test(rawLabel.trim()) ? 'sale' : label(rawLabel);
+          if (valueKey === 'sale' && Object.prototype.hasOwnProperty.call(values, 'sale')) throw new Error('A historic bike has multiple sale rows. Keep one recorded sale amount per bike.');
+          values[valueKey] = rows[end][c+1];
         }
         const shareKey = Object.keys(values).find(k => /^(\d+profit(split|share)|investorreturn|investorshare)$/.test(k));
         entries.push({ bike: rows[r][c], purchase: Math.abs(amount(values.purchase, 'purchase')!), sale: amount(values.sale, 'sale')!, investor_return: amount(shareKey ? values[shareKey] : undefined, 'investor return')!, net_profit: amount(values.totalprofit, 'net profit', false) });

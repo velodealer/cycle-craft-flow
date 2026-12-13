@@ -15,6 +15,19 @@ Deno.test('larger unexplained balance differences are flagged, not invented as p
   const p = parseLegacyInvestments(',,Loan Amount,1000,,Road\n,,Balance,1500,,Purchase,-500\n,,,,,Sale,600\n,,,,,50% Profit Split,50');
   assertEquals(p.roundingAdjustment, 0); assertEquals(p.warnings.length, 1);
 });
+Deno.test('annotated worksheet sales retain recorded revenue and reconcile Mansoor-style balances', () => {
+  const p = parseLegacyInvestments(',,Title,Amount,,S5 Black 51,,,S-Works Venge Hansgrohe\n6/27/2024,,Loan Amount,"£2,750.00",,Purchase,"-£2,140.00",,Purchase,-3000\n,,,,,Sale,"£4,384.580",,"Sale (+1100 for Venge part ex)",4252\n,,,,,Total Profit,£806.23,,Total Profit,£834.67\n,,,,,50% Profit Split,£403.11,,25% Profit Split,£208.67\n,,Balance,"£3,361.78",,,,,,');
+  assertEquals(p.entries, [
+    { bike: 'S5 Black 51', purchase: 2140, sale: 4384.58, investor_return: 403.11, net_profit: 806.23 },
+    { bike: 'S-Works Venge Hansgrohe', purchase: 3000, sale: 4252, investor_return: 208.67, net_profit: 834.67 },
+  ]);
+  assertEquals(p.openingBalance, 2750); assertEquals(p.closingBalance, 3361.78);
+  assertEquals(p.total.investorReturn, 611.78); assertEquals(p.roundingAdjustment, 0); assertEquals(p.warnings, []);
+});
+Deno.test('sale annotations never supply a missing amount or accept ambiguous sale rows', () => {
+  assertThrows(() => parseLegacyInvestments(',,,,,Road\n,,,,,Purchase,-500\n,,,,,Sale (+1100 part ex),\n,,,,,50% Profit Split,50'), Error, 'Missing sale');
+  assertThrows(() => parseLegacyInvestments(',,,,,Road\n,,,,,Purchase,-500\n,,,,,Sale,600\n,,,,,Sale (+1100 part ex),1700\n,,,,,50% Profit Split,50'), Error, 'multiple sale rows');
+});
 Deno.test('malformed, missing, formula and duplicated rows cannot change balances', () => {
   assertThrows(() => parseLegacyInvestments('Bike,Purchase,Sale,Investor Return\nRoad,500,600,'));
   assertThrows(() => parseLegacyInvestments('Bike,Purchase,Sale,Investor Return\nRoad,=SUM(10),600,50'));
