@@ -121,7 +121,7 @@ const investorItems: NavItem[] = [
 ];
 
 export function AppSidebar() {
-  const { state, setOpen, setOpenMobile, isMobile } = useSidebar();
+  const { state, setOpenMobile, isMobile } = useSidebar();
   const location = useLocation();
   const { profile, hasRole, roles } = useAuth();
   const currentPath = location.pathname;
@@ -138,12 +138,8 @@ export function AppSidebar() {
     .filter(group => group.items.length > 0);
 
   const handleNavItemClick = () => {
-    // Close sidebar on mobile after navigation
-    if (isMobile) {
-      setOpenMobile(false);
-    } else {
-      setOpen(false);
-    }
+    // Keep the desktop navigation expanded; only dismiss the mobile drawer.
+    if (isMobile) setOpenMobile(false);
   };
 
   const renderItems = (items: NavItem[]) =>

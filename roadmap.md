@@ -1,5 +1,10 @@
 # Roadmap — production readiness
 
+## Page navigation after app updates
+- [x] Refresh stale lazy-loaded pages once instead of showing a blank screen
+- [x] Add a readable refresh fallback for route failures; four recovery/reload-loop tests passed
+- [x] Keep the desktop sidebar open while retaining mobile auto-close; simulated desktop/phone navigation and failed-chunk recovery passed
+
 ## eBay inspection-grade removal
 - [x] Stop adding InspectABike grades to eBay seller condition details
 - [x] Clean every affected existing eBay inventory item and read it back: 20 cleaned, 34 checked, none remaining

@@ -7,6 +7,7 @@ import { BrowserRouter, Routes, Route } from "react-router-dom";
 import { AuthProvider } from "@/hooks/useAuth";
 import Layout from "@/components/Layout";
 import InvestorGuard from "@/components/InvestorGuard";
+import { RouteErrorBoundary } from "@/components/RouteErrorBoundary";
 import BPSDashboard from "@/components/BPSDashboard";
 import LandingPage from "./pages/LandingPage";
 const Auth = lazy(() => import("./pages/Auth"));
@@ -92,8 +93,9 @@ const App = () => (
         <Toaster />
         <Sonner />
         <BrowserRouter>
-          <Suspense fallback={<PageFallback />}>
-          <Routes>
+          <RouteErrorBoundary>
+            <Suspense fallback={<PageFallback />}>
+            <Routes>
             <Route path="/" element={guarded(<LandingPage />)} />
             <Route path="/auth" element={<Auth />} />
             <Route path="/i/:token" element={<PublicInvoicePage />} />
@@ -162,8 +164,9 @@ const App = () => (
             <Route path="/investor/bikes/:id" element={<InvestorShell><InvestorBikePage /></InvestorShell>} />
             {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
             <Route path="*" element={<NotFound />} />
-          </Routes>
-          </Suspense>
+            </Routes>
+            </Suspense>
+          </RouteErrorBoundary>
         </BrowserRouter>
       </TooltipProvider>
     </AuthProvider>
