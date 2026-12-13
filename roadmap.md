@@ -1,5 +1,10 @@
 # Roadmap — production readiness
 
+## Allocation build-cost display
+- [x] Show acquisition and full build cost separately, including fitted parts, component additions, labour and logistics
+- [x] Confirmed BPS-SPE-DBJS live acquisition £1,750 plus fitted parts £750; twelve regressions and desktop/phone allocation simulations passed
+- [ ] Confirm full-cost versus acquisition-only balance deduction (waiting on the owner’s answer; current acquisition-only rule is unchanged)
+
 ## Investor allocation changes
 - [x] Add secure profit-split edits and allocation removal with recorded history
 - [x] Add desktop/phone controls and refresh investor balances and stock views

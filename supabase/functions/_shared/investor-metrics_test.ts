@@ -101,3 +101,11 @@ Deno.test('archived split bike preserves investment history but has no stock val
   assertEquals(summary.projectedReturn, 0);
   assertEquals(summary.remainingBalance, 10000);
 });
+
+Deno.test('allocation display includes component-build acquisition and fitted wheels/groupset once', () => {
+  const build = bike({ purchase_price: 1750, purchase_cost: null, purchase_price_from_components: true, component_parts_cost: 0, collection_cost: 0, delivery_cost: 0 });
+  const metric = investorBikeMetrics(build, { partsCost: 750, jobsCost: 0 }, false);
+  assertEquals(metric.acquisition, 1750);
+  assertEquals(metric.partsCost, 750);
+  assertEquals(metric.totalCost, 2500);
+});
