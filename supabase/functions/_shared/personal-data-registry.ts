@@ -45,3 +45,9 @@ export const courierRecoveryPrivacy = {
   processor: 'Cycle Courier Co through the existing dealership connection',
 } as const;
 export const purchaseVatPrivacy = { tables: ['parts', 'bikes'], fields: ['purchase_vat_treatment'], purpose: 'Tax and acquisition records', lawfulBases: ['legal obligation', 'contract'], erasure: 'existing accounting retention; no new identity data' } as const;
+
+export const legacyInvestorPrivacy = {
+  table: 'investor_legacy_imports', subjectLinks: ['investor_id to profiles.user_id'],
+  purpose: 'Investor relationship administration and historical financial reporting', lawfulBases: ['contract', 'legal obligation'],
+  erasure: 'included in dealership export; cascade on authorised investor/dealership erasure, subject to six-year financial-record retention',
+} as const;

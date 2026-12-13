@@ -1,3 +1,8 @@
+import LegacyInvestments from '@/components/investors/LegacyInvestments';
+import { useQuery } from '@tanstack/react-query';
+import { fetchAllRows } from '@/lib/fetchAll';
+import { type LegacyImport } from '@/lib/legacyInvestments';
+import { summariseInvestor, investorBikeMetrics, type InvestorMetricBike } from '@/lib/investorMetrics';
 import { purchaseVat } from '@/lib/purchaseVat';
 import { additionalComponentPartsCost } from '@/lib/componentBuildCosts';
 import { bikeVat } from '@/lib/bikeVat';
@@ -10,6 +15,7 @@ import { isBikeInStock } from '@/lib/bikeStockFilter';
 import BikeThumbnail from '@/components/bike/BikeThumbnail';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Bike, TrendingUp, Wallet, Package } from 'lucide-react';
@@ -21,6 +27,8 @@ interface InvestorBike {
   model: string;
   year: number | null;
   status: string;
+  reference: string | null;
+  sold_at: string | null;
   purchase_cost: number | null;
   purchase_price: number | null;
   purchase_price_from_components?: boolean;
@@ -53,6 +61,8 @@ export default function InvestorDashboardPage() {
   // Use the signed-in account id directly so the page never waits on the profile load.
   const userId = user?.id ?? null;
 
+  const legacyQuery = useQuery({ queryKey: ['investor-legacy', userId], enabled: Boolean(userId), queryFn: () => fetchAllRows<LegacyImport>((from, to) => supabase.from('investor_legacy_imports').select('id, investor_id, source_name, entries, balance_adjustment, created_at').eq('investor_id', userId!).order('created_at', { ascending: false }).range(from, to).returns<LegacyImport[]>()) });
+
   useEffect(() => {
     if (authLoading) return;
     if (!userId) { setLoading(false); setError('You are not signed in. Please sign in again.'); return; }
@@ -64,7 +74,7 @@ export default function InvestorDashboardPage() {
         const [{ data: bikeData, error: bikeErr }, { data: account, error: accountErr }] = await Promise.all([
           supabase
             .from('bikes')
-            .select('id, make, model, year, status, purchase_cost, purchase_price, purchase_price_from_components, component_parts_cost, collection_cost, delivery_cost, sale_price, asking_price, profit_share_pct, finance_scheme, purchase_vat_treatment, is_export, intake_date, photos, listing_photos')
+            .select('id, reference, make, model, year, status, sold_at, purchase_cost, purchase_price, purchase_price_from_components, component_parts_cost, collection_cost, delivery_cost, sale_price, asking_price, profit_share_pct, finance_scheme, purchase_vat_treatment, is_export, intake_date, photos, listing_photos')
             .eq('investor_id', userId)
             .order('intake_date', { ascending: false }),
           supabase.from('investor_accounts').select('opening_balance').eq('investor_id', userId).maybeSingle(),
@@ -96,26 +106,19 @@ export default function InvestorDashboardPage() {
     return () => { cancelled = true; };
   }, [userId, authLoading, reloadKey, vatRegistered]);
 
+  const metricCosts = Object.fromEntries(Object.entries(costsByBike).map(([id, cost]) => [id, { partsCost: cost, jobsCost: 0 }]));
+  const summary = summariseInvestor(bikes as InvestorMetricBike[], metricCosts, openingBalance, vatRegistered, legacyQuery.data ?? []);
   const computeBike = (b: InvestorBike) => {
-    const acquisition = Number(b.purchase_cost ?? b.purchase_price ?? 0);
-    const extras = Number(b.collection_cost ?? 0) + Number(b.delivery_cost ?? 0) + (costsByBike[b.id] || 0) + additionalComponentPartsCost(b);
-    const totalCosts = acquisition + extras;
-    const isSold = b.status === 'sold';
-    const revenue = Number((isSold ? b.sale_price : b.asking_price) || 0);
-    const gross = revenue - totalCosts;
-    const vat = bikeVat({ scheme: b.finance_scheme, acquisition, revenue, vatRegistered, isExport: !!b.is_export, purchaseTreatment: b.purchase_vat_treatment }).netVat;
-    const net = gross - vat;
-    const myReturn = Math.max(0, net) * (Number(b.profit_share_pct || 0) / 100);
-    return { acquisition, totalCosts, revenue, gross, vat, net, myReturn, isSold };
+    const m = investorBikeMetrics(b as InvestorMetricBike, metricCosts[b.id], vatRegistered);
+    return { acquisition: m.acquisition, totalCosts: m.totalCost, revenue: m.revenue, gross: m.grossProfit, vat: m.netVat, net: m.netProfit, myReturn: m.investorReturn, isSold: m.isSold };
   };
-
-  const totalInvested = bikes.reduce((s, b) => s + Number(b.purchase_cost ?? b.purchase_price ?? 0), 0);
-  const sold = bikes.filter((b) => b.status === 'sold');
+  const totalInvested = summary.bikeCost;
   const active = bikes.filter(isBikeInStock);
-  const realisedReturn = sold.reduce((s, b) => s + computeBike(b).myReturn, 0);
-  const unrealisedReturn = active.reduce((s, b) => s + computeBike(b).myReturn, 0);
-  const realisedRoi = openingBalance != null && openingBalance > 0 ? realisedReturn / openingBalance * 100 : null;
-  const projectedRoi = openingBalance != null && openingBalance > 0 ? (realisedReturn + unrealisedReturn) / openingBalance * 100 : null;
+  const realisedReturn = summary.realisedReturn;
+  const unrealisedReturn = summary.projectedReturn - summary.realisedReturn;
+  const realisedRoi = summary.realisedRoi;
+  const projectedRoi = summary.projectedRoi;
+  const awaiting = loading || legacyQuery.isLoading || Boolean(legacyQuery.error);
 
   return (
     <div className="space-y-6">
@@ -133,13 +136,17 @@ export default function InvestorDashboardPage() {
       )}
 
       <div className="grid grid-cols-2 lg:grid-cols-3 gap-4">
-        <StatCard icon={<Bike className="h-4 w-4" />} label="Bikes" value={loading ? '…' : bikes.length.toString()} />
-        <StatCard icon={<Package className="h-4 w-4" />} label="Active" value={loading ? '…' : `${active.length}`} />
-        <StatCard icon={<Wallet className="h-4 w-4" />} label="Bike purchase costs" value={loading ? '…' : fmt(totalInvested)} />
-        <StatCard icon={<Wallet className="h-4 w-4" />} label="Opening balance" value={loading ? '…' : openingBalance == null ? 'Not recorded' : fmt(openingBalance)} sub="Original cash contribution" />
-        <StatCard icon={<TrendingUp className="h-4 w-4" />} label="Returns (realised)" value={loading ? '…' : fmt(realisedReturn)} sub={`+ ${fmt(unrealisedReturn)} estimated`} />
-        <StatCard icon={<TrendingUp className="h-4 w-4" />} label="Realised ROI" value={loading ? '…' : realisedRoi == null ? '—' : `${realisedRoi.toFixed(2)}%`} sub={projectedRoi == null ? 'Opening balance needed' : `${projectedRoi.toFixed(2)}% projected`} />
+        <StatCard icon={<Bike className="h-4 w-4" />} label="Bikes" value={awaiting ? '…' : bikes.length.toString()} />
+        <StatCard icon={<Package className="h-4 w-4" />} label="Active" value={awaiting ? '…' : `${active.length}`} />
+        <StatCard icon={<Wallet className="h-4 w-4" />} label="Bike purchase costs" value={awaiting ? '…' : fmt(totalInvested)} />
+        <StatCard icon={<Wallet className="h-4 w-4" />} label="Opening balance" value={awaiting ? '…' : openingBalance == null ? 'Not recorded' : fmt(openingBalance)} sub="Original cash contribution" />
+        <StatCard icon={<TrendingUp className="h-4 w-4" />} label="Returns (realised)" value={awaiting ? '…' : fmt(realisedReturn)} sub={`+ ${fmt(unrealisedReturn)} estimated`} />
+        <StatCard icon={<TrendingUp className="h-4 w-4" />} label="Realised ROI" value={awaiting ? '…' : realisedRoi == null ? '—' : `${realisedRoi.toFixed(2)}%`} sub={projectedRoi == null ? 'Opening balance needed' : `${projectedRoi.toFixed(2)}% projected`} />
       </div>
+
+      <StatCard icon={<Wallet className="h-4 w-4" />} label="Balance remaining" value={awaiting ? '…' : summary.remainingBalance == null ? 'Not recorded' : fmt(summary.remainingBalance)} sub="Capital + realised returns − unsold purchases" />
+      {legacyQuery.error && <div role="alert" className="text-sm text-destructive">Legacy investments could not be loaded. Balances are incomplete. <Button variant="outline" size="sm" onClick={() => legacyQuery.refetch()}>Retry</Button></div>}
+      {!legacyQuery.isLoading && !legacyQuery.error && userId && <LegacyInvestments investorId={userId} imports={legacyQuery.data ?? []} openingBalance={openingBalance} />}
 
       <Card>
         <CardHeader>

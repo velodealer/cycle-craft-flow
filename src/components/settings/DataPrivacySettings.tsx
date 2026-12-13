@@ -14,7 +14,7 @@ const EXPORT_TABLES = [
   'bikes', 'bike_components', 'bike_activity', 'bike_collections', 'build_parts', 'components', 'parts',
   'external_owners', 'fulfilment_events', 'inspections', 'inspection_faults', 'jobs', 'invoices',
   'quotes', 'quote_versions', 'sale_drafts', 'listing_templates', 'ebay_listings', 'ebay_orders',
-  'shopify_listings', 'squarespace_listings', 'storage_bays', 'typeform_submissions', 'profiles', 'investor_accounts',
+  'shopify_listings', 'squarespace_listings', 'storage_bays', 'typeform_submissions', 'profiles', 'investor_accounts', 'investor_legacy_imports',
   'social_posts', 'social_scripts', 'social_post_metrics', 'social_post_scores', 'social_post_checklist',
 ];
 
@@ -42,7 +42,7 @@ export default function DataPrivacySettings() {
       for (const t of EXPORT_TABLES) {
         setExporting(t);
         out[t] = await fetchAllRows<any>((from, to) =>
-          (supabase.from(t as any).select('*').eq('business_id', profile.business_id).range(from, to)) as any);
+          (supabase.from(t as any).select(t === 'investor_legacy_imports' ? 'id,business_id,investor_id,source_name,entries,balance_adjustment,created_at,updated_at' : '*').eq('business_id', profile.business_id).range(from, to)) as any);
       }
       const blob = new Blob([JSON.stringify({ exported_at: new Date().toISOString(), tables: out }, null, 2)], { type: 'application/json' });
       const a = document.createElement('a');

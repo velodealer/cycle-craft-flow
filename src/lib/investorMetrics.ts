@@ -1,3 +1,4 @@
+import { legacyTotals, type LegacyImport } from './legacyInvestments.ts';
 import { bikeVat } from './bikeVat.ts';
 import { isBikeInStock } from './bikeStockFilter.ts';
 import { additionalComponentPartsCost } from './componentBuildCosts.ts';
@@ -98,23 +99,27 @@ export function summariseInvestor(
   costsByBike: Record<string, InvestorBikeCosts>,
   openingBalance: number | null,
   vatRegistered = true,
+  legacyImports: LegacyImport[] = [],
 ) {
+  const legacy = legacyTotals(legacyImports);
   const metrics = bikes.map((bike) => investorBikeMetrics(bike, costsByBike[bike.id], vatRegistered));
   const sold = metrics.filter((metric) => metric.isSold);
   const active = metrics.filter((metric) => isBikeInStock(metric.bike));
-  const realisedReturn = sum(sold.map((metric) => metric.investorReturn));
-  const projectedReturn = sum([...sold, ...active].map((metric) => metric.investorReturn));
+  const realisedReturn = sum([...sold.map((metric) => metric.investorReturn), legacy.investorReturn]);
+  const projectedReturn = sum([...sold, ...active].map((metric) => metric.investorReturn).concat(legacy.investorReturn));
 
   return {
     metrics,
+    legacy,
+    legacyImports,
     totalBikes: metrics.length,
     activeBikes: active.length,
     soldBikes: sold.length,
     bikeCost: sum(metrics.map((metric) => metric.acquisition)),
-    /** Opening balance less the purchase cost of every bike allocated to the investor. */
-    remainingBalance: openingBalance == null ? null : Math.round((openingBalance - sum(metrics.map((metric) => metric.acquisition))) * 100) / 100,
+    /** Completed investments return capital; only unsold stock ties up acquisition funds. */
+    remainingBalance: openingBalance == null ? null : money(openingBalance + realisedReturn + legacy.adjustment - sum(active.map(metric => metric.acquisition))),
     totalCost: sum(metrics.map((metric) => metric.totalCost)),
-    saleRevenue: sum(sold.map((metric) => metric.revenue)),
+    saleRevenue: sum([...sold.map((metric) => metric.revenue), legacy.sale]),
     currentAskingValue: sum(active.map((metric) => metric.revenue)),
     realisedReturn,
     projectedReturn,

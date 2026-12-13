@@ -256,6 +256,11 @@ export default function PrivacyPage() {
       </section>
 
       <section>
+        <h2>Investor financial history</h2>
+        <p>We keep investor contribution and historic investment records to administer your investment and meet financial record-keeping obligations, normally for six years after the relevant financial year. Access is limited to you and authorised dealership staff. Uploaded legacy files are read for import; the original CSV file is not retained.</p>
+      </section>
+
+      <section>
         <h2>11. Children</h2>
         <p>
           The Service is for businesses and is not directed at children. We do not knowingly collect data from anyone under

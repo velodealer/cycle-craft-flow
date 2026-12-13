@@ -1,3 +1,4 @@
+import LegacyInvestments from '@/components/investors/LegacyInvestments';
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ArrowLeft, Bike, Pencil, Plus } from 'lucide-react';
@@ -43,7 +44,7 @@ export default function InvestorDetailPage() {
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Stat label="Opening balance" value={report.openingBalance == null ? 'Not set' : investorGbp(report.openingBalance)} />
-        <Stat label="Balance remaining" value={report.remainingBalance == null ? 'Not set' : investorGbp(report.remainingBalance)} sub="Opening balance less bike purchase costs" />
+        <Stat label="Balance remaining" value={report.remainingBalance == null ? 'Not set' : investorGbp(report.remainingBalance)} sub="Capital + realised returns − unsold purchases" />
         <Stat label="Bike purchase cost" value={investorGbp(report.bikeCost)} sub={`${report.totalBikes} bikes · ${investorGbp(report.totalCost)} total costs`} />
         <Stat label="Realised return" value={investorGbp(report.realisedReturn)} sub={`${investorGbp(report.saleRevenue)} sale revenue`} />
         <Stat label="Realised ROI" value={pct(report.realisedRoi)} sub="Completed sales ÷ opening balance" />
@@ -53,7 +54,7 @@ export default function InvestorDetailPage() {
         <Stat label="Bikes" value={String(report.totalBikes)} sub={`${report.activeBikes} active · ${report.soldBikes} sold`} />
       </div>
 
-      <p className="text-xs text-muted-foreground">ROI is the investor's share of positive net profit divided by opening balance. Projected figures use current asking prices and are not guaranteed. Sale values come from the bike record.</p>
+      <p className="text-xs text-muted-foreground">ROI is the investor's share of positive net profit divided by opening balance. Projected figures use current asking prices and are not guaranteed. Live sale values come from the bike record; legacy returns use the imported figures.</p>
 
       <Card>
         <CardHeader><CardTitle className="flex items-center gap-2 text-base"><Bike className="h-4 w-4" />Investor bikes</CardTitle></CardHeader>
@@ -83,6 +84,8 @@ export default function InvestorDetailPage() {
           )}
         </CardContent>
       </Card>
+
+      <LegacyInvestments investorId={id} imports={report.legacyImports} openingBalance={report.openingBalance} canManage={canManage} />
 
       <StartingBalanceDialog open={editingBalance} onOpenChange={setEditingBalance} investor={report.investor} account={report.account} />
       <AllocateBikeDialog open={allocating} onOpenChange={setAllocating} investorId={report.investor.user_id} investorName={report.investor.name} remainingBalance={report.remainingBalance} />

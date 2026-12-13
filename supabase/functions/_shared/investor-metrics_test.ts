@@ -99,5 +99,5 @@ Deno.test('archived split bike preserves investment history but has no stock val
   assertEquals(summary.soldBikes, 0);
   assertEquals(summary.currentAskingValue, 0);
   assertEquals(summary.projectedReturn, 0);
-  assertEquals(summary.remainingBalance, 4000);
+  assertEquals(summary.remainingBalance, 10000);
 });
