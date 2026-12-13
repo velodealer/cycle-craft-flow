@@ -86,7 +86,7 @@ export default function InvestorDetailPage() {
         </CardContent>
       </Card>
 
-      <InvestorPayouts investorId={id} payouts={report.payouts} remainingBalance={report.remainingBalance} canRecord={hasRole('owner')} />
+      <InvestorPayouts investorId={id} payouts={report.payouts} remainingBalance={report.remainingBalance} canRecord={canManage} />
 
       <LegacyInvestments investorId={id} imports={report.legacyImports} openingBalance={report.openingBalance} canManage={canManage} />
 
