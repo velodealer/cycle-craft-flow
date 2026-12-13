@@ -173,7 +173,7 @@ export default function InvestorDashboardPage() {
                 <TableBody>
                   {bikes.map((b) => {
                     const c = computeBike(b);
-                    const partsJobs = costsByBike[b.id] || 0;
+                    const partsJobs = (costsByBike[b.id] || 0) + additionalComponentPartsCost(b);
                     return (
                       <TableRow key={b.id}>
                         <TableCell>
