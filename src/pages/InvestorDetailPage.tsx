@@ -1,3 +1,4 @@
+import InvestorAllocationActions from '@/components/investors/InvestorAllocationActions';
 import InvestorPayouts from '@/components/investors/InvestorPayouts';
 import LegacyInvestments from '@/components/investors/LegacyInvestments';
 import { useState } from 'react';
@@ -63,22 +64,24 @@ export default function InvestorDetailPage() {
           {report.metrics.length === 0 ? <div className="py-6 text-center"><p className="text-sm text-muted-foreground">No bikes allocated yet.</p>{canManage && <Button className="mt-3" variant="outline" onClick={() => setAllocating(true)}>Allocate the first bike</Button>}</div> : (
             <>
               <div className="space-y-3 lg:hidden">{report.metrics.map((metric) => (
-                <Link key={metric.bike.id} to={`/bikes/${metric.bike.id}`} className="block"><ListCard>
-                  <div className="flex items-start gap-2"><BikeThumbnail photos={metric.bike.photos} listingPhotos={metric.bike.listing_photos} alt={`${metric.bike.make} ${metric.bike.model}`} className="h-14 w-14" /><div className="min-w-0 flex-1"><p className="font-semibold">{metric.bike.make} {metric.bike.model}</p><p className="text-xs text-muted-foreground">{metric.bike.reference ?? 'No bike ID'}</p><Badge variant="outline">{metric.bike.status.replace(/_/g, ' ')}</Badge></div></div>
+                <div key={metric.bike.id}><ListCard>
+                  <div className="flex items-start gap-2"><BikeThumbnail photos={metric.bike.photos} listingPhotos={metric.bike.listing_photos} alt={`${metric.bike.make} ${metric.bike.model}`} className="h-14 w-14" /><div className="min-w-0 flex-1"><Link to={`/bikes/${metric.bike.id}`} className="font-semibold hover:underline">{metric.bike.make} {metric.bike.model}</Link><p className="text-xs text-muted-foreground">{metric.bike.reference ?? 'No bike ID'}</p><Badge variant="outline">{metric.bike.status.replace(/_/g, ' ')}</Badge></div></div>
                   <ListCardRow label={metric.isSold ? 'Sale price' : 'Asking price'} value={investorGbp(metric.revenue)} />
                   <ListCardRow label="Total costs" value={investorGbp(metric.totalCost)} />
                   <ListCardRow label="Net profit" value={investorGbp(metric.netProfit)} />
                   <ListCardRow label={`Investor share (${metric.sharePct}%)`} value={`${investorGbp(metric.investorReturn)} ${metric.isSold ? 'realised' : 'estimated'}`} />
-                </ListCard></Link>
+                  {canManage && <InvestorAllocationActions metric={metric} investorId={id} />}
+                </ListCard></div>
               ))}</div>
               <div className="hidden lg:block"><Table>
-                <TableHeader><TableRow><TableHead>Bike</TableHead><TableHead>Stage</TableHead><TableHead>Acquisition</TableHead><TableHead>Total costs</TableHead><TableHead>Sale / asking</TableHead><TableHead>Net profit</TableHead><TableHead>Investor return</TableHead></TableRow></TableHeader>
+                <TableHeader><TableRow><TableHead>Bike</TableHead><TableHead>Stage</TableHead><TableHead>Acquisition</TableHead><TableHead>Total costs</TableHead><TableHead>Sale / asking</TableHead><TableHead>Net profit</TableHead><TableHead>Investor return</TableHead>{canManage && <TableHead>Actions</TableHead>}</TableRow></TableHeader>
                 <TableBody>{report.metrics.map((metric) => <TableRow key={metric.bike.id}>
                   <TableCell><div className="flex items-center gap-3"><BikeThumbnail photos={metric.bike.photos} listingPhotos={metric.bike.listing_photos} alt={`${metric.bike.make} ${metric.bike.model}`} className="h-12 w-12" /><div><Link className="font-medium hover:underline" to={`/bikes/${metric.bike.id}`}>{metric.bike.make} {metric.bike.model}</Link><p className="text-xs text-muted-foreground">{metric.bike.reference ?? 'No bike ID'}</p></div></div></TableCell>
                   <TableCell><Badge variant="outline">{metric.bike.status.replace(/_/g, ' ')}</Badge></TableCell>
                   <TableCell>{investorGbp(metric.acquisition)}</TableCell><TableCell>{investorGbp(metric.totalCost)}</TableCell><TableCell>{investorGbp(metric.revenue)}</TableCell>
                   <TableCell className={metric.netProfit < 0 ? 'text-destructive' : ''}>{investorGbp(metric.netProfit)}</TableCell>
                   <TableCell>{investorGbp(metric.investorReturn)}<p className="text-xs text-muted-foreground">{metric.sharePct}% · {metric.isSold ? 'realised' : 'estimated'}</p></TableCell>
+                  {canManage && <TableCell><InvestorAllocationActions metric={metric} investorId={id} /></TableCell>}
                 </TableRow>)}</TableBody>
               </Table></div>
             </>

@@ -4,3 +4,5 @@
 - Worksheet sale labels may carry parenthesised notes; use only the adjacent recorded money value and reject multiple sale rows, so annotations cannot inflate historic revenue.
 
 - Manual payouts use immutable tenant-scoped investor_payouts rows and an owner/admin-only SECURITY INVOKER RPC with stable request UUIDs for safe retries; they reduce available funds but never opening capital, profits or ROI, and do not send bank payments.
+
+- Allocation edits/removal use manage_investor_bike with expected investor/share checks and bike-row locking; the owner/admin-only database trigger protects direct writes too. Only unsold/unarchived bikes may change, removal returns ownership to the dealership without changing bike values, and both actions write before/after bike history.

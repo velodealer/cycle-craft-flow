@@ -4571,6 +4571,102 @@ export type Database = {
         Args: { _bike_id: string; _components: Json }
         Returns: Json
       }
+      manage_investor_bike: {
+        Args: {
+          _action: string
+          _bike_id: string
+          _expected_share?: number
+          _investor_id: string
+          _profit_share_pct?: number
+        }
+        Returns: {
+          accessories_included: string | null
+          acquired_via: string
+          asking_price: number | null
+          barcode: string | null
+          bike_type: string | null
+          break_qb_posting_id: string | null
+          break_qb_sync_error: string | null
+          break_qb_sync_status: string | null
+          break_xero_posting_id: string | null
+          break_xero_sync_error: string | null
+          break_xero_sync_status: string | null
+          business_id: string
+          catalog_data: Json | null
+          catalog_size: string | null
+          catalog_source: string | null
+          catalog_source_id: string | null
+          catalog_synced_at: string | null
+          collection_cost: number | null
+          colour: string | null
+          component_parts_cost: number
+          condition: string | null
+          condition_notes: string | null
+          created_at: string
+          delivery_cost: number | null
+          delivery_method: string | null
+          description: string | null
+          external_owner_id: string | null
+          finance_scheme: Database["public"]["Enums"]["finance_scheme"]
+          frame_material: string | null
+          frame_number: string | null
+          fulfillment_type: string
+          gender: string | null
+          has_accessories: boolean
+          has_dropper: boolean
+          has_rear_shock: boolean
+          has_suspension_fork: boolean
+          id: string
+          intake_date: string
+          investor_id: string | null
+          is_electric: boolean
+          is_export: boolean
+          listing_description: string | null
+          listing_photos: string[]
+          make: string
+          model: string
+          mpn: string | null
+          owner_id: string | null
+          part_exchange_invoice_id: string | null
+          photos: string[] | null
+          profit_share_pct: number | null
+          purchase_cost: number | null
+          purchase_date: string | null
+          purchase_price: number | null
+          purchase_price_from_components: boolean
+          purchase_sync_error: string | null
+          purchase_sync_status: string
+          purchase_vat_treatment: string | null
+          quickbooks_purchase_journal_id: string | null
+          reference: string | null
+          sale_price: number | null
+          serial_number: string | null
+          shopify_delist_required_at: string | null
+          shopify_manual_listed_at: string | null
+          shopify_manual_listed_by: string | null
+          shopify_manual_stale: boolean
+          size: string | null
+          sku: string | null
+          sold_at: string | null
+          source: Database["public"]["Enums"]["bike_source"]
+          spec_values: NonNullable<Json>
+          status: Database["public"]["Enums"]["bike_status"]
+          storage_bay_id: string | null
+          updated_at: string
+          weight_kg: number | null
+          xero_purchase_journal_id: string | null
+          xero_purchase_sync_error: string | null
+          xero_purchase_sync_status: string | null
+          xero_purchase_vat_journal_id: string | null
+          year: number | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "bikes"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       next_invoice_number: { Args: { _business_id?: string }; Returns: string }
       promote_bike_to_listed: {
         Args: { _bike_id: string; _channel: string }

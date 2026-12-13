@@ -57,3 +57,9 @@ export const investorPayoutPrivacy = {
   purpose: 'Investor payout administration and financial audit history', lawfulBases: ['contract', 'legal obligation'],
   erasure: 'Included in dealership export; cascade on approved profile/dealership erasure subject to six-year financial-record retention',
 } as const;
+
+export const investorAllocationPrivacy = {
+  table: 'bike_activity', subjectLinks: ['detail.previous_investor_id and detail.investor_id to profiles.user_id', 'actor_id to profiles.id'],
+  purpose: 'Investor allocation and profit split audit history', lawfulBases: ['contract', 'legal obligation'],
+  erasure: 'Existing bike activity export/erasure and financial retention requirements apply',
+} as const;

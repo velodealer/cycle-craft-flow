@@ -4,7 +4,7 @@
 - [ ] Add secure profit-split edits and allocation removal with recorded history
 - [ ] Add desktop/phone controls and refresh investor balances and stock views
 - [ ] Test permissions, preserved bike values, balance release and failed-save retry
-- [ ] Confirm whether sold-bike split edits should change historical returns
+- [x] Confirmed unsold-only profit-split edits; completed returns remain fixed
 
 ## Manual investor payouts
 - [x] Add owner/admin-only, tenant-scoped payout recording and history

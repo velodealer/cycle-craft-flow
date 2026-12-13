@@ -54,3 +54,7 @@ Worksheet sale annotations are recognised locally to locate the existing recorde
 ## Manual investor payouts
 
 `investor_payouts` records investor identity, amount, payment date, optional 500-character note and recording staff identity/timestamps. Purpose: administer the investment contract and maintain accurate payout records; lawful bases: contract and legal obligation. Only same-dealership owners/admins record payouts; the investor and authorised owner/admin/accountant roles can read them. Records are immutable in the app to preserve the financial audit trail, included in dealership exports, and retained for six years after the relevant financial year where required. Existing approved dealership/profile erasure cascades remain subject to this retention review. No bank details are collected, no payment is sent, and no external processor is added. GraphQL schema discoverability is intentional for this authenticated data table; restrictive tenant and investor/manager read policies protect the actual records.
+
+## Investor allocation changes
+
+Owners/admins may edit unsold investor bike profit splits or return those bikes to dealership ownership. Existing bike_activity records store previous/new investor links, ownership and split percentages with the staff actor, for investment administration and financial audit (contract/legal obligation). Completed investments stay locked. No personal fields or processors are added; existing dealership isolation, data export and financial retention apply.
