@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { functionErrorMessage } from '@/services/inspectabike';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/useAuth';
@@ -56,8 +57,7 @@ export default function InspectionFaults({ bikeId, onUpdate }: Props) {
       const { data, error } = await supabase.functions.invoke('inspectabike-decision', {
         body: { fault_row_id: fault.id, decision, note: notes[fault.id] || undefined },
       });
-      if (error) throw error;
-      if ((data as any)?.error) throw new Error((data as any).error);
+      if (error || (data as any)?.error) throw new Error(await functionErrorMessage(error, data));
       toast({
         title: decision === 'approved' ? 'Fault approved' : 'Fault declined',
         description: decision === 'approved'

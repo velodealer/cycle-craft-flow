@@ -1,5 +1,6 @@
 // Shared helpers for the InspectABike partner API.
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.57.4';
+import { renewedElsewhere, tokenStillValid } from './inspectabike-token.ts';
 
 export const INSPECTABIKE_BASE_URL =
   (Deno.env.get('INSPECTABIKE_BASE_URL') || 'https://api.inspectabike.com/functions/v1')
@@ -123,11 +124,15 @@ async function markNeedsReconnect(
   supabase: ReturnType<typeof serviceClient>,
   businessId: string,
   message: string,
+  refreshToken?: string | null,
 ) {
-  await supabase
+  let query = supabase
     .from('inspectabike_connections')
     .update({ status: 'needs_reconnect', last_error: message.slice(0, 500) })
     .eq('business_id', businessId);
+  // Only flag the sign-in that actually failed, never one renewed meanwhile.
+  if (refreshToken) query = query.eq('refresh_token', refreshToken);
+  await query;
 }
 
 /** Exchange an authorisation code (PKCE) for tokens. */
@@ -164,10 +169,10 @@ export async function getAccessToken(
 ): Promise<string> {
   const row = await loadConnection(supabase, businessId);
   if (!row || !row.refresh_token) throw new NotConnected();
+  // A working token is used even when flagged: iabFetch clears the flag on
+  // success and re-flags if InspectABike really rejects it.
+  if (row.access_token && tokenStillValid(row, Date.now())) return row.access_token;
   if (row.status === 'needs_reconnect') throw new ReconnectRequired();
-
-  const expiresAt = row.access_token_expires_at ? Date.parse(row.access_token_expires_at) : 0;
-  if (row.access_token && expiresAt - Date.now() > 60_000) return row.access_token;
 
   const { clientId, clientSecret } = clientCredentials();
   const res = await fetch(IAB_TOKEN_URL, {
@@ -184,15 +189,14 @@ export async function getAccessToken(
 
   if (!res.ok) {
     if (text.includes('invalid_grant') || res.status === 400 || res.status === 401) {
-      const fresh = await loadConnection(supabase, businessId);
-      if (
-        fresh?.access_token &&
-        fresh.refresh_token !== row.refresh_token &&
-        (fresh.access_token_expires_at ? Date.parse(fresh.access_token_expires_at) : 0) - Date.now() > 10_000
-      ) {
-        return fresh.access_token;
+      // Refresh tokens are single-use: another request may have renewed this
+      // sign-in a moment ago, so wait briefly for its new token to be stored.
+      for (let attempt = 0; attempt < 6; attempt++) {
+        const fresh = await loadConnection(supabase, businessId);
+        if (fresh?.access_token && renewedElsewhere(row, fresh, Date.now())) return fresh.access_token;
+        await new Promise((resolve) => setTimeout(resolve, 400));
       }
-      await markNeedsReconnect(supabase, businessId, `Refresh failed: ${text.slice(0, 200)}`);
+      await markNeedsReconnect(supabase, businessId, `Refresh failed: ${text.slice(0, 200)}`, row.refresh_token);
       throw new ReconnectRequired();
     }
     throw new Error(`InspectABike token refresh failed [${res.status}]: ${text.slice(0, 200)}`);
@@ -232,11 +236,12 @@ export interface IabContext {
  */
 export async function iabFetch(path: string, init: RequestInit = {}, ctx?: IabContext) {
   let authHeaders: Record<string, string> | null = null;
+  let flagged = false;
 
   if (ctx?.supabase && ctx.businessId) {
     const row = await loadConnection(ctx.supabase, ctx.businessId);
     if (row?.refresh_token) {
-      if (row.status === 'needs_reconnect') throw new ReconnectRequired();
+      flagged = row.status === 'needs_reconnect';
       authHeaders = { Authorization: `Bearer ${await getAccessToken(ctx.supabase, ctx.businessId)}` };
     }
   }
@@ -271,6 +276,15 @@ export async function iabFetch(path: string, init: RequestInit = {}, ctx?: IabCo
       await markNeedsReconnect(ctx.supabase, ctx.businessId, 'InspectABike rejected the connection (401)');
       throw new ReconnectRequired();
     }
+  }
+
+  // InspectABike accepted the sign-in, so a stale "reconnect" flag is wrong.
+  if (flagged && res.status !== 401 && res.status !== 403 && ctx?.supabase && ctx.businessId) {
+    await ctx.supabase
+      .from('inspectabike_connections')
+      .update({ status: 'connected', last_error: null })
+      .eq('business_id', ctx.businessId)
+      .eq('status', 'needs_reconnect');
   }
 
   const text = await res.text();

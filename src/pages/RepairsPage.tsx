@@ -1,4 +1,5 @@
 import { purchaseVat } from '@/lib/purchaseVat';
+import { functionErrorMessage } from '@/services/inspectabike';
 import { useVatRegistered } from '@/hooks/useVatRegistered';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { supabase } from '@/integrations/supabase/client';
@@ -99,8 +100,7 @@ export default function RepairsPage() {
       const { data, error } = await supabase.functions.invoke('inspectabike-decision', {
         body: { fault_row_id: fault.id, decision, note: notes[fault.id] || undefined },
       });
-      if (error) throw error;
-      if ((data as any)?.error) throw new Error((data as any).error);
+      if (error || (data as any)?.error) throw new Error(await functionErrorMessage(error, data));
       toast({
         title: decision === 'approved' ? 'Repair approved' : 'Repair declined',
         description: decision === 'approved'

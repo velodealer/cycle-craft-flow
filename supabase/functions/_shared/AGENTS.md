@@ -15,3 +15,5 @@
 - Consignor spec edits are suggestions in service-role-only consignor_spec_submissions; only staff applying them (link_bike_components) changes bike parts, so a consignor can never alter live listings directly.
 
 - Purchase VAT amounts live in purchase-vat.ts: costs/allowances stay gross, explicit standard-VAT purchases reclaim only for registered dealers, and missing treatment never invents reclaim. Journals release net stock cost; Xero swap credit notes settle the full allowance with a separately recorded VAT adjustment that reversal voids too.
+
+- InspectABike refresh tokens are single-use: a failed renewal waits for a token stored by a concurrent request (`_shared/inspectabike-token.ts`) and flags reconnect only for the token that failed; a still-valid token is used even when flagged and clears the flag on success — so simultaneous approvals cannot disconnect a dealer.
