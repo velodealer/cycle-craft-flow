@@ -1,10 +1,11 @@
 # Roadmap — production readiness
 
 ## Bianchi consignor part exchange
-- [ ] Correct BPS-BIA-CCF7 to a £1,750 stock cost and BPS-SPE-131N to a £1,750 consignor credit while retaining the buyer’s £2,000 allowance
-- [ ] Show cash plus part exchange in the consignor link’s payout breakdown
-- [ ] Record the £250 allowance difference as cost of sales and correct QuickBooks journal 1036 without reducing the buyer’s £2,000 allowance
-- [ ] Verify the saved figures, payout calculation, tests and portal presentation
+- [x] Correct BPS-BIA-CCF7 to a £1,750 stock cost and BPS-SPE-131N to a £1,750 consignor credit while retaining the buyer’s £2,000 allowance
+- [x] Show cash plus part exchange in the consignor link’s payout breakdown
+- [x] Prepare the balanced QuickBooks correction: £1,750 stock plus £250 cost of sales and a £2,000 customer allowance; 17 focused tests passed
+- [ ] Send the correction to existing QuickBooks journal 1036 through Dashboard Retry (an authorised user session is required; the posting is marked failed and ready to retry)
+- [x] Verify the saved figures, £4,036.55 net payout, deployed functions and desktop/phone portal presentation
 
 ## Submission part-exchange specifications and invoicing
 - [x] Add optional 99 Spokes matching to the submission part-exchange flow, replacing the submitted bike details with the selected full specification
