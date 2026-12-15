@@ -26,7 +26,7 @@ import IncomingExchangeItems from '@/components/management/IncomingExchangeItems
 import { exchangeAllowance, exchangeItemError, exchangePayload, type IncomingExchangeItem } from '@/lib/mixedPartExchange';
 import { syncExchangePurchases } from '@/lib/exchangePurchases';
 import { bookingFailure } from '@/lib/bookingError';
-import { partExchangeAllowanceTotal, validatePartExchangeAllowances, restorePartExchangeEntries, standalonePartExchangeIds } from '@/lib/salePartExchanges';
+import { partExchangeAllowanceTotal, validatePartExchangeAllowances, restorePartExchangeEntries, standalonePartExchangeIds, consignorCredit, consignorCreditTotal, consignorCreditError, consignorSaleSplit, consignorValuePayload } from '@/lib/salePartExchanges';
 import {
   describeLinkResult,
   saveCatalogBike,
@@ -56,12 +56,12 @@ interface ExternalOwner {
 const NEW_CUSTOMER = '__new__';
 
 const emptyPartExchange = (): PartExchangeEntry => ({
-  make: '', model: '', year: '', frame_number: '', size: '', colour: '', bike_type: '', value: '',
+  make: '', model: '', year: '', frame_number: '', size: '', colour: '', bike_type: '', value: '', consignorValue: '',
   finance_scheme: 'margin_scheme', purchase_vat_treatment: 'margin_scheme', bikeId: null, spokesFill: null,
 });
 interface PartExchangeEntry {
   make: string; model: string; year: string; frame_number: string; size: string; colour: string;
-  bike_type: string; value: string; finance_scheme: 'margin_scheme' | 'vat_qualifying'; purchase_vat_treatment?: 'standard_20' | 'margin_scheme' | 'no_vat'; bikeId: string | null;
+  bike_type: string; value: string; consignorValue?: string; finance_scheme: 'margin_scheme' | 'vat_qualifying'; purchase_vat_treatment?: 'standard_20' | 'margin_scheme' | 'no_vat'; bikeId: string | null;
   spokesFill: { raw: { id?: string | null }; mapped: MappedBike; size: string | null } | null;
 }
 
@@ -320,6 +320,12 @@ export default function RecordSaleDialog({ isOpen, onClose, bike, onSuccess, pre
     }
   };
 
+  // Selling a consigned bike: the buyer's allowance and what the consignor is credited can differ.
+  const isConsigned = bike?.source === 'customer_consignment';
+  const consignorSplit = useMemo(() => {
+    const entries = [...(hasPartEx ? partExEntries : []), ...incomingParts];
+    return isConsigned && entries.length ? consignorSaleSplit(totals.gross, totals.pxValue, consignorCreditTotal(entries)) : null;
+  }, [isConsigned, hasPartEx, partExEntries, incomingParts, totals.gross, totals.pxValue]);
   const linkedPartExDelivery = hasPartEx && collectPartEx && fulfilment === 'delivery' && bookCourier;
   const standalonePartExCollection = hasPartEx && collectPartEx && !linkedPartExDelivery;
 
@@ -359,6 +365,8 @@ export default function RecordSaleDialog({ isOpen, onClose, bike, onSuccess, pre
 
     const incomingError = exchangeItemError(incomingParts, hasPartEx ? partExEntries.map((entry) => entry.value) : [], Number(salePrice));
     if (incomingError) return toast.error(incomingError);
+    const creditError = isConsigned ? consignorCreditError([...(hasPartEx ? partExEntries : []), ...incomingParts]) : null;
+    if (creditError) return toast.error(creditError);
     setSubmitting(true);
     try {
       // One server step: customer, part-ex bike, invoice number, invoice, bike
@@ -390,10 +398,11 @@ export default function RecordSaleDialog({ isOpen, onClose, bike, onSuccess, pre
           absorbed_delivery: absorbedDelivery,
           note: notes.trim(),
           part_exchange_value: hasPartEx ? Number(totals.pxValue.toFixed(2)) : null,
-          part_exchange_parts: exchangePayload(incomingParts).parts,
+          part_exchange_parts: exchangePayload(incomingParts, isConsigned).parts,
           part_exchanges: hasPartEx ? partExEntries.map((entry) => ({
             bike_id: entry.bikeId,
             value: Number(Number(entry.value).toFixed(2)),
+            ...consignorValuePayload(entry, isConsigned),
             bike: entry.bikeId ? null : {
               make: entry.make.trim(), model: entry.model.trim(), year: entry.year,
               frame_number: entry.frame_number.trim(), size: entry.size.trim(), colour: entry.colour.trim(),
@@ -712,10 +721,28 @@ export default function RecordSaleDialog({ isOpen, onClose, bike, onSuccess, pre
                   placeholder="0.00"
                 />
               </div>
+              {isConsigned && (
+                <div className="space-y-1.5">
+                  <Label htmlFor="px-consignor-value">Credited to consignor</Label>
+                  <Input
+                    id="px-consignor-value"
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    value={partEx.consignorValue ?? ''}
+                    onChange={(e) => setPartEx({ ...partEx, consignorValue: e.target.value })}
+                    placeholder={partEx.value ? `Same as allowance (${partEx.value})` : 'Same as allowance'}
+                    aria-describedby="px-consignor-help"
+                  />
+                  <p id="px-consignor-help" className="text-xs text-muted-foreground">What the consignor accepts for this bike. Leave blank if it matches the allowance.</p>
+                </div>
+              )}
               <div className="space-y-1.5 sm:col-span-2">
-                <PurchaseVatFields value={partEx.purchase_vat_treatment ?? (partEx.finance_scheme === 'vat_qualifying' ? 'standard_20' : 'margin_scheme')} gross={Number(partEx.value) || 0} label="Purchase VAT for incoming bike" onChange={value => setPartEx({ ...partEx, purchase_vat_treatment: value, finance_scheme: value === 'margin_scheme' ? 'margin_scheme' : 'vat_qualifying' })} />
+                <PurchaseVatFields value={partEx.purchase_vat_treatment ?? (partEx.finance_scheme === 'vat_qualifying' ? 'standard_20' : 'margin_scheme')} gross={isConsigned ? consignorCredit(partEx) : Number(partEx.value) || 0} label="Purchase VAT for incoming bike" onChange={value => setPartEx({ ...partEx, purchase_vat_treatment: value, finance_scheme: value === 'margin_scheme' ? 'margin_scheme' : 'vat_qualifying' })} />
                 <p className="text-xs text-muted-foreground">
-                  Each incoming bike is created at intake status with its own allowance as its purchase price.
+                  {isConsigned
+                    ? 'Each incoming bike is created at intake status. Its purchase price is the amount credited to the consignor; the allowance is what the buyer sees on the invoice.'
+                    : 'Each incoming bike is created at intake status with its own allowance as its purchase price.'}
                 </p>
               </div>
 
@@ -725,7 +752,7 @@ export default function RecordSaleDialog({ isOpen, onClose, bike, onSuccess, pre
 
           <Separator />
 
-          <IncomingExchangeItems items={incomingParts} onChange={setIncomingParts} allowBikes={false} disabled={submitting || loadingDraft || draftLoadFailed} />
+          <IncomingExchangeItems items={incomingParts} onChange={setIncomingParts} allowBikes={false} consignorAmounts={isConsigned} disabled={submitting || loadingDraft || draftLoadFailed} />
 
           <div className="space-y-3" role="group" aria-label="Delivery and collection">
             <div>
@@ -920,6 +947,25 @@ export default function RecordSaleDialog({ isOpen, onClose, bike, onSuccess, pre
               <span>{hasPartEx || incomingParts.length > 0 ? 'Balance due' : 'Invoice total'}</span>
               <span>£{totals.balance.toFixed(2)}</span>
             </div>
+
+            {consignorSplit && (
+              <div className="mt-2 space-y-1 border-t pt-2" role="group" aria-label="Consignor settlement">
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Part exchange credited to consignor</span>
+                  <span>£{consignorSplit.credit.toFixed(2)}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Sale value for consignor payout</span>
+                  <span>£{consignorSplit.proceeds.toFixed(2)}</span>
+                </div>
+                {consignorSplit.dealerFunded !== 0 && (
+                  <div className="flex justify-between">
+                    <span className="text-muted-foreground">{consignorSplit.dealerFunded > 0 ? 'Allowance funded by you' : 'Kept by you above the allowance'}</span>
+                    <span>£{Math.abs(consignorSplit.dealerFunded).toFixed(2)}</span>
+                  </div>
+                )}
+              </div>
+            )}
 
             {isMargin && (
               <div className="flex justify-between pt-1 text-muted-foreground">

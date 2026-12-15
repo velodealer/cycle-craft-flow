@@ -24,4 +24,14 @@ Deno.test('Portal never marks a payout complete just because bike is sold', () =
 Deno.test('Marketplace links reject executable and credential-bearing URLs', () => {
   assertEquals(safePortalUrl('javascript:alert(1)'), null); assertEquals(safePortalUrl('https://user:pass@store.example/bike'), null);
   assertEquals(safePortalUrl('https://store.example/bike'), 'https://store.example/bike');
+});Deno.test('Payout uses the part-exchange value credited to the consignor, not the buyer allowance', () => {
+  // £3000 sale, buyer allowed £1000, consignor credited £800: adjustment -200, proceeds £2800.
+  const result = publicBike({ id: 'bike', status: 'sold', sale_price: 3000, consignor_part_exchange_value: 800, consignor_sale_adjustment: -200 }, agreement, [], []);
+  assertEquals(result.sale_price, 2800); assertEquals(result.part_exchange_credit, 800);
+  assertEquals(result.payout, { commission: 420, deductions: 50, net: 2330 });
+  assertEquals('consignor_sale_adjustment' in result, false);
+});
+Deno.test('Sales without a part exchange keep the sale price as the payout base', () => {
+  const result = publicBike({ id: 'bike', status: 'sold', sale_price: 2000, consignor_part_exchange_value: null, consignor_sale_adjustment: 0 }, agreement, [], []);
+  assertEquals(result.sale_price, 2000); assertEquals(result.part_exchange_credit, null); assertEquals(result.payout?.net, 1650);
 });

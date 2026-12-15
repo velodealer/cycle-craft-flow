@@ -424,6 +424,8 @@ export type Database = {
           condition: string | null
           condition_notes: string | null
           consigned_on: string | null
+          consignor_part_exchange_value: number | null
+          consignor_sale_adjustment: number
           created_at: string
           delivery_cost: number | null
           delivery_method: string | null
@@ -507,6 +509,8 @@ export type Database = {
           condition?: string | null
           condition_notes?: string | null
           consigned_on?: string | null
+          consignor_part_exchange_value?: number | null
+          consignor_sale_adjustment?: number
           created_at?: string
           delivery_cost?: number | null
           delivery_method?: string | null
@@ -589,6 +593,8 @@ export type Database = {
           condition?: string | null
           condition_notes?: string | null
           consigned_on?: string | null
+          consignor_part_exchange_value?: number | null
+          consignor_sale_adjustment?: number
           created_at?: string
           delivery_cost?: number | null
           delivery_method?: string | null
@@ -4441,6 +4447,8 @@ export type Database = {
           condition: string | null
           condition_notes: string | null
           consigned_on: string | null
+          consignor_part_exchange_value: number | null
+          consignor_sale_adjustment: number
           created_at: string
           delivery_cost: number | null
           delivery_method: string | null
@@ -4653,6 +4661,8 @@ export type Database = {
           condition: string | null
           condition_notes: string | null
           consigned_on: string | null
+          consignor_part_exchange_value: number | null
+          consignor_sale_adjustment: number
           created_at: string
           delivery_cost: number | null
           delivery_method: string | null

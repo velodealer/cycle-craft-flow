@@ -9,15 +9,24 @@ export function consignmentPayout(sale: number | null, a: Agreement | null) {
   const commission = a.commission_type === 'percentage' ? round(sale * Number(a.commission_value) / 100) : Number(a.commission_value);
   return { commission, deductions: Number(a.agreed_deductions), net: a.paid_at && a.paid_amount !== null ? Number(a.paid_amount) : round(sale - commission - Number(a.agreed_deductions)) };
 }
+/** What the sale is worth to the consignor: sale price adjusted by the part-exchange value credited to them. */
+export function consignorProceeds(salePrice: number | null | undefined, adjustment: number | null | undefined): number | null {
+  if (salePrice === null || salePrice === undefined) return null;
+  const shift = Number(adjustment || 0);
+  return shift ? Math.round((Number(salePrice) + shift + Number.EPSILON) * 100) / 100 : salePrice;
+}
 export function publicBike(b: Record<string, any>, agreement: Agreement | null, links: { label: string; url: string }[], specs: { category: string; description: string }[]) {
   const sold = ['sold', 'collected', 'delivered'].includes(b.status);
+  // The consignor sees their own proceeds and credit, never the buyer's allowance.
+  const proceeds = sold ? consignorProceeds(b.sale_price, b.consignor_sale_adjustment) : null;
   return {
     id: b.id, reference: b.reference, make: b.make, model: b.model, year: b.year,
     size: b.size, colour: b.colour, condition: b.condition, frame_number: b.frame_number,
     serial_number: b.serial_number, frame_material: b.frame_material, status: b.status,
     intake_date: b.intake_date, sold_at: sold ? b.sold_at : null,
-    asking_price: b.asking_price, sale_price: sold ? b.sale_price : null,
-    photos: b.listing_photos ?? [], agreement, payout: consignmentPayout(sold ? b.sale_price : null, agreement), links, specs,
+    asking_price: b.asking_price, sale_price: proceeds,
+    part_exchange_credit: sold && b.consignor_part_exchange_value != null ? Number(b.consignor_part_exchange_value) : null,
+    photos: b.listing_photos ?? [], agreement, payout: consignmentPayout(proceeds, agreement), links, specs,
   };
 }
 export function safePortalUrl(value: unknown): string | null {

@@ -21,7 +21,7 @@ const Input = z.discriminatedUnion('action', [
   z.object({ action: z.literal('spec_review'), bike_id: z.string().uuid(), mode: z.enum(['applied', 'dismissed']) }),
   z.object({ action: z.literal('pay'), bike_id: z.string().uuid(), reference: z.string().trim().min(1).max(200) }),
 ]);
-const bikeFields = 'id,business_id,external_owner_id,source,reference,make,model,year,size,colour,condition,frame_number,serial_number,frame_material,status,intake_date,sold_at,asking_price,sale_price,listing_photos';
+const bikeFields = 'id,business_id,external_owner_id,source,reference,make,model,year,size,colour,condition,frame_number,serial_number,frame_material,status,intake_date,sold_at,asking_price,sale_price,consignor_part_exchange_value,consignor_sale_adjustment,listing_photos';
 const agreementFields = 'reserve_price,commission_type,commission_value,agreed_deductions,deduction_description,public_update,paid_at,payout_reference,paid_amount';
 function checked<T>(r: { data: T; error: any }): T { if (r.error) throw r.error; return r.data; }
 

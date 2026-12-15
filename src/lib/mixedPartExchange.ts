@@ -1,4 +1,5 @@
 import { partExchangeCatalogFields } from './partExchangeSpokes.ts';
+import { consignorValuePayload } from './salePartExchanges.ts';
 import type { MappedBike } from './spokes';
 
 export interface IncomingExchangeItem {
@@ -15,6 +16,8 @@ export interface IncomingExchangeItem {
   bike_type?: string;
   spokesFill?: { raw: { id?: string | null }; mapped: MappedBike; size: string | null } | null;
   value: string;
+  /** Amount credited to the consignor when sold against a consigned bike; blank means the allowance. */
+  consignorValue?: string;
   purchase_vat_treatment?: 'standard_20' | 'margin_scheme' | 'no_vat';
 }
 export const emptyExchangeItem = (kind: IncomingExchangeItem['kind']): IncomingExchangeItem => ({ kind, brand: '', description: '', part_number: '', make: '', model: '', value: '', purchase_vat_treatment: 'margin_scheme' });
@@ -26,9 +29,9 @@ export function exchangeItemError(items: readonly IncomingExchangeItem[], otherA
   return null;
 }
 export const exchangeAllowance = (items: readonly IncomingExchangeItem[]) => items.reduce((sum, item) => sum + Math.round((Number(item.value) || 0) * 100), 0) / 100;
-export function exchangePayload(items: readonly IncomingExchangeItem[]) {
+export function exchangePayload(items: readonly IncomingExchangeItem[], consigned = false) {
   return {
-    parts: items.filter((item) => item.kind === 'part').map((item) => ({ description: item.description.trim(), brand: item.brand.trim(), part_number: item.part_number.trim(), value: Number(Number(item.value).toFixed(2)), purchase_vat_treatment: item.purchase_vat_treatment ?? 'margin_scheme' })),
+    parts: items.filter((item) => item.kind === 'part').map((item) => ({ description: item.description.trim(), brand: item.brand.trim(), part_number: item.part_number.trim(), value: Number(Number(item.value).toFixed(2)), ...consignorValuePayload(item, consigned), purchase_vat_treatment: item.purchase_vat_treatment ?? 'margin_scheme' })),
     bikes: items.filter((item) => item.kind === 'bike').map((item) => ({ value: Number(Number(item.value).toFixed(2)), bike: { make: item.make.trim(), model: item.model.trim(), year: item.year ?? '', frame_number: (item.frame_number ?? '').trim(), size: (item.size ?? '').trim(), colour: (item.colour ?? '').trim(), bike_type: item.bike_type ?? '', ...(item.spokesFill ? partExchangeCatalogFields(item.spokesFill.raw, item.spokesFill.mapped, item.spokesFill.size) : {}), finance_scheme: item.purchase_vat_treatment === 'margin_scheme' || !item.purchase_vat_treatment ? 'margin_scheme' : 'vat_qualifying', purchase_vat_treatment: item.purchase_vat_treatment ?? 'margin_scheme' } })),
   };
 }
