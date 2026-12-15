@@ -74,6 +74,21 @@ const qboJl = (posting: 'Debit' | 'Credit', account: string, amount: number, des
   JournalEntryLineDetail: { PostingType: posting, AccountRef: { value: account } },
 });
 
+/** The first incoming item carries the sale-level allowance difference; every item still credits AR once. */
+export function partExchangeSettlement(stockCost: number, consignorSaleAdjustment: number | null | undefined, applyDifference: boolean) {
+  const cogsAdjustment = applyDifference ? r2(-Number(consignorSaleAdjustment || 0)) : 0;
+  const allowance = r2(r2(stockCost) + cogsAdjustment);
+  if (allowance < 0) throw new Error('The part-exchange allowance credit cannot be negative');
+  return { allowance, cogsAdjustment };
+}
+
+export function buildPartExchangeAdjustmentLines(adjustment: number, accounts: QboAccounts, description: string): Record<string, unknown>[] {
+  const amount = r2(Math.abs(adjustment));
+  if (!amount) return [];
+  if (!accounts.cogs) throw new Error('QuickBooks account mapping is incomplete (COGS account is required for the part-exchange allowance difference)');
+  return [qboJl(adjustment > 0 ? 'Debit' : 'Credit', accounts.cogs, amount, description)];
+}
+
 export interface BreakKeptItem { label: string; amount: number }
 
 /**

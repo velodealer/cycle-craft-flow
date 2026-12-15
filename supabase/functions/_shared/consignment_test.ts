@@ -33,5 +33,12 @@ Deno.test('Marketplace links reject executable and credential-bearing URLs', () 
 });
 Deno.test('Sales without a part exchange keep the sale price as the payout base', () => {
   const result = publicBike({ id: 'bike', status: 'sold', sale_price: 2000, consignor_part_exchange_value: null, consignor_sale_adjustment: 0 }, agreement, [], []);
-  assertEquals(result.sale_price, 2000); assertEquals(result.part_exchange_credit, null); assertEquals(result.payout?.net, 1650);
+  assertEquals(result.sale_price, 2000); assertEquals(result.cash_proceeds, 2000); assertEquals(result.part_exchange_credit, null); assertEquals(result.payout?.net, 1650);
+});
+Deno.test('Consignor breakdown separates the actual cash and part-exchange credit', () => {
+  const result = publicBike({ id: 'bike', status: 'sold', sale_price: 4499, consignor_part_exchange_value: 1750, consignor_sale_adjustment: -250 }, { ...agreement, commission_value: 5, agreed_deductions: 0 }, [], []);
+  assertEquals(result.cash_proceeds, 2499);
+  assertEquals(result.part_exchange_credit, 1750);
+  assertEquals(result.sale_price, 4249);
+  assertEquals(result.payout, { commission: 212.45, deductions: 0, net: 4036.55 });
 });

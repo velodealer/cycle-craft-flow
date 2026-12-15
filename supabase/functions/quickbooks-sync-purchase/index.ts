@@ -16,7 +16,7 @@ import {
   type QboSettings,
 } from '../_shared/quickbooks.ts';
 
-import { purchaseFundingAccount } from '../_shared/quickbooks-lines.ts';
+import { buildPartExchangeAdjustmentLines, partExchangeSettlement, purchaseFundingAccount } from '../_shared/quickbooks-lines.ts';
 import { findAccountsReceivableAccount, findOrCreateCustomer } from '../_shared/quickbooks-names.ts';
 import { assertTenantRow } from '../_shared/tenant.ts';
 import { z } from 'npm:zod@3';
@@ -87,8 +87,9 @@ Deno.serve(async (req) => {
     const docNumber = `STK-IN-${reference}`.slice(0, 21);
     const label = `${stockTable === 'parts' ? 'Part' : 'Bike'} purchase ${reference} — ${[bike.make, bike.model].filter(Boolean).join(' ')}`;
 
-    // Part exchange: credit Accounts Receivable against the sale customer so the
-    // allowance settles part of their (full-value) invoice — no clearing account.
+    // Part exchange: credit Accounts Receivable for the buyer's full allowance.
+    // Where consignor credit differs, one linked item carries the sale-level difference to COGS.
+    let settlement = partExchangeSettlement(amount, 0, false);
     let creditLineDetail: Record<string, unknown>;
     let partExInvoiceNumber: string | null = null;
     if (isPartExchange) {
@@ -98,7 +99,7 @@ Deno.serve(async (req) => {
       }
       const { data: pxInvoice, error: pxError } = await supabase
         .from('invoices')
-        .select('invoice_number, customer_name, status, external_owners:external_customer_id(name, email, phone, address)')
+        .select('invoice_number, customer_name, status, bike_id, external_owners:external_customer_id(name, email, phone, address)')
         .eq('id', invoiceId)
         .maybeSingle();
       if (pxError) throw new Error(pxError.message);
@@ -108,6 +109,21 @@ Deno.serve(async (req) => {
         throw new Error('The linked sale invoice has no customer, so the AR credit cannot be posted.');
       }
       partExInvoiceNumber = (pxInvoice as any)?.invoice_number ?? null;
+      let saleAdjustment = 0;
+      if ((pxInvoice as any)?.bike_id) {
+        const { data: saleBike, error: saleBikeError } = await supabase.from('bikes')
+          .select('consignor_sale_adjustment').eq('id', (pxInvoice as any).bike_id).maybeSingle();
+        if (saleBikeError) throw new Error(saleBikeError.message);
+        saleAdjustment = Number(saleBike?.consignor_sale_adjustment || 0);
+      }
+      const [{ data: linkedBikes, error: linkedBikesError }, { data: linkedParts, error: linkedPartsError }] = await Promise.all([
+        supabase.from('bikes').select('id').eq('part_exchange_invoice_id', invoiceId).order('id'),
+        supabase.from('parts').select('id').eq('part_exchange_invoice_id', invoiceId).order('id'),
+      ]);
+      if (linkedBikesError) throw new Error(linkedBikesError.message);
+      if (linkedPartsError) throw new Error(linkedPartsError.message);
+      const settlementOwner = linkedBikes?.[0]?.id ?? linkedParts?.[0]?.id;
+      settlement = partExchangeSettlement(amount, saleAdjustment, settlementOwner === bikeId);
       const customerRef = await findOrCreateCustomer(fetcher, customer);
       const arAccount = await findAccountsReceivableAccount(fetcher);
       creditLineDetail = {
@@ -135,11 +151,12 @@ Deno.serve(async (req) => {
       PrivateNote: note,
       Line: [
         ...purchasePosting(amount, bike.purchase_vat_treatment, registered, exchangeStockAccount(stockTable, accounts), accounts.vat).map(line => ({ Description: label, Amount: line.amount, DetailType: 'JournalEntryLineDetail', JournalEntryLineDetail: { PostingType: 'Debit', AccountRef: { value: line.account } } })),
+        ...buildPartExchangeAdjustmentLines(settlement.cogsAdjustment, accounts, `Part-exchange allowance difference — ${reference}`),
         {
           Description: isPartExchange
             ? `Part exchange allowance settled against invoice ${partExInvoiceNumber || ''} — ${label}`.trim()
             : label,
-          Amount: amount,
+          Amount: settlement.allowance,
           DetailType: 'JournalEntryLineDetail',
           JournalEntryLineDetail: creditLineDetail,
         },

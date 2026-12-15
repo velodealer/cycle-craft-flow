@@ -15,17 +15,23 @@ export function consignorProceeds(salePrice: number | null | undefined, adjustme
   const shift = Number(adjustment || 0);
   return shift ? Math.round((Number(salePrice) + shift + Number.EPSILON) * 100) / 100 : salePrice;
 }
+export function consignorCashProceeds(proceeds: number | null, partExchangeCredit: number | null): number | null {
+  if (proceeds === null) return null;
+  return Math.round((proceeds - (partExchangeCredit ?? 0) + Number.EPSILON) * 100) / 100;
+}
 export function publicBike(b: Record<string, any>, agreement: Agreement | null, links: { label: string; url: string }[], specs: { category: string; description: string }[]) {
   const sold = ['sold', 'collected', 'delivered'].includes(b.status);
   // The consignor sees their own proceeds and credit, never the buyer's allowance.
   const proceeds = sold ? consignorProceeds(b.sale_price, b.consignor_sale_adjustment) : null;
+  const partExchangeCredit = sold && b.consignor_part_exchange_value != null ? Number(b.consignor_part_exchange_value) : null;
   return {
     id: b.id, reference: b.reference, make: b.make, model: b.model, year: b.year,
     size: b.size, colour: b.colour, condition: b.condition, frame_number: b.frame_number,
     serial_number: b.serial_number, frame_material: b.frame_material, status: b.status,
     intake_date: b.intake_date, sold_at: sold ? b.sold_at : null,
     asking_price: b.asking_price, sale_price: proceeds,
-    part_exchange_credit: sold && b.consignor_part_exchange_value != null ? Number(b.consignor_part_exchange_value) : null,
+    cash_proceeds: consignorCashProceeds(proceeds, partExchangeCredit),
+    part_exchange_credit: partExchangeCredit,
     photos: b.listing_photos ?? [], agreement, payout: consignmentPayout(proceeds, agreement), links, specs,
   };
 }

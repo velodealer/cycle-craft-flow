@@ -1,5 +1,5 @@
 import { assertEquals, assertThrows } from 'https://deno.land/std@0.224.0/assert/mod.ts';
-import { buildBreakJournalLines, buildPartStockOutLines } from './quickbooks-lines.ts';
+import { buildBreakJournalLines, buildPartExchangeAdjustmentLines, buildPartStockOutLines, partExchangeSettlement } from './quickbooks-lines.ts';
 
 const accounts = { stock: '82', cogs: '81', sales: '80', vat: '83', purchase_funding: '50', parts_stock: '84' };
 const noPartsStock = { stock: '82', cogs: '81', sales: '80', vat: '83', purchase_funding: '50' };
@@ -49,4 +49,22 @@ Deno.test('part sale stock-out: credits parts stock when mapped, main stock othe
   assertEquals((withoutParts[1] as any).JournalEntryLineDetail.AccountRef.value, '82');
   assertEquals(net(withoutParts), 0);
   assertEquals(buildPartStockOutLines(0, accounts, 'x').length, 0);
+});
+
+Deno.test('consigned part exchange: £1,750 stock plus £250 COGS preserves the £2,000 buyer allowance', () => {
+  const settlement = partExchangeSettlement(1750, -250, true);
+  assertEquals(settlement, { allowance: 2000, cogsAdjustment: 250 });
+  const adjustment = buildPartExchangeAdjustmentLines(settlement.cogsAdjustment, accounts, 'Allowance difference');
+  assertEquals((adjustment[0] as any).Amount, 250);
+  assertEquals((adjustment[0] as any).JournalEntryLineDetail.PostingType, 'Debit');
+  assertEquals((adjustment[0] as any).JournalEntryLineDetail.AccountRef.value, '81');
+});
+
+Deno.test('part-exchange allowance difference is applied once and supports a consignor credit above the allowance', () => {
+  assertEquals(partExchangeSettlement(1750, -250, false), { allowance: 1750, cogsAdjustment: 0 });
+  const kept = partExchangeSettlement(1750, 250, true);
+  assertEquals(kept, { allowance: 1500, cogsAdjustment: -250 });
+  assertEquals((buildPartExchangeAdjustmentLines(kept.cogsAdjustment, accounts, 'Difference')[0] as any).JournalEntryLineDetail.PostingType, 'Credit');
+  assertEquals(buildPartExchangeAdjustmentLines(0, {}, 'None'), []);
+  assertThrows(() => buildPartExchangeAdjustmentLines(250, {}, 'Missing COGS'));
 });
