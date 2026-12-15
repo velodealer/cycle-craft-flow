@@ -160,9 +160,16 @@ export default function RecordSaleDialog({ isOpen, onClose, bike, onSuccess, pre
       if (prefill.customerId) setCustomerId(prefill.customerId);
       setHasPartEx(true);
       setPartExEntries([{ ...emptyPartExchange(), bikeId: prefill.partExBikeId, make: prefill.make, model: prefill.model, value: String(prefill.value) }]);
-      supabase.from('bikes').select('bike_type').eq('id', prefill.partExBikeId).maybeSingle()
+      supabase.from('bikes').select('year, frame_number, size, colour, bike_type').eq('id', prefill.partExBikeId).maybeSingle()
         .then(({ data }) => {
-          if (active && data?.bike_type) setPartExEntries((entries) => entries.map((entry, index) => index === 0 ? { ...entry, bike_type: data.bike_type } : entry));
+          if (active && data) setPartExEntries((entries) => entries.map((entry, index) => index === 0 ? {
+            ...entry,
+            year: data.year == null ? '' : String(data.year),
+            frame_number: data.frame_number ?? '',
+            size: data.size ?? '',
+            colour: data.colour ?? '',
+            bike_type: data.bike_type ?? '',
+          } : entry));
         });
     } else if (bike?.id) {
       setLoadingDraft(true);

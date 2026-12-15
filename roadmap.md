@@ -1,5 +1,12 @@
 # Roadmap — production readiness
 
+## Submission part-exchange specifications and invoicing
+- [x] Add optional 99 Spokes matching to the submission part-exchange flow, replacing the submitted bike details with the selected full specification
+- [x] Save catalogue data and link supplied components to the incoming bike while preserving its frame, photos and allowance
+- [x] Verify the outgoing bike's invoice shows its full sale price, allowance and remaining top-up; no invoice is raised by part-exchange creation alone
+- [x] Thirty-one conversion/specification and invoice-balance regressions passed; simulated desktop/phone flows retained details and showed £3,000 less £1,000 leaving £2,000
+- [ ] Verify a real signed-in conversion and live 99 Spokes result (external Supabase session unavailable; simulations created no real records)
+
 ## Page navigation after app updates
 - [x] Refresh stale lazy-loaded pages once instead of showing a blank screen
 - [x] Add a readable refresh fallback for route failures; four recovery/reload-loop tests passed

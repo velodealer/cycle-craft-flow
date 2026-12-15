@@ -1,5 +1,6 @@
 import { supabase } from '@/integrations/supabase/client';
 import { FunctionsHttpError } from '@supabase/supabase-js';
+import { submissionBikeFields, type SubmissionSpokesSelection } from '@/lib/partExchangeSpokes';
 
 export interface TypeformStatus {
   connected: boolean;
@@ -159,9 +160,13 @@ async function ensureExternalOwner(sub: TypeformSubmission): Promise<string | nu
 }
 
 /** Creates a bike from a submission and links the submission to it. */
-export async function convertSubmissionToBike(sub: TypeformSubmission): Promise<string> {
-  if (!sub.bike_make || !sub.bike_model) {
-    throw new Error('The submission is missing the bike make and model. Check the field mapping.');
+export async function convertSubmissionToBike(
+  sub: TypeformSubmission,
+  spokesFill?: SubmissionSpokesSelection | null,
+): Promise<string> {
+  const details = submissionBikeFields(sub, spokesFill);
+  if (!details.make || !details.model) {
+    throw new Error('The submission is missing the bike make and model. Check the field mapping or choose a 99 Spokes match.');
   }
 
   const ownerId = await ensureExternalOwner(sub);
@@ -169,9 +174,7 @@ export async function convertSubmissionToBike(sub: TypeformSubmission): Promise<
   const { data: bike, error } = await supabase
     .from('bikes')
     .insert({
-      make: sub.bike_make,
-      model: sub.bike_model,
-      year: sub.bike_year,
+      ...details,
       frame_number: sub.frame_number,
       serial_number: sub.frame_number,
       asking_price: sub.asking_price,
@@ -186,7 +189,7 @@ export async function convertSubmissionToBike(sub: TypeformSubmission): Promise<
       description: sub.submission_type === 'part_exchange'
         ? 'Part exchange enquiry via Typeform'
         : 'Sale enquiry via Typeform',
-    })
+    } as any)
     .select('id')
     .single();
   if (error) throw error;
@@ -241,8 +244,9 @@ export async function convertSubmissionToPartEx(
   sub: TypeformSubmission,
   stockBike: StockBikeOption,
   allowance: number,
+  spokesFill?: SubmissionSpokesSelection | null,
 ): Promise<{ bikeId: string; customerId: string | null }> {
-  const bikeId = await convertSubmissionToBike(sub);
+  const bikeId = await convertSubmissionToBike(sub, spokesFill);
   const label = `${stockBike.reference ? stockBike.reference + ' · ' : ''}${stockBike.make} ${stockBike.model}`;
   const { error } = await supabase
     .from('bikes')

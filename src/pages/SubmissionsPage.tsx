@@ -8,7 +8,10 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { Loader2, Inbox, Bike, Ban, Eye, Pencil, ArrowLeftRight } from 'lucide-react';
+import { Loader2, Inbox, Bike, Ban, Eye, Pencil, ArrowLeftRight, CheckCircle2 } from 'lucide-react';
+import SpokesLookup from '@/components/management/SpokesLookup';
+import { describeLinkResult, saveCatalogBike, upsertComponentsForBike } from '@/lib/spokes';
+import { submissionBikeFields, submissionSpokesQuery, type SubmissionSpokesSelection } from '@/lib/partExchangeSpokes';
 import { logActivity } from '@/lib/activity';
 import { toast } from 'sonner';
 import BikeThumbnail from '@/components/bike/BikeThumbnail';
@@ -94,10 +97,14 @@ export default function SubmissionsPage() {
   const [pxStockLoading, setPxStockLoading] = useState(false);
   const [pxBikeId, setPxBikeId] = useState('');
   const [pxValue, setPxValue] = useState('');
+  const [pxSpokes, setPxSpokes] = useState<SubmissionSpokesSelection | null>(null);
+  const [showPxSpokes, setShowPxSpokes] = useState(false);
 
   const openPartEx = async (sub: TypeformSubmission) => {
     setPxTarget(sub);
     setPxBikeId('');
+    setPxSpokes(null);
+    setShowPxSpokes(false);
     setPxValue(sub.asking_price ? String(sub.asking_price) : '');
     setPxStockLoading(true);
     try {
@@ -115,14 +122,29 @@ export default function SubmissionsPage() {
     const allowance = Number(pxValue);
     if (!stock || !(allowance > 0)) return;
     const sub = pxTarget;
+    const selectedSpokes = pxSpokes;
+    const details = submissionBikeFields(sub, selectedSpokes);
     setBusyId(sub.id);
     try {
-      const { bikeId: newId, customerId } = await convertSubmissionToPartEx(sub, stock, allowance);
+      const { bikeId: newId, customerId } = await convertSubmissionToPartEx(sub, stock, allowance, selectedSpokes);
+      if (selectedSpokes) {
+        try {
+          await saveCatalogBike(selectedSpokes.raw, selectedSpokes.mapped);
+          const link = await upsertComponentsForBike(newId, selectedSpokes.mapped.components);
+          if (link.failed.length) {
+            toast.warning(`Bike created, but some parts were not added: ${describeLinkResult(link)}`);
+          } else {
+            toast.success(`Full 99 Spokes specification saved — ${link.linked} parts linked`);
+          }
+        } catch (error) {
+          toast.warning(`Bike created, but its 99 Spokes parts were not added: ${(error as Error).message}`);
+        }
+      }
       const label = `${stock.reference ? stock.reference + ' · ' : ''}${stock.make} ${stock.model}`;
       logActivity(stock.id, {
         kind: 'sale',
         action: 'part_exchange_agreed',
-        summary: `Part exchange agreed: ${sub.bike_make ?? ''} ${sub.bike_model ?? ''} at £${allowance.toFixed(2)}`.trim(),
+        summary: `Part exchange agreed: ${details.make ?? ''} ${details.model ?? ''} at £${allowance.toFixed(2)}`.trim(),
         detail: { part_exchange_bike_id: newId, submission_id: sub.id },
       });
       logActivity(newId, {
@@ -136,8 +158,8 @@ export default function SubmissionsPage() {
       setPxTarget(null);
       const qs = new URLSearchParams({
         pxBike: newId,
-        pxMake: sub.bike_make ?? '',
-        pxModel: sub.bike_model ?? '',
+        pxMake: details.make ?? '',
+        pxModel: details.model ?? '',
         pxValue: String(allowance),
         ...(customerId ? { customer: customerId } : {}),
       });
@@ -514,14 +536,43 @@ export default function SubmissionsPage() {
       </Dialog>
 
       <Dialog open={!!pxTarget} onOpenChange={(o) => !o && setPxTarget(null)}>
-        <DialogContent>
+        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle>Part exchange</DialogTitle>
             <DialogDescription>
-              Take in {pxTarget?.bike_make} {pxTarget?.bike_model} against one of your bikes in stock.
+              Take in {pxTarget ? submissionSpokesQuery(pxTarget) : ''} against one of your bikes in stock.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-3">
+            <div className="space-y-2 rounded-md border p-3">
+              <div>
+                <p className="text-sm font-medium">Full specification from 99 Spokes (optional)</p>
+                <p className="text-xs text-muted-foreground">Choosing a match replaces the submitted bike details. The original form response stays unchanged.</p>
+              </div>
+              {pxSpokes ? (
+                <div className="flex items-start justify-between gap-3 rounded-md bg-muted/50 p-3">
+                  <div className="flex gap-2">
+                    <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+                    <div>
+                      <p className="text-sm font-medium">{[pxSpokes.raw.maker, pxSpokes.raw.model, pxSpokes.raw.year].filter(Boolean).join(' ')}</p>
+                      <p className="text-xs text-muted-foreground">Full specification selected · {pxSpokes.mapped.components.length} components will be linked.</p>
+                    </div>
+                  </div>
+                  <Button type="button" variant="ghost" size="sm" onClick={() => { setPxSpokes(null); setShowPxSpokes(true); }}>Change</Button>
+                </div>
+              ) : showPxSpokes && pxTarget ? (
+                <SpokesLookup
+                  initialQuery={submissionSpokesQuery(pxTarget)}
+                  confirmLabel="Use this full specification"
+                  onSelect={(payload) => {
+                    setPxSpokes(payload);
+                    setShowPxSpokes(false);
+                  }}
+                />
+              ) : (
+                <Button type="button" variant="outline" size="sm" onClick={() => setShowPxSpokes(true)}>Find the submission bike on 99 Spokes</Button>
+              )}
+            </div>
             <div className="space-y-1">
               <label className="text-sm font-medium">Against bike</label>
               <Select value={pxBikeId} onValueChange={setPxBikeId} disabled={pxStockLoading}>
@@ -545,6 +596,7 @@ export default function SubmissionsPage() {
               <label className="text-sm font-medium">Part exchange allowance (£)</label>
               <Input type="number" inputMode="decimal" min="0" step="0.01" value={pxValue} onChange={(e) => setPxValue(e.target.value)} />
             </div>
+            <p className="rounded-md bg-muted/50 p-3 text-xs text-muted-foreground">Next, review the outgoing bike's sale details and record the sale to raise its invoice. The full sale price is invoiced, this allowance is deducted, and the customer pays the remaining top-up.</p>
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setPxTarget(null)}>Cancel</Button>
