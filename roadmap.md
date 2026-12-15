@@ -288,3 +288,10 @@
 - [x] Update BPS-INV-007210 to the saved bike price and verify the customer invoice
 - [x] Run invoice-rule tests and browser checks
 - [ ] Verify a live Xero invoice price update (requires a connected Xero dealership and invoice)
+
+## Part exchange against consigned bikes
+- [x] Record a separate amount credited to the consignor for each incoming bike or part on consigned sales
+- [x] Use that amount as the incoming item's stock cost and for the consignor payout; buyer invoice keeps the allowance
+- [x] Fix hand-typed incoming bikes failing to save
+- [x] Pass pure tests and a rolled-back database test of invoice, stock cost, payout and undo
+- [ ] Verify a real signed-in consigned sale and accounting sync (external Supabase cannot provide a testing session)
