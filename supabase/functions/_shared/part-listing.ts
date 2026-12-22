@@ -1,6 +1,7 @@
 // Lists stock parts (ticked "for sale") on eBay and Shopify and keeps the part row in step.
 // Parts only ever send their own parts.listing_photos — never bike photos.
 import { ebayFetch, requireConnection as requireEbay, itemBase, type Client, type Connection } from './ebay.ts';
+import { fitEbayImageUrls } from './ebay-image-budget.ts';
 import { ensureLocation, categoryAspects, allowedConditionIds, mapCondition, findOfferId } from './ebay-listing.ts';
 import { requireConnection as requireShopify, shopifyGraphql } from './shopify.ts';
 import { setInventory } from './shopify-listing.ts';
@@ -65,7 +66,7 @@ export async function pushPartToEbay(supabase: Client, part: any) {
   const cond = mapCondition(part.listing_condition || 'USED_EXCELLENT', allowed);
   if (!cond) throw new Error('This eBay category does not accept the chosen condition — pick a different condition.');
 
-  const images = (part.listing_photos ?? []).filter((u: string) => /^https?:\/\//.test(u)).slice(0, 24);
+  const images = fitEbayImageUrls((part.listing_photos ?? []).filter((u: string) => /^https?:\/\//.test(u))).urls;
   const locationKey = await ensureLocation(supabase, conn, businessId);
 
   await ebayFetch(conn, `/sell/inventory/v1/inventory_item/${encodeURIComponent(sku)}`, {

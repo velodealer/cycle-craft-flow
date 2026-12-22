@@ -6,6 +6,7 @@ import { buildEbayTitle, finalEbayTitle } from './ebay-title.ts';
 import { buildAspects, type AspectResult } from './ebay-aspects.ts';
 import { loadListingTemplate, renderListingHtml, loadBikeComponents } from './listing-template.ts';
 import { effectiveListingImages } from './listing-images.ts';
+import { fitEbayImageUrls } from './ebay-image-budget.ts';
 import { conditionDescription } from './ebay-condition-description.ts';
 
 export interface BikeRow {
@@ -698,14 +699,22 @@ export async function prepareListing(supabase: Client, bike: BikeRow): Promise<P
   if (!(bike.listing_photos?.length) && gi > 0 && gi < photos.length) {
     photos = [photos[gi], ...photos.filter((_, i) => i !== gi)];
   }
-  const images = photos.slice(0, 24);
-  const sizes = await photoSizes(supabase, images);
+  // eBay also caps the combined length of all picture addresses, so fit them before sending.
+  const fitted = fitEbayImageUrls(photos);
+  const images = fitted.urls;
+  const storedSizes = await photoSizes(supabase, fitted.sources);
+  const sizes: Record<string, number | null> = {};
+  fitted.sources.forEach((source, i) => { sizes[images[i]] = storedSizes[source] ?? null; });
   const tiny = images.filter((u) => sizes[u] != null && sizes[u]! < 500);
   const small = images.filter((u) => sizes[u] != null && sizes[u]! >= 500 && sizes[u]! < 1600);
+  const leftOff = fitted.dropped
+    ? `${images.length} of ${photos.length} photos will be sent — eBay limits the number and total address length of photos`
+    : '';
+  if (leftOff) warnings.push(`${leftOff}.`);
   if (!images.length) add('photos', 'block', 'Add at least one photo');
   else if (tiny.length) add('photos', 'block', `${tiny.length} photo(s) are under 500px — eBay rejects these`);
-  else if (images.length < 6 || small.length) {
-    add('photos', 'warn', `${images.length} photo(s)`, [images.length < 6 ? 'Listings with 6+ photos sell faster' : '', small.length ? `${small.length} under 1600px (no zoom on eBay)` : ''].filter(Boolean).join('. '));
+  else if (images.length < 6 || small.length || leftOff) {
+    add('photos', 'warn', `${images.length} photo(s)`, [leftOff, images.length < 6 ? 'Listings with 6+ photos sell faster' : '', small.length ? `${small.length} under 1600px (no zoom on eBay)` : ''].filter(Boolean).join('. '));
   } else add('photos', 'ok', `${images.length} photos`);
 
   // Best Offer
