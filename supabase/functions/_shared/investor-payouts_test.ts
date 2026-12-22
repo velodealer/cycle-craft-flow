@@ -3,7 +3,7 @@ import { summariseInvestor } from '../../../src/lib/investorMetrics.ts';
 import type { InvestorPayout } from '../../../src/lib/investorPayouts.ts';
 const payout = (amount: number): InvestorPayout => ({ id: crypto.randomUUID(), investor_id: 'test', amount, paid_on: '2026-12-13', note: null, created_at: '2026-12-13' });
 Deno.test('manual payouts reduce current balance but never opening capital or ROI', () => {
-  const legacy = [{ id: 'legacy', investor_id: 'test', source_name: 'test.csv', entries: [{ bike: 'Historic', purchase: 2000, sale: 3000, investor_return: 500 }], balance_adjustment: 0, created_at: '2026-12-13' }];
+  const legacy = [{ id: 'legacy', investor_id: 'test', source_name: 'test.csv', entries: [{ bike: 'Historic', purchase: 2000, sale: 3000, investor_return: 500, net_profit: null }], balance_adjustment: 0, created_at: '2026-12-13' }];
   const before = summariseInvestor([], {}, 2500, false, legacy);
   const after = summariseInvestor([], {}, 2500, false, legacy, [payout(300), payout(200)]);
   assertEquals(after.remainingBalance, 2500);

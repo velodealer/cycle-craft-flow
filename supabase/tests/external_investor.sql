@@ -28,6 +28,8 @@ BEGIN
   PERFORM public.set_investor_opening_balance(bilal,1000,'regression only');
   PERFORM public.record_investor_payout(gen_random_uuid(),bilal,1,current_date,'regression only');
   PERFORM public.set_investor_status(bilal,true);
+  row_id:=public.import_investor_legacy(bilal,'external regression only.csv','[{"bike":"External historic regression","purchase":100,"sale":120,"investor_return":5,"net_profit":20}]'::jsonb,null,0);
+  PERFORM public.remove_legacy_investment(row_id,bilal,0);
   SELECT id INTO row_id FROM public.bikes WHERE source='owned' AND sold_at IS NULL AND status NOT IN ('sold','collected','delivered','split_for_parts') ORDER BY id LIMIT 1;
   IF row_id IS NULL THEN RAISE EXCEPTION 'No rollback allocation fixture'; END IF;
   PERFORM public.allocate_bike_to_investor(row_id,bilal,25);

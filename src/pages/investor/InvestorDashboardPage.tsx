@@ -1,9 +1,7 @@
 import InvestorPerformance from '@/components/investors/InvestorPerformance';
 import { investmentHolding } from '@/lib/investorDeployment';
 import InvestorPayouts from '@/components/investors/InvestorPayouts';
-import { type InvestorPayout } from '@/lib/investorPayouts';
 import LegacyInvestments from '@/components/investors/LegacyInvestments';
-import { type LegacyImport } from '@/lib/legacyInvestments';
 import { summariseInvestor, investorBikeMetrics, type InvestorMetricBike } from '@/lib/investorMetrics';
 import { purchaseVat } from '@/lib/purchaseVat';
 import { additionalComponentPartsCost } from '@/lib/componentBuildCosts';
@@ -20,32 +18,6 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Bike, TrendingUp, Wallet, Package } from 'lucide-react';
 import { PageHeader } from '@/components/velo/PageShell';
-
-interface InvestorBike {
-  id: string;
-  make: string;
-  model: string;
-  year: number | null;
-  status: string;
-  reference: string | null;
-  sold_at: string | null;
-  purchase_cost: number | null;
-  purchase_price: number | null;
-  purchase_price_from_components?: boolean;
-  component_parts_cost?: number | null;
-  collection_cost: number | null;
-  delivery_cost: number | null;
-  sale_price: number | null;
-  asking_price: number | null;
-  profit_share_pct: number | null;
-  finance_scheme: string | null;
-  purchase_vat_treatment?: string | null;
-  is_export?: boolean | null;
-  intake_date: string | null;
-  purchase_date?: string | null;
-  photos: string[] | null;
-  listing_photos: string[] | null;
-}
 
 const fmt = (n: number | null | undefined) => (n != null ? `£${Number(n).toFixed(2)}` : '-');
 
