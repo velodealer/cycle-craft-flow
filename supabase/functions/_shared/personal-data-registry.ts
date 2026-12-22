@@ -76,3 +76,9 @@ export const investorStatusPrivacy = {
   purpose: 'Investor relationship active/inactive administration', lawfulBases: ['contract', 'legitimate interests'],
   erasure: 'included in dealership export; cascade on approved profile/dealership erasure, subject to six-year financial retention where required',
 } as const;
+
+export const externalInvestorMembershipPrivacy = {
+  table: 'investor_memberships', subjectLinks: ['investor_id to profiles.user_id'],
+  purpose: 'Read-only external investment access using an existing account', lawfulBases: ['contract', 'legitimate interests'],
+  erasure: 'Included in dealership export; cascade on approved profile or dealership erasure; retain while investment history requires authorised access',
+} as const;

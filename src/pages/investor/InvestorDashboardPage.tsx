@@ -11,7 +11,8 @@ import { purchaseVat } from '@/lib/purchaseVat';
 import { additionalComponentPartsCost } from '@/lib/componentBuildCosts';
 import { bikeVat } from '@/lib/bikeVat';
 import { useVatRegistered } from '@/hooks/useVatRegistered';
-import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { useMyInvestorPortfolios } from '@/hooks/useMyInvestorPortfolios';
 import { Link } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
@@ -54,64 +55,23 @@ interface InvestorBike {
 const fmt = (n: number | null | undefined) => (n != null ? `£${Number(n).toFixed(2)}` : '-');
 
 export default function InvestorDashboardPage() {
-  const { vatRegistered } = useVatRegistered();
-  const { user, loading: authLoading } = useAuth();
-  const [bikes, setBikes] = useState<InvestorBike[]>([]);
-  const [costsByBike, setCostsByBike] = useState<Record<string, number>>({});
-  const [openingBalance, setOpeningBalance] = useState<number | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [reloadKey, setReloadKey] = useState(0);
-
-  // Use the signed-in account id directly so the page never waits on the profile load.
+  const { user } = useAuth();
   const userId = user?.id ?? null;
-
-  const legacyQuery = useQuery({ queryKey: ['investor-legacy', userId], enabled: Boolean(userId), queryFn: () => fetchAllRows<LegacyImport>((from, to) => supabase.from('investor_legacy_imports').select('id, investor_id, source_name, entries, removed_indices, balance_adjustment, created_at').eq('investor_id', userId!).order('created_at', { ascending: false }).order('id').range(from, to).returns<LegacyImport[]>()) });
-
-  const payoutQuery = useQuery({ queryKey: ['investor-payouts', userId], enabled: Boolean(userId), queryFn: () => fetchAllRows<InvestorPayout>((from, to) => supabase.from('investor_payouts').select('id, investor_id, amount, paid_on, note, created_at').eq('investor_id', userId!).order('paid_on', { ascending: false }).order('id').range(from, to)) });
-
-  useEffect(() => {
-    if (authLoading) return;
-    if (!userId) { setLoading(false); setError('You are not signed in. Please sign in again.'); return; }
-    let cancelled = false;
-    (async () => {
-      setLoading(true);
-      setError(null);
-      try {
-        const [{ data: bikeData, error: bikeErr }, { data: account, error: accountErr }] = await Promise.all([
-          supabase
-            .from('bikes')
-            .select('id, reference, make, model, year, status, sold_at, purchase_cost, purchase_price, purchase_price_from_components, component_parts_cost, collection_cost, delivery_cost, sale_price, asking_price, profit_share_pct, finance_scheme, purchase_vat_treatment, is_export, intake_date, purchase_date, photos, listing_photos')
-            .eq('investor_id', userId)
-            .order('intake_date', { ascending: false }),
-          supabase.from('investor_accounts').select('opening_balance').eq('investor_id', userId).maybeSingle(),
-        ]);
-        if (bikeErr) throw bikeErr;
-        if (accountErr) throw accountErr;
-
-        const list = (bikeData || []) as InvestorBike[];
-        const totals: Record<string, number> = {};
-        if (list.length > 0) {
-          const ids = list.map((b) => b.id);
-          const [{ data: jobs, error: jErr }, { data: parts, error: pErr }] = await Promise.all([
-            supabase.from('jobs').select('bike_id, actual_cost, estimated_cost').in('bike_id', ids),
-            supabase.from('parts').select('bike_id, cost_price, quantity, purchase_vat_treatment').in('bike_id', ids),
-          ]);
-          if (jErr) console.error('Investor jobs load failed', jErr);
-          if (pErr) console.error('Investor parts load failed', pErr);
-          (jobs || []).forEach((j: { bike_id: string | null; actual_cost: number | null; estimated_cost: number | null }) => { if (j.bike_id) totals[j.bike_id] = (totals[j.bike_id] || 0) + Number(j.actual_cost ?? j.estimated_cost ?? 0); });
-          (parts || []).forEach((p: { bike_id: string | null; cost_price: number | null; quantity: number | null; purchase_vat_treatment?: string | null }) => { if (p.bike_id) totals[p.bike_id] = (totals[p.bike_id] || 0) + purchaseVat(Number(p.cost_price ?? 0), p.purchase_vat_treatment, vatRegistered).netCost * Number(p.quantity ?? 1); });
-        }
-        if (!cancelled) { setBikes(list); setCostsByBike(totals); setOpeningBalance(account ? Number(account.opening_balance) : null); }
-      } catch (e: unknown) {
-        console.error('Investor dashboard load failed', e);
-        if (!cancelled) setError(e instanceof Error ? e.message : 'Could not load your investments.');
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    })();
-    return () => { cancelled = true; };
-  }, [userId, authLoading, reloadKey, vatRegistered]);
+  const query = useMyInvestorPortfolios();
+  const [params, setParams] = useSearchParams();
+  const portfolios = query.data ?? [];
+  const portfolio = portfolios.find(p => p.business_id === params.get('dealership')) ?? portfolios[0];
+  const vatRegistered = portfolio?.vat_registered ?? true;
+  const bikes = portfolio?.bikes ?? [];
+  const openingBalance = portfolio?.opening_balance ?? null;
+  const loading = query.isLoading;
+  const error = query.error?.message;
+  const costsByBike = Object.fromEntries(bikes.map(b => [b.id,
+    b.jobs.reduce((sum, j) => sum + Number(j.actual_cost ?? j.estimated_cost ?? 0), 0) +
+    b.parts.reduce((sum, p) => sum + purchaseVat(Number(p.cost_price ?? 0), p.purchase_vat_treatment, vatRegistered).netCost * Number(p.quantity ?? 1), 0)
+  ]));
+  const legacyQuery = { data: portfolio?.legacy ?? [], isLoading: loading, error: query.error, refetch: query.refetch };
+  const payoutQuery = { data: portfolio?.payouts ?? [], isLoading: loading, error: query.error, refetch: query.refetch };
 
   const metricCosts = Object.fromEntries(Object.entries(costsByBike).map(([id, cost]) => [id, { partsCost: cost, jobsCost: 0 }]));
   const summary = summariseInvestor(bikes as InvestorMetricBike[], metricCosts, openingBalance, vatRegistered, legacyQuery.data ?? [], payoutQuery.data ?? []);
@@ -129,13 +89,14 @@ export default function InvestorDashboardPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="My investments" description="The bikes you've funded and what they've returned." />
+      <PageHeader title="My investments" description={portfolio ? `${portfolio.business_name} · Read-only investments` : "The bikes you've funded and what they've returned."} />
+      {portfolios.length > 1 && <div className="flex flex-wrap gap-2" aria-label="Investment dealerships">{portfolios.map(p => <Button key={p.business_id} variant={p === portfolio ? 'default' : 'outline'} onClick={() => setParams(previous => { previous.set('dealership', p.business_id); return previous; })}>{p.business_name}</Button>)}</div>}
 
       {error && (
         <div className="rounded-md border border-destructive/50 bg-destructive/10 p-4 flex items-center justify-between gap-3 text-sm">
           <span>{error}</span>
           {userId ? (
-            <button className="underline" onClick={() => setReloadKey((k) => k + 1)}>Retry</button>
+            <button className="underline" onClick={() => query.refetch()}>Retry</button>
           ) : (
             <Link className="underline" to="/auth">Sign in</Link>
           )}

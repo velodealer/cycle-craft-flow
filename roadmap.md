@@ -1,5 +1,11 @@
 # Roadmap — production readiness
 
+## External dealer investments
+- [ ] Add isolated external investor membership and caller-owned portfolio
+- [ ] Set up Eveloce for Bilal while retaining three Broximo bike allocations
+- [ ] Add My Investments to dealer navigation and portfolio screens
+- [ ] Verify manager access, investor privacy and desktop/phone navigation
+
 ## Investor-bike intake access
 - [x] Fix private investor validation without widening profile visibility or staff allocation permissions
 - [x] Run rollback-only checks for Sulayman's intake, ordinary edits, dual-role allocation and invalid values; profile privacy retained and all bike edits rolled back

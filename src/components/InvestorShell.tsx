@@ -2,14 +2,18 @@ import { ReactNode } from 'react';
 import { Link, Navigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/hooks/useAuth';
+import Layout from '@/components/Layout';
+import { isInvestorOnly } from '@/lib/investorAccess';
 import { VeloDealerLogo } from '@/components/brand/VeloDealerLogo';
 
 /** Slim, read-only frame for investor screens — no sidebar, mobile first. */
 export default function InvestorShell({ children }: { children: ReactNode }) {
-  const { user, profile, loading, signOut } = useAuth();
+  const { user, profile, roles, loading, signOut } = useAuth();
 
   if (loading) return null;
   if (!user) return <Navigate to="/auth" replace />;
+
+  if (profile && !isInvestorOnly(roles)) return <Layout>{children}</Layout>;
 
   return (
     <div className="flex min-h-screen flex-col bg-background">
@@ -33,7 +37,7 @@ export default function InvestorShell({ children }: { children: ReactNode }) {
 
       <footer className="border-t border-border">
         <div className="mx-auto w-full max-w-3xl px-4 py-4 text-xs text-muted-foreground">
-          Read-only investor view · VDMS Ltd
+          Read-only investor view
         </div>
       </footer>
     </div>

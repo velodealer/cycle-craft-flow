@@ -1,5 +1,7 @@
 import { investmentHolding } from '@/lib/investorDeployment';
-import { isInvestorBikeSold } from '@/lib/investorMetrics';
+import { useMyInvestorPortfolios } from '@/hooks/useMyInvestorPortfolios';
+import { purchaseVat } from '@/lib/purchaseVat';
+import { isInvestorBikeSold, investorBikeMetrics } from '@/lib/investorMetrics';
 import { bikeVat } from '@/lib/bikeVat';
 import { additionalComponentPartsCost } from '@/lib/componentBuildCosts';
 import { useEffect, useState, useCallback } from 'react';
@@ -18,63 +20,25 @@ const dt = (s: string | null | undefined) => (s ? new Date(s).toLocaleDateString
 
 export default function InvestorBikePage() {
   const { id } = useParams<{ id: string }>();
-  const { profile } = useAuth();
-  const [bike, setBike] = useState<any>(null);
-  const [jobs, setJobs] = useState<any[]>([]);
-  const [parts, setParts] = useState<any[]>([]);
-  const [collections, setCollections] = useState<any[]>([]);
-  const [fulfilment, setFulfilment] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
-
-  const load = useCallback(async () => {
-    if (!id) return;
-    setLoading(true);
-    try {
-      const [b, j, p, c, f] = await Promise.all([
-        supabase.from('bikes').select('*').eq('id', id).maybeSingle(),
-        supabase.from('jobs').select('*').eq('bike_id', id).order('created_at', { ascending: true }),
-        supabase.from('parts').select('*').eq('bike_id', id).order('created_at', { ascending: true }),
-        supabase.from('bike_collections').select('*').eq('bike_id', id).order('created_at', { ascending: true }),
-        supabase.from('fulfilment_events').select('*').eq('bike_id', id).order('created_at', { ascending: true }),
-      ]);
-      if (b.error) console.error('Investor bike load failed', b.error);
-      setBike(b.data);
-      setJobs(j.data || []);
-      setParts(p.data || []);
-      setCollections(c.data || []);
-      setFulfilment(f.data || []);
-    } catch (e) {
-      console.error('Investor bike load failed', e);
-      setBike(null);
-    } finally {
-      setLoading(false);
-    }
-  }, [id]);
-
-  useEffect(() => { load(); }, [load]);
-
+  const query = useMyInvestorPortfolios();
+  const portfolio = query.data?.find(p => p.bikes.some(b => b.id === id));
+  const bike = portfolio?.bikes.find(b => b.id === id);
+  const loading = query.isLoading;
   if (loading) return <div className="container mx-auto py-6 space-y-4"><Skeleton className="h-8 w-48" /><Skeleton className="h-64 w-full" /></div>;
-  if (!bike) return <div className="container mx-auto py-6"><h1 className="font-display text-[26px] font-bold">Bike not found</h1><Button asChild className="mt-4"><Link to="/investor">Back</Link></Button></div>;
-
-  // Guard: only show if this investor owns the bike (RLS should already enforce)
-  if (profile?.user_id && bike.investor_id && bike.investor_id !== profile.user_id) {
-    return <div className="container mx-auto py-6"><h1 className="font-display text-[26px] font-bold">Not authorised</h1></div>;
-  }
-
-  const partsCost = parts.reduce((s, p) => s + Number(p.cost_price ?? 0) * Number(p.quantity ?? 1), 0) + additionalComponentPartsCost(bike);
-  const jobsCost = jobs.reduce((s, j) => s + Number(j.actual_cost ?? j.estimated_cost ?? 0), 0);
-  const collectionCost = Number(bike.collection_cost ?? 0);
-  const deliveryCost = Number(bike.delivery_cost ?? 0);
-  const acquisition = Number(bike.purchase_cost ?? bike.purchase_price ?? 0);
-  const prep = collectionCost + deliveryCost + partsCost + jobsCost;
-  const totalCosts = acquisition + prep;
-  const isSold = bike.status === 'sold';
-  const revenue = Number((isSold ? bike.sale_price : bike.asking_price) || 0);
-  const grossProfit = revenue - totalCosts;
-  const { isMargin, isStandardVat, outputVat: vatOnMargin, inputVat, netVat } = bikeVat({ scheme: bike.finance_scheme, revenue, acquisition, vatRegistered: true, isExport: false });
-  const netProfit = grossProfit - netVat;
+  if (query.error) return <div role="alert" className="space-y-3"><p>Could not load this investment.</p><Button onClick={() => query.refetch()}>Retry</Button></div>;
+  if (!bike || !portfolio) return <div className="container mx-auto py-6"><h1 className="font-display text-[26px] font-bold">Bike not found</h1><Button asChild className="mt-4"><Link to="/investor">Back</Link></Button></div>;
+  const { jobs, parts, collections, fulfilment } = bike;
+  const vatRegistered = portfolio.vat_registered;
+  const partInputs = parts.reduce((s, p) => s + purchaseVat(Number(p.cost_price ?? 0), p.purchase_vat_treatment, vatRegistered).netCost * Number(p.quantity ?? 1), 0);
+  const jobInputs = jobs.reduce((s, j) => s + Number(j.actual_cost ?? j.estimated_cost ?? 0), 0);
+  const metric = investorBikeMetrics(bike, { partsCost: partInputs, jobsCost: jobInputs }, vatRegistered);
+  const { acquisition, collectionCost, deliveryCost, revenue, grossProfit, netProfit, isSold } = metric;
+  const partsCost = metric.partsCost;
+  const jobsCost = metric.jobsCost;
+  const totalCosts = metric.totalCost;
+  const { isMargin, isStandardVat, outputVat: vatOnMargin, inputVat, netVat } = bikeVat({ scheme: bike.finance_scheme, purchaseTreatment: bike.purchase_vat_treatment, revenue, acquisition, vatRegistered, isExport: Boolean(bike.is_export) });
   const sharePct = Number(bike.profit_share_pct || 0);
-  const myReturn = Math.max(0, netProfit) * (sharePct / 100);
+  const myReturn = metric.investorReturn;
   const siv = totalCosts;
   const headroom = revenue - siv;
 
@@ -88,26 +52,26 @@ export default function InvestorBikePage() {
   const timeline: Array<{ date: string; label: string }> = [];
   if (bike.intake_date) timeline.push({ date: bike.intake_date, label: 'Acquired' });
   collections.forEach((c) => c.created_at && timeline.push({ date: c.created_at, label: `Collection ${c.status || 'booked'}` }));
-  jobs.forEach((j) => j.completed_at && timeline.push({ date: j.completed_at, label: `Job complete: ${j.title || j.type || ''}` }));
-  fulfilment.forEach((e) => (e.timestamp || e.created_at) && timeline.push({ date: e.timestamp || e.created_at, label: e.stage ? `Stage: ${e.stage}` : 'Fulfilment event' }));
+  jobs.forEach((j) => j.completed_at && timeline.push({ date: j.completed_at, label: `Job complete: ${j.title || ''}` }));
+  fulfilment.forEach((e) => e.timestamp && timeline.push({ date: e.timestamp, label: e.stage ? `Stage: ${e.stage}` : 'Fulfilment event' }));
   timeline.sort((a, b) => +new Date(a.date) - +new Date(b.date));
 
   return (
     <div className="space-y-6">
       <Button variant="ghost" size="sm" asChild className="w-fit">
-        <Link to="/investor"><ChevronLeft className="h-4 w-4 mr-2" />Back</Link>
+        <Link to={`/investor?dealership=${portfolio.business_id}`}><ChevronLeft className="h-4 w-4 mr-2" />Back</Link>
       </Button>
       <div className="flex items-start justify-between flex-wrap gap-2">
         <div>
           <h1 className="font-display text-[26px] font-bold text-foreground">{bike.make} {bike.model}</h1>
-          <p className="text-muted-foreground text-sm">{bike.year && `${bike.year} • `}{bike.size || ''}</p>
+          <p className="text-muted-foreground text-sm">{portfolio.business_name} · {bike.year && `${bike.year} • `}{bike.size || ''}</p>
         </div>
         <Badge variant="outline">{String(bike.status).replace(/_/g, ' ')}</Badge>
       </div>
 
       <p className="text-sm text-muted-foreground">{investmentHolding({ bike, isSold: isInvestorBikeSold(bike), acquisition: 0, investorReturn: 0 }).label}</p>
 
-      <StatusProgressBar currentStatus={bike.status} bikeId={bike.id} />
+      <StatusProgressBar currentStatus={bike.status} />
 
       <Card>
         <CardHeader>

@@ -29,7 +29,7 @@ export default function Layout({ children }: LayoutProps) {
 
   if (
     !loading && user && profile && businessStatus === 'active' && onboarded === false &&
-    hasRole('admin', 'owner')
+    hasRole('admin', 'owner') && !location.pathname.startsWith('/investor')
   ) {
     return <Navigate to="/onboarding" replace />;
   }
