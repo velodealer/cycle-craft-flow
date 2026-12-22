@@ -1,89 +1,98 @@
-# Guided view for dealers: setup checklist plus interactive walkthrough
+# First-login walkthrough with a demo bike
 
-## What exists today
+This replaces the earlier checklist-and-tours plan. The existing setup screens at /onboarding are extended into the walkthrough; no second wizard is built.
 
-- A one-off setup sequence for admins and owners (identity and address, tax and invoicing, workshop bays, integrations). Once finished it never appears again.
-- A Help page with ten written guides (taking in a bike, cleaning and inspection, repairs, listing, recording a sale, parts, collections, invoices, users, your data).
-- Nothing that walks a person through the live screens, and nothing that shows how far a dealership has got with real work after setup.
+## Where your document and the app disagree
 
-## What dealers will get
+Please confirm these; each line says what I will do unless you tell me otherwise.
 
-### 1. "Getting started" checklist
+1. Photo outlines: the document says 18; the app has 19 since the front derailleur step was added. The walkthrough will say 19.
+2. Recording a fault: the document says to type faults in Notes and tick "Issues found — needs approval". The app also has **Add issue**, which is the only route that gives a fault its own costs and an Approve button in Repairs. Step 7 will use **Add issue**.
+3. VAT: the app has one on/off switch, "This business is VAT registered", which always shows a position. For "nothing pre-selected", the setup screen will show Yes and No buttons with neither chosen; Settings keeps the switch.
+4. Bays: the app's button is **Generate bays** with a range you type (the document's example is A1 to A20). I will add a one-click **Generate A1 to A10** beside it on the setup screen.
+5. Skipping: the document says setup can be skipped with **Continue (skip any for now)**. Under your brief, steps 1 to 3 become mandatory and that button stays only on Integrations, which moves to the optional list.
+6. The document says to use "one real bike in front of you"; the walkthrough uses the demo bike, so the wording is adapted.
+7. Labels: the button reads **Labels (1)** once a bike is ticked, and Intake also has **Generate Bike Label**. Step 6 uses the Cleaning page route from the document.
+8. Listing preview: the app's eBay preview asks eBay. For the demo bike the preview will be built inside VeloDealer (**Copy listing**), so nothing is sent.
 
-A card on the Dashboard, also reachable from Help, listing the things a new dealership should do, each with a tick, a one-line reason and a button that takes them to the right place.
+Everything else I checked matches the app: Add Bike, Fill in bike details, Create Bike, Process intake, Complete Intake, Assign, View & Clean, This bike came clean, Complete inspection, Approve, Decline, View costing, Take photos, Continue to listing, Move to Sold, Record sale, and the Settings tab names.
+
+## Two things only you can decide
+
+- **Eveloce and Aal Me Limited** have never finished setup (VDMS Ltd, Broximo and Probiketrader have). I will treat those two as new, so their owner gets the walkthrough. Say if either should be marked as existing instead.
+- **Replay on a live dealership** adds a demo bike next to real stock. It stays labelled Demo, is excluded from everything listed below, and Replay can be closed at any time.
+
+## How it works for the dealer
 
 ```text
-Getting started                       4 of 9 done
-[x] Finish dealership setup
-[x] Add your workshop bays
-[ ] Invite your team                  -> Settings, Users
-[ ] Connect accounting (optional)     -> Settings, Integrations
-[ ] Connect a sales channel (optional)-> Settings, Integrations
-[x] Take in your first bike           -> Intake         [Show me]
-[ ] Inspect it and decide repairs     -> Inspection     [Show me]
-[ ] Photograph and list it            -> Photos         [Show me]
-[ ] Record your first sale            -> Bikes          [Show me]
+Welcome  ->  Steps 1-3 on the setup screens  ->  Steps 4-8 in the real app
+             (address+prefix, VAT, bays)         (demo bike, floating panel)
+                                             ->  Optional list  ->  Remove demo bike
 ```
 
-- Ticks come from the dealership's real records (a bike exists, a bike has been listed, a sale is recorded, a second staff member exists, an integration is connected), so nobody has to tick anything by hand and it can't be faked or forgotten.
-- Optional items can be marked "Not needed" so the list can reach 100%.
-- Admins and owners see the full list. Other staff see only the items for their own job (for example a mechanic sees intake, inspection, jobs and photos).
-- The card can be hidden, and disappears by itself once everything is done. It can always be reopened from Help.
-- Existing dealerships (Broximo and the others) will already show most items ticked, so they are not pushed through anything again.
+- Welcome screen: one sentence, then **Start**.
+- Steps 1 to 3 run on the existing setup screens, with no skip button.
+- Steps 4 to 8 run in the real app. Each opens the right page, dims the rest, highlights the button and explains it in one or two sentences taken from your document.
+- A small panel shows "Step 4 of 8" and the current instruction. It positions itself away from the highlighted button, and docks to the bottom on a phone.
+- A step completes only when the real record changes (for example the bike's stage moves on). There is no Next button on mandatory steps.
+- The panel can be minimised so the dealer can use the app, but not closed. A **Continue setup** banner stays on every page until step 8 is done.
+- Progress is read from the dealership's real records, so logging out and back in returns to the same step on any device.
+- Sample material: a sample frame number and a set of sample bike photos, offered through a **Use sample photo** button on the demo bike only.
+- After step 8: the optional list, each with **Show me** and **Skip for now**, also kept as **Learn more** in Help. Then **Remove demo bike**.
+- Help gains **Replay walkthrough** for owners and admins.
+- Only the owner of a new dealership gets it automatically. Staff added later never do.
 
-### 2. Interactive walkthroughs
+## The eight steps and what completes them
 
-Short tours that run on the real screens: the page dims, one button or area is highlighted, and a small box explains what it is for, with Back, Next and Skip.
+1. Shop address and bike reference prefix: both saved.
+2. VAT registered: Yes or No chosen.
+3. Bays: at least one bay exists.
+4. Demo bike: created through **Add Bike** with a spec filled by the bike lookup.
+5. Intake: frame number, accessories and photos saved; **Complete Intake** pressed.
+6. Label and bay: **Labels** pressed for the demo bike and a bay assigned.
+7. Cleaning, Inspection, Photos: cleaning saved, one issue added and approved in Repairs, its job done, required photos captured.
+8. Listing and sale: listing details opened and previewed, then a practice sale saved with **Record sale**.
 
-Tours, each 4 to 7 steps:
+## Database changes (for your approval)
 
-1. Finding your way around: the menu groups, Dashboard cards, where Help lives.
-2. Taking in a bike: Submissions, Intake, filling in the spec, intake photos.
-3. Cleaning, inspection and repairs: the checklist, adding issues, approving in Repairs, Jobs.
-4. Photos and listing: the guided photo steps, listing check, choosing channels.
-5. Selling a bike: Record sale, part exchange, invoice, handover.
-6. Money and reports: invoices, reports, investors (admins, owners and accountants only).
+- `bikes.is_demo`, `invoices.is_demo`, `external_owners.is_demo`: yes/no, default no. Every existing row stays "no".
+- At most one demo bike per dealership; the mark can only be set when the walkthrough creates the bike and can never be switched on or off afterwards.
+- Walkthrough progress is stored in the existing dealership setup record (the same `onboarding:<dealership>` setting). No new table. Only the few things real records cannot show are stored: started, label printed, preview seen, optional items skipped, finished.
+- Server-side blocks for demo bikes: no marketplace listing rows, no courier bookings, no accounting sync, no invoice price sync.
+- Demo invoices are numbered `DEMO-…` and never take a number from the dealership's invoice sequence.
+- Staff time is not recorded for demo bikes or their jobs.
+- A server action that removes the demo bike, its photos, issues, jobs, parts, activity, practice customer, sale and invoice in one go.
+- Row-level security and tenant isolation are unchanged; the new columns inherit the existing policies.
+- Existing dealerships with finished setup are marked as having finished the walkthrough, so nothing appears for them.
 
-- The first tour is offered once, the first time someone signs in after this goes live, with "Start tour" and "Not now".
-- Each checklist item with a "Show me" button starts the matching tour.
-- Help gets a "Guided tours" section listing every tour with Start or Replay and a "Done" mark.
-- Tours follow each person's role: steps for screens they can't open are left out, and mechanics never see money steps, in line with the existing rule that mechanics only see asking prices.
-- Tours only point and explain. They never create, change or delete records, so they are safe on a live dealership.
-- If a screen has nothing on it yet (for example no bikes in Intake), the step explains the empty screen and what will appear there, rather than failing.
-- Works on phones: the menu drawer is opened for menu steps and the explanation box sits at the bottom of the screen.
-- Keyboard and screen-reader friendly: Escape closes, focus stays inside the box, reduced-motion respected.
+## Demo bike rules
 
-## Assumptions to confirm
+- A **Demo** badge wherever it appears: lists, bike page, labels, Repairs, Jobs, Photos, Listings, the sale window and the invoice.
+- eBay, Shopify, Squarespace, QuickBooks, Xero, InspectABike, Cycle Courier Co and all emails refuse a demo bike on the server, including when automatic eBay listing is on. On screen those buttons explain why they are off.
+- Left out of dashboard counts, stock totals, reports, investor figures, invoice lists and totals, CSV exports, staff hours and the platform console figures.
 
-- Each person's tour progress is remembered against their own login, so it follows them between phone and computer.
-- Tours use the dealership's real screens, not a separate practice dealership with sample bikes. A practice area is listed under optional ideas.
-- Wording is written by me from the existing Help guides; you can edit it afterwards.
+## Not changed
 
-## Build order
+Existing bikes, live listings, integrations, VAT calculations and roles. Current design, colours and phone layout are kept.
 
-1. Storage for each person's guide progress.
-2. Checklist rules and the Dashboard card.
-3. Tour engine (highlight, explanation box, moving between pages).
-4. Tour content for the six tours, with role filtering.
-5. Help page section and the first-sign-in prompt.
-6. Tests and checks on desktop and phone, as an owner and as a mechanic.
+## Checks I will run and report on
+
+1. A new owner cannot dismiss the walkthrough before step 8.
+2. Logging out halfway and back in returns to the same step.
+3. The demo bike reaches no connected service, including with automatic eBay listing on.
+4. The demo bike and sale change no total, report or invoice number.
+5. Removing the demo bike leaves nothing behind.
+6. An existing dealership sees no change.
+
+I will say plainly which of these were proven by automated tests, which in a simulated browser on desktop and phone, and which need a real new-owner sign-in.
 
 ## Technical details
 
-- New table `guide_progress` (`user_id`, `business_id`, `guide_id` text, `status` in `completed|dismissed|not_needed`, timestamps; unique on user + guide). Grants to `authenticated` and `service_role`; RLS so a user reads and writes only their own rows; RESTRICTIVE `tenant_scope` policy plus `set_business_id_default` / `guard_business_id_change` triggers, matching the tenant isolation rule in AGENTS.md. `app_settings` is not used because its write policies are admin-only and it is keyed per dealership, not per person.
-- Add `guide_progress` to the privacy export list and data map (it is tied to a user; no new personal details are collected).
-- `src/lib/gettingStarted.ts`: pure, import-free rules that take counts/flags (bikes, listed bikes, sold bikes, staff count, bays, onboarding completed, integrations connected) and the caller's roles, and return checklist items with done state. Deno test in `supabase/functions/_shared` following the existing pure-module pattern.
-- Checklist data via one hook using lightweight `count` / `head: true` queries; integration state from the existing non-secret `integrations` columns. Mechanic-only users get no financial queries.
-- `src/lib/tours.ts`: tour definitions as data (`id`, `roles`, steps with `route`, `target`, `title`, `body`, `placement`, optional `emptyBody`). Role filtering reuses `useAuth().hasRole` and `hidesFinancials`.
-- Tour engine built in-house on the existing Radix Popover/Portal (no new dependency): a provider mounted inside `Layout`, an SVG spotlight overlay, `data-tour="..."` anchors added to menu items, Dashboard cards and the key buttons on Intake, Inspection, Repairs, Jobs, Photos, bike detail and Record sale. It navigates with the router, waits for the anchor to mount, scrolls it into view, and skips a step whose anchor never appears.
-- Sidebar steps open the mobile drawer through the existing sidebar context.
-- `HelpPage.tsx`: new "Guided tours" section above the written guides. `BPSDashboard.tsx`: checklist card. `OnboardingPage.tsx`: the final "All set" step offers the first tour.
-- Tests: Deno tests for checklist rules and for tour role filtering (mechanic gets no money steps); a rollback-only SQL check that one user cannot read or write another's progress; Playwright runs at 1280 and 402 as owner and mechanic covering start, next, back, skip, cross-page step, replay and checklist ticks.
-- AGENTS.md: one rule that tours are data-driven, read-only and role-filtered through the same role helpers as the menu.
-
-## Optional ideas
-
-- A practice dealership with sample bikes so staff can press real buttons without touching live stock.
-- Short videos or screenshots inside each Help guide.
-- A manager view showing which staff have completed which tours.
-- A "What's new" tour when a feature is added.
+- Migration: the three `is_demo` columns; partial unique index on `bikes (business_id) WHERE is_demo`; guard trigger freezing `is_demo`; triggers rejecting `ebay_listings`, `shopify_listings`, `squarespace_listings`, `bike_collections` rows and `shopify_manual_*` changes for demo bikes; `record_stage_time`, `record_photo_time`, `record_job_time` return early for demo bikes; `record_bike_sale` uses a `DEMO-` number instead of `next_invoice_number()` and sets `invoices.is_demo`; `enqueue_invoice_price_sync` skips demo invoices; `admin_dealership_stats` and `admin_platform_overview` exclude demo rows.
+- New SECURITY INVOKER wrappers over private implementations: `walkthrough_state()` (derives steps 1 to 8 from settings, bays, the demo bike, its fault, job, photos and invoice), `walkthrough_set_flag(flag)` (owner/admin of own dealership only, allow-listed flags), `walkthrough_create_demo_bike(payload)` and `walkthrough_remove_demo()`; EXECUTE granted to `authenticated` only.
+- `_shared/demo.ts` with `assertNotDemoBike` / `assertNotDemoInvoice`, called in: `ebay-sync-bike`, `shopify-sync-bike`, `squarespace-sync-bike`, `quickbooks-sync-purchase`, `quickbooks-sync-invoice`, `quickbooks-fit-part`, `quickbooks-break-bike`, the four `xero-*` equivalents, `inspectabike-create`, `inspectabike-decision`, `inspectabike-complete-repair`, `inspectabike-sync`, `create-collection-order`, `create-delivery-order`, `cycle-courier-link-order`, `send-invoice-email`, `reverse-sale`, and the manager notification in `inspection-fault-manual`. Deno tests with a fetch spy prove no outbound call.
+- Demo photos stored under the existing `bike-photos/{business_id}/{bike_id}/` path so removal clears them; sample images generated and served as app assets.
+- Front end: `OnboardingPage.tsx` gains the welcome screen, Yes/No VAT, one-click bays and hands over to a `WalkthroughProvider` mounted in `Layout.tsx` (spotlight overlay, panel with collision avoidance, banner). Steps are data in `src/lib/walkthrough.ts` with wording from the document; `data-tour` anchors added to the real buttons. `Layout` stops forcing the redirect to /onboarding once steps 1 to 3 are done.
+- One shared `excludeDemo` filter applied in `BikeList`, `useDashboardCounts`, `useBpsDashboardData`, `useReportsData`, `useInvestorReports`, `InvoicesPage`, `StaffActivityPage`, `listingCsv`, `ListingsPage` bulk actions and the stock filter helpers.
+- Tests: pure step-derivation rules with a Deno test; rollback-only SQL test covering checks 3 to 6 (counter unchanged, no time entries, listing rows rejected, removal leaves zero rows, existing dealership state untouched); Playwright at 1280 and 402 for checks 1 and 2 and the panel never overlapping the highlighted button.
+- AGENTS.md rule: demo records are excluded by the shared filter and refused by `assertNotDemoBike` in any function that calls an outside service or sends email.
