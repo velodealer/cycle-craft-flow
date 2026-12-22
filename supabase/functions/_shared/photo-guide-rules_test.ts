@@ -1,5 +1,5 @@
 import { assertEquals } from 'https://deno.land/std@0.224.0/assert/mod.ts';
-import { canContinueToListing, firstMissingIndex, orderedCaptured, photoPath, squareCrop } from '../../../src/lib/photoGuideRules.ts';
+import { canContinueToListing, firstMissingIndex, orderedCaptured, photoPath, skipReasonsFor, squareCrop } from '../../../src/lib/photoGuideRules.ts';
 
 const shots = Array.from({ length: 18 }, (_, i) => ({ n: i + 1, id: `s${i + 1}` }));
 const all = (status: 'captured' | 'skipped') => shots.map((s) => ({ shot_id: s.id, status }));
@@ -27,4 +27,20 @@ Deno.test('first missing shot and listing order', () => {
 Deno.test('path and square crop', () => {
   assertEquals(photoPath('b', 'k', { n: 8, id: 'top-tube-stem' }), 'b/k/08-top-tube-stem.jpg');
   assertEquals(squareCrop(3840, 2160), { sx: 840, sy: 0, side: 2160, out: 2048 });
+});
+
+Deno.test('front derailleur offers "Not fitted (1x)"; other steps keep the standard reasons', () => {
+  assertEquals(skipReasonsFor({ n: 15, id: 'front-derailleur', skip_reasons: ['Not fitted (1x)', 'Other'] }), ['Not fitted (1x)', 'Other']);
+  assertEquals(skipReasonsFor({ n: 16, id: 'cockpit', skip_reasons: null }), ['Not fitted', 'Not applicable', 'Other']);
+});
+
+Deno.test('photos saved before the derailleur step was added keep guide order', () => {
+  const guide = [{ n: 14, id: 'chainset-front-mech' }, { n: 15, id: 'front-derailleur' }, { n: 16, id: 'cockpit' }];
+  const rows = [
+    { status: 'captured', shot_number: 101, shot_id: 'misc-101-x' },
+    { status: 'captured', shot_number: 15, shot_id: 'cockpit' }, // saved under the old numbering
+    { status: 'captured', shot_number: 15, shot_id: 'front-derailleur' },
+    { status: 'captured', shot_number: 14, shot_id: 'chainset-front-mech' },
+  ];
+  assertEquals(orderedCaptured(rows, guide).map((r) => r.shot_id), ['chainset-front-mech', 'front-derailleur', 'cockpit', 'misc-101-x']);
 });

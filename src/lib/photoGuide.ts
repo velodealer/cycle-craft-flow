@@ -5,7 +5,7 @@ import { photoPath, squareCrop } from './photoGuideRules';
 export interface GuideSection { id: string; title: string; hint: string }
 export interface GuideShot {
   n: number; id: string; section: string; title: string; side: string;
-  prompt: string; instruction: string; check: string; overlay: string; example: string | null;
+  prompt: string; instruction: string; check: string; overlay: string; example: string | null; skip_reasons?: string[] | null;
 }
 export interface PhotoGuide { sections: GuideSection[]; shots: GuideShot[] }
 export interface BikePhotoRow {
@@ -81,7 +81,7 @@ export async function skipShot(bikeId: string, shot: GuideShot, reason: string) 
   return data as unknown as BikePhotoRow;
 }
 
-/** Extra (misc) photos: accessories, chips etc. Numbered 101+ so they sort after the 18 guided shots. */
+/** Extra (misc) photos: accessories, chips etc. Numbered 101+ so they sort after the guided shots. */
 export const MISC_SECTION = 'misc';
 export const isMiscRow = (r: Pick<BikePhotoRow, 'shot_number'>) => r.shot_number > 100;
 export function nextMiscShot(rows: Pick<BikePhotoRow, 'shot_number'>[]): GuideShot {

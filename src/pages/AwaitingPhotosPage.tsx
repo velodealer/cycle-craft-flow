@@ -7,12 +7,15 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Progress } from '@/components/ui/progress';
 import { bikeRef } from '@/lib/bikeReference';
 import BikeThumbnail from '@/components/bike/BikeThumbnail';
+import { isMiscRow, loadPhotoGuide } from '@/lib/photoGuide';
 
-const GUIDED_TOTAL = 18;
 
 export default function AwaitingPhotosPage() {
   const [bikes, setBikes] = useState<any[] | null>(null);
   const [done, setDone] = useState<Record<string, number>>({});
+  // Number of guided steps comes from the photo guide, so adding a step never needs a code change.
+  const [total, setTotal] = useState(0);
+  useEffect(() => { loadPhotoGuide().then((g) => setTotal(g.shots.length)).catch(() => {}); }, []);
 
   const [readyNoPhotos, setReadyNoPhotos] = useState<any[]>([]);
   const [early, setEarly] = useState<any[]>([]);
@@ -35,7 +38,7 @@ export default function AwaitingPhotosPage() {
         return mine.length > 0 && mine.every((j) => j.deferred);
       };
       const counts: Record<string, number> = {};
-      for (const r of (rows as any[]) ?? []) if (r.shot_number <= GUIDED_TOTAL) counts[r.bike_id] = (counts[r.bike_id] || 0) + 1;
+      for (const r of (rows as any[]) ?? []) if (!isMiscRow(r)) counts[r.bike_id] = (counts[r.bike_id] || 0) + 1;
       setDone(counts);
       setBikes(all.filter((b: any) => b.status === 'photos' || (b.status === 'repair' && repairDeferred(b))));
       const inList = (b: any) => b.status === 'photos' || (b.status === 'repair' && repairDeferred(b));
@@ -46,7 +49,7 @@ export default function AwaitingPhotosPage() {
   }, []);
 
   const row = (b: any) => {
-    const n = Math.min(done[b.id] ?? 0, GUIDED_TOTAL);
+    const n = total ? Math.min(done[b.id] ?? 0, total) : done[b.id] ?? 0;
     return (
       <Card key={b.id}>
         <CardContent className="flex flex-wrap items-center gap-3 p-3">
@@ -55,8 +58,8 @@ export default function AwaitingPhotosPage() {
             <div className="truncate font-medium">{[b.year, b.make, b.model].filter(Boolean).join(' ') || 'Bike'}</div>
             <div className="text-xs text-muted-foreground">{bikeRef(b)}{b.size ? ` · ${b.size}` : ''}{b.colour ? ` · ${b.colour}` : ''}{early.some((e) => e.id === b.id) ? ' · in workshop' : b.status === 'repair' ? ' · repairs deferred' : ''}</div>
             <div className="mt-1.5 flex items-center gap-2">
-              <Progress value={(n / GUIDED_TOTAL) * 100} className="h-1.5 max-w-40" />
-              <span className="text-xs tabular-nums text-muted-foreground">{n}/{GUIDED_TOTAL}</span>
+              <Progress value={total ? (n / total) * 100 : 0} className="h-1.5 max-w-40" />
+              <span className="text-xs tabular-nums text-muted-foreground">{n}{total ? `/${total}` : ''}</span>
             </div>
           </Link>
           <Button asChild size="sm">
@@ -71,7 +74,7 @@ export default function AwaitingPhotosPage() {
     <div className="container mx-auto max-w-4xl space-y-4 py-4">
       <div>
         <h1 className="text-xl font-semibold">Awaiting photos</h1>
-        <p className="text-sm text-muted-foreground">Bikes that have finished workshop and need their 18 guided photos before listing.</p>
+        <p className="text-sm text-muted-foreground">Bikes that have finished workshop and need their guided photos before listing.</p>
       </div>
       {!bikes ? (
         <div className="flex justify-center py-16"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" /></div>

@@ -1,10 +1,15 @@
 // Pure, import-free rules for the guided Photos step (tested in supabase/functions/_shared).
 
-export interface GuideShotLite { n: number; id: string }
+export interface GuideShotLite { n: number; id: string; skip_reasons?: string[] | null }
 export interface ShotRecord { shot_id: string; status: 'captured' | 'skipped' }
 
 /** Shots 1–3 (side profile and both three-quarters) must always be captured. */
 export const isSkippable = (shot: GuideShotLite) => shot.n > 3;
+
+export const DEFAULT_SKIP_REASONS = ['Not fitted', 'Not applicable', 'Other'];
+/** A step's own skip reasons (e.g. "Not fitted (1x)") win over the standard list. */
+export const skipReasonsFor = (shot: GuideShotLite) =>
+  shot.skip_reasons?.length ? shot.skip_reasons : DEFAULT_SKIP_REASONS;
 
 export function shotDone(shotId: string, records: ShotRecord[]) {
   return records.some((r) => r.shot_id === shotId);
@@ -27,9 +32,15 @@ export function firstMissingIndex(shots: GuideShotLite[], records: ShotRecord[],
   return -1;
 }
 
-/** Captured shots in shot order — shot 1 becomes the main listing image. */
-export function orderedCaptured<T extends { status: string; shot_number: number }>(rows: T[]) {
-  return rows.filter((r) => r.status === 'captured').sort((a, b) => a.shot_number - b.shot_number);
+/**
+ * Captured shots in shot order — shot 1 becomes the main listing image.
+ * Guided shots sort by their place in the current guide, so photos saved before a
+ * step was added (and still carrying their old number) keep the right order.
+ */
+export function orderedCaptured<T extends { status: string; shot_number: number; shot_id?: string }>(rows: T[], shots: GuideShotLite[] = []) {
+  const place = new Map(shots.map((s) => [s.id, s.n]));
+  const key = (r: T) => (r.shot_id ? place.get(r.shot_id) : undefined) ?? r.shot_number;
+  return rows.filter((r) => r.status === 'captured').sort((a, b) => key(a) - key(b));
 }
 
 export const photoPath = (businessId: string, bikeId: string, shot: GuideShotLite) =>

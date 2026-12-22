@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "aspect_ratio": "1:1",
   "overlay_viewbox": [
     0,
@@ -12,7 +12,7 @@
     {
       "id": "full",
       "title": "Full bike",
-      "hint": "Step back \u2014 whole bike in frame"
+      "hint": "Step back — whole bike in frame"
     },
     {
       "id": "front",
@@ -50,8 +50,9 @@
       "prompt": "Line both wheels up with the circles",
       "instruction": "Stand square to the drive side with the camera at hub height. Both tyres should touch the ground line.",
       "check": "Whole bike in frame, chain on the big ring, cranks level.",
+      "required": true,
+      "skip_reasons": null,
       "overlay": "overlays/01-side-profile.png",
-      "overlay_png": "overlays/png/01-side-profile.png",
       "example": null,
       "map_pin": null
     },
@@ -62,10 +63,11 @@
       "title": "Front three-quarter",
       "side": "Drive side",
       "prompt": "Fit the front wheel in the large oval",
-      "instruction": "Stand ahead of the front wheel, about 45\u00b0 off the drive side, at chest height.",
+      "instruction": "Stand ahead of the front wheel, about 45° off the drive side, at chest height.",
       "check": "Bars, fork and front wheel clearly visible.",
+      "required": true,
+      "skip_reasons": null,
       "overlay": "overlays/02-front-three-quarter.png",
-      "overlay_png": "overlays/png/02-front-three-quarter.png",
       "example": null,
       "map_pin": null
     },
@@ -76,10 +78,11 @@
       "title": "Rear three-quarter",
       "side": "Drive side",
       "prompt": "Fit the rear wheel in the large oval",
-      "instruction": "Stand behind the rear wheel, about 45\u00b0 off the drive side, at chest height.",
+      "instruction": "Stand behind the rear wheel, about 45° off the drive side, at chest height.",
       "check": "Rear mech, cassette and saddle visible.",
+      "required": true,
+      "skip_reasons": null,
       "overlay": "overlays/03-rear-three-quarter.png",
-      "overlay_png": "overlays/png/03-rear-three-quarter.png",
       "example": null,
       "map_pin": null
     },
@@ -92,8 +95,9 @@
       "prompt": "Saddle nose bottom-left, bars across the top",
       "instruction": "Stand behind the saddle and shoot down along the top tube towards the bars.",
       "check": "Top tube surface and both bar ends in frame.",
+      "required": false,
+      "skip_reasons": null,
       "overlay": "overlays/04-top-down.png",
-      "overlay_png": "overlays/png/04-top-down.png",
       "example": null,
       "map_pin": null
     },
@@ -106,8 +110,9 @@
       "prompt": "Hood fills the top, lever down the middle",
       "instruction": "Close up on the right-hand hood and lever from the side.",
       "check": "Brand and model on the lever blade are readable; show any hood wear.",
+      "required": false,
+      "skip_reasons": null,
       "overlay": "overlays/05-shifter-hood.png",
-      "overlay_png": "overlays/png/05-shifter-hood.png",
       "example": null,
       "map_pin": {
         "target": [
@@ -129,8 +134,9 @@
       "prompt": "Brand logo inside the box",
       "instruction": "Close up on the head tube where the top and down tubes meet.",
       "check": "Logo sharp, headset and fork crown visible.",
+      "required": false,
+      "skip_reasons": null,
       "overlay": "overlays/06-head-tube.png",
-      "overlay_png": "overlays/png/06-head-tube.png",
       "example": null,
       "map_pin": {
         "target": [
@@ -152,8 +158,9 @@
       "prompt": "Fork leg on the diagonal, tyre label in the box",
       "instruction": "Shoot down the fork leg to the axle with the tyre arc behind.",
       "check": "Tyre make and size readable; rim decal visible.",
+      "required": false,
+      "skip_reasons": null,
       "overlay": "overlays/07-fork-front-tyre.png",
-      "overlay_png": "overlays/png/07-fork-front-tyre.png",
       "example": null,
       "map_pin": {
         "target": [
@@ -175,8 +182,9 @@
       "prompt": "Top tube across the middle, stem top right",
       "instruction": "Side-on to the top tube with the stem and spacers in the top right.",
       "check": "Top tube surface free of glare; stem bolts visible.",
+      "required": false,
+      "skip_reasons": null,
       "overlay": "overlays/08-top-tube-stem.svg",
-      "overlay_png": "overlays/png/08-top-tube-stem.png",
       "example": null,
       "map_pin": {
         "target": [
@@ -198,8 +206,9 @@
       "prompt": "Down tube level across the middle",
       "instruction": "Shoot the down tube side-on so it runs level across the frame.",
       "check": "Decals readable; show any chips on the underside.",
+      "required": false,
+      "skip_reasons": null,
       "overlay": "overlays/09-down-tube.png",
-      "overlay_png": "overlays/png/09-down-tube.png",
       "example": null,
       "map_pin": {
         "target": [
@@ -220,9 +229,10 @@
       "side": "Drive side",
       "prompt": "Seatpost down from the top, clamp in the box",
       "instruction": "Close up where the seatpost, top tube and seat stays meet.",
-      "check": "Clamp area sharp \u2014 this is where cracks show first.",
+      "check": "Clamp area sharp — this is where cracks show first.",
+      "required": false,
+      "skip_reasons": null,
       "overlay": "overlays/10-seat-cluster.png",
-      "overlay_png": "overlays/png/10-seat-cluster.png",
       "example": null,
       "map_pin": {
         "target": [
@@ -244,8 +254,9 @@
       "prompt": "Model name inside the box",
       "instruction": "From behind and slightly to the side, shoot the seat tube with the top tube running up to the bars.",
       "check": "Model name readable.",
+      "required": false,
+      "skip_reasons": null,
       "overlay": "overlays/11-seat-tube-model.png",
-      "overlay_png": "overlays/png/11-seat-tube-model.png",
       "example": null,
       "map_pin": {
         "target": [
@@ -267,8 +278,9 @@
       "prompt": "Cassette left circle, chainring right circle",
       "instruction": "Side-on at crank height with the rear wheel on the left.",
       "check": "Both derailleurs, chain and chainring in frame.",
+      "required": false,
+      "skip_reasons": null,
       "overlay": "overlays/12-drivetrain.png",
-      "overlay_png": "overlays/png/12-drivetrain.png",
       "example": null,
       "map_pin": {
         "target": [
@@ -290,8 +302,9 @@
       "prompt": "Cassette in the circle, mech below",
       "instruction": "Close up on the rear derailleur and cassette at axle height.",
       "check": "Cassette teeth and mech cage in focus; show any scuffs.",
+      "required": false,
+      "skip_reasons": null,
       "overlay": "overlays/13-rear-mech-cassette.png",
-      "overlay_png": "overlays/png/13-rear-mech-cassette.png",
       "example": null,
       "map_pin": {
         "target": [
@@ -308,13 +321,14 @@
       "n": 14,
       "id": "chainset-front-mech",
       "section": "drive",
-      "title": "Chainset & front mech",
+      "title": "Chainset & cranks",
       "side": "Drive side",
       "prompt": "Chainring in the oval, crank to the right",
       "instruction": "Close up on the chainset with the crank arm pointing forward.",
       "check": "Chainring teeth and crank branding readable.",
+      "required": false,
+      "skip_reasons": null,
       "overlay": "overlays/14-chainset-front-mech.png",
-      "overlay_png": "overlays/png/14-chainset-front-mech.png",
       "example": null,
       "map_pin": {
         "target": [
@@ -329,6 +343,33 @@
     },
     {
       "n": 15,
+      "id": "front-derailleur",
+      "section": "drive",
+      "title": "Front derailleur",
+      "side": "Drive side",
+      "prompt": "Mech in the outline, chain on the dashed line",
+      "instruction": "Close up on the front derailleur from the drive side, level with the big chainring.",
+      "check": "Mech branding readable and cage in focus. On electronic groupsets, show the battery.",
+      "required": false,
+      "skip_reasons": [
+        "Not fitted (1x)",
+        "Other"
+      ],
+      "overlay": "overlays/15-front-derailleur.svg",
+      "example": null,
+      "map_pin": {
+        "target": [
+          432,
+          556
+        ],
+        "label": [
+          276,
+          434
+        ]
+      }
+    },
+    {
+      "n": 16,
       "id": "cockpit",
       "section": "contact",
       "title": "Cockpit",
@@ -336,8 +377,9 @@
       "prompt": "Bars across the middle, stem straight down",
       "instruction": "Stand over the top tube and shoot straight down at the bars and stem.",
       "check": "Both hoods and bar tape visible; bars straight.",
-      "overlay": "overlays/15-cockpit.png",
-      "overlay_png": "overlays/png/15-cockpit.png",
+      "required": false,
+      "skip_reasons": null,
+      "overlay": "overlays/16-cockpit.png",
       "example": null,
       "map_pin": {
         "target": [
@@ -351,7 +393,7 @@
       }
     },
     {
-      "n": 16,
+      "n": 17,
       "id": "saddle",
       "section": "contact",
       "title": "Saddle & seatpost",
@@ -359,8 +401,9 @@
       "prompt": "Saddle on the diagonal, post down the middle",
       "instruction": "Shoot the saddle from the side and slightly above.",
       "check": "Show the saddle cover and any tears or scuffs.",
-      "overlay": "overlays/16-saddle.png",
-      "overlay_png": "overlays/png/16-saddle.png",
+      "required": false,
+      "skip_reasons": null,
+      "overlay": "overlays/17-saddle.png",
       "example": null,
       "map_pin": {
         "target": [
@@ -374,7 +417,7 @@
       }
     },
     {
-      "n": 17,
+      "n": 18,
       "id": "front-brake",
       "section": "brakes",
       "title": "Front disc brake",
@@ -382,8 +425,9 @@
       "prompt": "Rotor in the circle, fork from the left",
       "instruction": "Go to the non-drive side and shoot straight at the front rotor.",
       "check": "Rotor surface and caliper in focus.",
-      "overlay": "overlays/17-front-brake.png",
-      "overlay_png": "overlays/png/17-front-brake.png",
+      "required": false,
+      "skip_reasons": null,
+      "overlay": "overlays/18-front-brake.png",
       "example": null,
       "map_pin": {
         "target": [
@@ -397,7 +441,7 @@
       }
     },
     {
-      "n": 18,
+      "n": 19,
       "id": "rear-brake",
       "section": "brakes",
       "title": "Rear disc brake",
@@ -405,8 +449,9 @@
       "prompt": "Rotor in the circle, stays below",
       "instruction": "Non-drive side, shoot straight at the rear rotor and caliper.",
       "check": "Rotor surface and caliper in focus.",
-      "overlay": "overlays/18-rear-brake.svg",
-      "overlay_png": "overlays/png/18-rear-brake.png",
+      "required": false,
+      "skip_reasons": null,
+      "overlay": "overlays/19-rear-brake.svg",
       "example": null,
       "map_pin": {
         "target": [

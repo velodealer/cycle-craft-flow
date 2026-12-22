@@ -176,7 +176,7 @@ export default function BikePhotosPage() {
     if (!bike || !ready) return;
     setBusy(true);
     try {
-      const urls = orderedCaptured(rows).map((r) => publicPhotoUrl(r)).filter(Boolean) as string[];
+      const urls = orderedCaptured(rows, guide?.shots).map((r) => publicPhotoUrl(r)).filter(Boolean) as string[];
       const { error } = await supabase.from('bikes').update({ listing_photos: urls } as any).eq('id', bike.id);
       if (error) throw error;
       if (bike.status === 'photos') {
@@ -216,8 +216,8 @@ export default function BikePhotosPage() {
           </CollapsibleTrigger>
           <CollapsibleContent>
             <CardContent className="space-y-3 pt-0 text-sm text-muted-foreground">
-              <p>Take 18 square photos in order. Line the bike up with the white outline on screen; dashed lines are rough guides, and the amber corners mark what must be sharp and readable.</p>
-              <p>Shots 1–3 are required. Shots 17 and 18 are taken from the non-drive (left) side; everything else is drive side or from above.</p>
+              <p>Take {guide.shots.length} square photos in order. Line the bike up with the white outline on screen; dashed lines are rough guides, and the amber corners mark what must be sharp and readable.</p>
+              <p>Shots 1–3 are required. Shots {guide.shots.filter((s) => /non-drive/i.test(s.side)).map((s) => s.n).join(' and ')} are taken from the non-drive (left) side; everything else is drive side or from above.</p>
               <ul className="grid gap-1 sm:grid-cols-2">
                 {guide.sections.map((s) => <li key={s.id}><span className="font-medium text-foreground">{s.title}</span> — {s.hint}</li>)}
               </ul>

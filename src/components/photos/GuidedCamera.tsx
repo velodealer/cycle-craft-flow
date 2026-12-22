@@ -4,9 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { assetUrl, cropFileToSquare, cropToSquareJpeg, type GuideShot } from '@/lib/photoGuide';
-import { isSkippable } from '@/lib/photoGuideRules';
-
-const SKIP_REASONS = ['Not fitted', 'Not applicable', 'Other'];
+import { isSkippable, skipReasonsFor } from '@/lib/photoGuideRules';
 
 interface Props {
   shots: GuideShot[];
@@ -99,7 +97,7 @@ export default function GuidedCamera({ shots, index: startIndex, lastThumb, onUs
       <div className="flex flex-1 flex-col justify-end gap-2 px-4 pb-3 pt-[max(env(safe-area-inset-top),12px)]">
         <div className="flex items-center gap-2 text-sm">
           <button aria-label="Close camera" onClick={onClose} className="rounded-full p-2 hover:bg-[hsl(var(--camera-muted))]"><X className="h-5 w-5" /></button>
-          <span className="font-medium tabular-nums">{shot.n} / {shots.length}</span>
+          <span className="font-medium tabular-nums">{index + 1} / {shots.length}</span>
           <span className={`rounded-full px-2 py-0.5 text-xs ${nonDrive ? 'bg-[hsl(var(--camera-accent))] text-[hsl(var(--camera-bg))]' : 'bg-[hsl(var(--camera-muted))]'}`}>{shot.side}</span>
           <span className="truncate opacity-80">{shot.title}</span>
           {torch !== null && !review && (
@@ -164,7 +162,7 @@ export default function GuidedCamera({ shots, index: startIndex, lastThumb, onUs
         <DialogContent className="z-[110]">
           <DialogHeader><DialogTitle>Skip {shot.title}?</DialogTitle></DialogHeader>
           <div className="grid gap-2">
-            {SKIP_REASONS.map((r) => (
+            {skipReasonsFor(shot).map((r) => (
               <Button key={r} variant="outline" onClick={() => { setSkipOpen(false); onSkip(shot, r); advance(shot.id); }}>{r}</Button>
             ))}
           </div>
