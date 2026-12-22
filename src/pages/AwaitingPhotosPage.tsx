@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useWalkthrough } from '@/hooks/useWalkthrough';
 import { Link } from 'react-router-dom';
 import { Camera, Loader2 } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
@@ -11,6 +12,7 @@ import { isMiscRow, loadPhotoGuide } from '@/lib/photoGuide';
 
 
 export default function AwaitingPhotosPage() {
+  const { mark } = useWalkthrough();
   const [bikes, setBikes] = useState<any[] | null>(null);
   const [done, setDone] = useState<Record<string, number>>({});
   // Number of guided steps comes from the photo guide, so adding a step never needs a code change.
@@ -62,7 +64,7 @@ export default function AwaitingPhotosPage() {
               <span className="text-xs tabular-nums text-muted-foreground">{n}{total ? `/${total}` : ''}</span>
             </div>
           </Link>
-          <Button asChild size="sm">
+          <Button asChild size="sm" data-tour={mark(b.id, 'take-photos')}>
             <Link to={`/bikes/${b.id}/photos`}><Camera className="mr-1.5 h-4 w-4" />{n ? 'Continue' : 'Take photos'}</Link>
           </Button>
         </CardContent>

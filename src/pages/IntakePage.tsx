@@ -3,6 +3,8 @@ import PrintLabelsButton from '@/components/bike/PrintLabelsButton';
 import { useLabelSelection } from '@/hooks/useLabelSelection';
 import { useEffect, useState } from 'react';
 import IntakeForm from '@/components/intake/IntakeForm';
+import DemoBadge from '@/components/DemoBadge';
+import { useWalkthrough } from '@/hooks/useWalkthrough';
 import { Button } from '@/components/ui/button';
 import { PageHeader, Panel, FieldLabel, EmptyState } from '@/components/velo/PageShell';
 import { StageFlap } from '@/components/velo/StageFlap';
@@ -33,6 +35,7 @@ export default function IntakePage() {
   const [loading, setLoading] = useState(true);
   const [pending, setPending] = useState<PendingBike[]>([]);
   const labelSel = useLabelSelection(pending.map((b) => b.id));
+  const { mark } = useWalkthrough();
 
   const load = async () => {
     setLoading(true);
@@ -83,6 +86,7 @@ export default function IntakePage() {
             {pending.map((bike) => (
               <div
                 key={bike.id}
+                data-tour={mark(bike.id, 'part-exchange-row')}
                 className="grid gap-4 border-b border-border p-4 last:border-b-0 lg:grid-cols-[minmax(0,1fr)_minmax(250px,340px)_auto] lg:items-center"
               >
                 <div className="flex min-w-0 flex-1 gap-3">
@@ -106,6 +110,7 @@ export default function IntakePage() {
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
                       <StageFlap stage={bike.status} />
+                      <DemoBadge bikeId={bike.id} />
                       <Badge variant="outline">
                         {bike.source === 'owned' ? 'Owned' : 'Consignment'}
                       </Badge>
@@ -136,6 +141,7 @@ export default function IntakePage() {
                 </div>
                   <Button
                     size="bench"
+                    data-tour={mark(bike.id, 'process-intake')}
                     onClick={() => setProcessBikeId(bike.id)}
                     className="w-full whitespace-nowrap lg:w-auto"
                   >

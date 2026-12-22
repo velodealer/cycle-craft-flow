@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
+import { useWalkthrough } from '@/hooks/useWalkthrough';
+import { DEMO_SAMPLE } from '@/lib/walkthroughContent';
 import { functionErrorMessage } from '@/services/inspectabike';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from '@/hooks/use-toast';
@@ -56,6 +58,7 @@ export default function InspectionFaults({ bikeId, onUpdate, bikeStatus }: Props
   const [editing, setEditing] = useState<any | 'new' | null>(null);
   const [form, setForm] = useState(EMPTY_FORM);
   const [saving, setSaving] = useState(false);
+  const { mark, isDemo } = useWalkthrough();
 
   const openForm = (fault?: any) => {
     setForm(fault ? {
@@ -174,7 +177,7 @@ export default function InspectionFaults({ bikeId, onUpdate, bikeStatus }: Props
           Inspection faults
           <Badge variant="secondary" className="ml-auto">{faults.length}</Badge>
           {canAdd && (
-            <Button size="sm" variant="outline" onClick={() => openForm()}>
+            <Button size="sm" variant="outline" data-tour={mark(bikeId, 'add-issue')} onClick={() => openForm()}>
               <Plus className="h-4 w-4 mr-1" />Add issue
             </Button>
           )}
@@ -236,7 +239,7 @@ export default function InspectionFaults({ bikeId, onUpdate, bikeStatus }: Props
                   onChange={(e) => setNotes((n) => ({ ...n, [f.id]: e.target.value }))}
                 />
                 <div className="flex gap-2">
-                  <Button size="sm" disabled={busy === f.id} onClick={() => decide(f, 'approved')}>
+                  <Button size="sm" disabled={busy === f.id} data-tour={mark(bikeId, 'approve-fault')} onClick={() => decide(f, 'approved')}>
                     <Check className="h-4 w-4 mr-1" />Approve
                   </Button>
                   <Button size="sm" variant="outline" disabled={busy === f.id} onClick={() => decide(f, 'declined')}>
@@ -268,6 +271,13 @@ export default function InspectionFaults({ bikeId, onUpdate, bikeStatus }: Props
             <DialogDescription>{financialsHidden ? 'Describe what needs repairing. A manager approves or declines it.' : 'Describe what needs repairing and what it will cost. A manager approves or declines it.'}</DialogDescription>
           </DialogHeader>
           <div className="space-y-3">
+            {editing === 'new' && isDemo(bikeId) && (
+              <Button type="button" variant="outline" size="sm" data-tour={form.title.trim() ? undefined : 'use-sample-issue'}
+                onClick={() => setForm({ title: DEMO_SAMPLE.fault.title, component: DEMO_SAMPLE.fault.component, description: DEMO_SAMPLE.fault.description,
+                  parts_cost: financialsHidden ? '' : String(DEMO_SAMPLE.fault.parts_cost), labour_cost: financialsHidden ? '' : String(DEMO_SAMPLE.fault.labour_cost) })}>
+                Use sample issue
+              </Button>
+            )}
             <div className="space-y-1">
               <Label htmlFor="fault-title">Issue</Label>
               <Input id="fault-title" maxLength={200} placeholder="e.g. Worn chain" value={form.title} onChange={(e) => setForm((s) => ({ ...s, title: e.target.value }))} />
@@ -293,7 +303,7 @@ export default function InspectionFaults({ bikeId, onUpdate, bikeStatus }: Props
           </div>
           <DialogFooter>
             <Button variant="outline" disabled={saving} onClick={() => setEditing(null)}>Cancel</Button>
-            <Button disabled={saving} onClick={saveForm}>{editing === 'new' ? 'Add issue' : 'Save'}</Button>
+            <Button disabled={saving} data-tour={form.title.trim() ? mark(bikeId, 'save-issue') : undefined} onClick={saveForm}>{editing === 'new' ? 'Add issue' : 'Save'}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

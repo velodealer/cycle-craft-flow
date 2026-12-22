@@ -14,6 +14,10 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import PhotoUpload from '@/components/PhotoUpload';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from '@/hooks/use-toast';
+import { useWalkthrough } from '@/hooks/useWalkthrough';
+import { DEMO_SAMPLE } from '@/lib/walkthroughContent';
+import { samplePhoto, type SampleKind } from '@/lib/samplePhotos';
+import { uploadPhoto } from '@/utils/photoUpload';
 import { useAuth } from '@/hooks/useAuth';
 import { QrCode, ArrowRight, Search } from 'lucide-react';
 import { downloadBikeLabelsPdf } from '@/lib/bikeLabelPdf';
@@ -73,6 +77,31 @@ export default function IntakeForm({ onSuccess, onCancel, preselectedBikeId, emb
   });
 
   const { profile } = useAuth();
+  const walkthrough = useWalkthrough();
+  const [sampling, setSampling] = useState(false);
+
+  // Walkthrough only: a sample frame number, accessories and photos for the demo bike.
+  const useSampleDetails = async () => {
+    if (!selectedBike) return;
+    setSampling(true);
+    try {
+      form.setValue('frame_number', DEMO_SAMPLE.frameNumber, { shouldDirty: true, shouldValidate: true });
+      form.setValue('accessories_included', DEMO_SAMPLE.accessories, { shouldDirty: true });
+      const put = async (kind: SampleKind, folder: string) => {
+        const { file } = await samplePhoto(kind, DEMO_SAMPLE.frameNumber);
+        const url = await uploadPhoto(file, 'bike-photos', `${folder}-${selectedBike.id}`);
+        if (!url) throw new Error('A sample photo could not be saved');
+        return url;
+      };
+      if (photos.length === 0) setPhotos([await put('side', 'intake')]);
+      if (serialPhotos.length === 0) setSerialPhotos([await put('serial', 'serial')]);
+      if (registerPhotos.length === 0) setRegisterPhotos([await put('register', 'register-check')]);
+    } catch (e) {
+      toast({ title: 'Could not add the sample details', description: (e as Error).message, variant: 'destructive' });
+    } finally {
+      setSampling(false);
+    }
+  };
 
   const form = useForm<z.infer<typeof intakeSchema>>({
     resolver: zodResolver(intakeSchema),
@@ -433,6 +462,15 @@ export default function IntakeForm({ onSuccess, onCancel, preselectedBikeId, emb
 
       <Form {...form}>
         <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+          {selectedBike && walkthrough.isDemo(selectedBike.id) && (
+            <div className="flex flex-col gap-2 rounded-md border border-primary bg-secondary p-3 text-sm sm:flex-row sm:items-center sm:justify-between">
+              <span><span className="font-semibold">Demo bike.</span> Fill in a sample frame number, accessories and photos in one press.</span>
+              <Button type="button" variant="outline" disabled={sampling} onClick={useSampleDetails}
+                data-tour={isChecklistComplete ? undefined : 'use-sample-intake'}>
+                {sampling ? 'Adding…' : 'Use sample details'}
+              </Button>
+            </div>
+          )}
           {/* Frame Number */}
           <Card>
             <CardHeader>
@@ -627,6 +665,7 @@ export default function IntakeForm({ onSuccess, onCancel, preselectedBikeId, emb
             <Button 
               type="submit" 
               disabled={submitting || !isChecklistComplete}
+              data-tour={selectedBike && isChecklistComplete ? walkthrough.mark(selectedBike.id, 'complete-intake') : undefined}
             >
               {submitting ? 'Processing...' : 'Complete Intake'}
             </Button>

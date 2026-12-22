@@ -16,6 +16,8 @@ import BreakBikeDialog from './BreakBikeDialog';
 import DeleteBikeDialog from './DeleteBikeDialog';
 import AdvanceStageDialog from './AdvanceStageDialog';
 import RecordSaleDialog from './RecordSaleDialog';
+import DemoBikePanel from '@/components/walkthrough/DemoBikePanel';
+import DemoBadge from '@/components/DemoBadge';
 import { useSearchParams, Link } from 'react-router-dom';
 import CleaningTask from './CleaningTask';
 import InspectionTask from './InspectionTask';
@@ -393,6 +395,7 @@ export default function BikeDetailView({
             </h1>
             <div className="flex flex-wrap items-center gap-2">
               <span className="id-text">{bikeRef(bike as any)}</span>
+              <DemoBadge show={bike.is_demo === true} />
               {!inspectionMode && (
                 <Button
                   variant="ghost"
@@ -493,6 +496,10 @@ export default function BikeDetailView({
         )}
       </div>
 
+      {bike.is_demo && !isMechanic && (
+        <DemoBikePanel bike={bike} components={bikeComponents} sold={bike.sale_price != null} onRecordSale={() => setForceSaleDialog(true)} />
+      )}
+
       {!inspectionMode && (
         <>
           {isAdmin && <AdminStatusSelect bike={bike} onUpdate={onUpdate} />}
@@ -570,7 +577,7 @@ export default function BikeDetailView({
                 <div className="mt-1 flex flex-wrap items-center gap-2">
                   {getSourceBadge(bike.source)}
                   {bike.acquired_via === 'part_exchange' && (
-                    <Badge variant="outline">Taken in part exchange</Badge>
+                    <Badge variant="outline" data-tour={bike.is_demo ? 'part-exchange-badge' : undefined}>Taken in part exchange</Badge>
                   )}
                 </div>
               </div>
@@ -640,10 +647,10 @@ export default function BikeDetailView({
               </CardContent>
             </Card>
           )}
-          {!isMechanic && !inspectionMode && <ShopifyListingCard bikeId={bike.id} />}
-          {!isMechanic && !inspectionMode && <SquarespaceListingCard bikeId={bike.id} />}
+          {!isMechanic && !inspectionMode && !bike.is_demo && <ShopifyListingCard bikeId={bike.id} />}
+          {!isMechanic && !inspectionMode && !bike.is_demo && <SquarespaceListingCard bikeId={bike.id} />}
 
-          {!isMechanic && !inspectionMode && <EbayListingCard bikeId={bike.id} refreshKey={`${bike.updated_at ?? ''}|${JSON.stringify(bike.listing_photos ?? [])}|${bike.make ?? ''}|${bike.model ?? ''}|${bike.year ?? ''}|${bike.asking_price ?? ''}`} />}
+          {!isMechanic && !inspectionMode && !bike.is_demo && <EbayListingCard bikeId={bike.id} refreshKey={`${bike.updated_at ?? ''}|${JSON.stringify(bike.listing_photos ?? [])}|${bike.make ?? ''}|${bike.model ?? ''}|${bike.year ?? ''}|${bike.asking_price ?? ''}`} />}
 
 
           {bike.source === 'investor' && canSeeCosts && !inspectionMode && (
@@ -907,7 +914,7 @@ export default function BikeDetailView({
             </Card>
           )}
 
-          {!inspectionMode && (
+          {!inspectionMode && !bike.is_demo && (
             <Card>
               <CardHeader>
                 <CardTitle className="flex items-center gap-2 text-base">
@@ -948,7 +955,7 @@ export default function BikeDetailView({
           isOpen={true}
           onClose={() => { setDialogDirection(null); setForceSaleDialog(false); }}
           bike={bike}
-          prefill={forceSaleDialog ? salePrefill : undefined}
+          prefill={forceSaleDialog && !bike.is_demo ? salePrefill : undefined}
           initialCustomerId={buildCustomerId}
           onSuccess={() => {
             supabase.from('sale_drafts').select('payload, updated_at').eq('bike_id', bike.id).maybeSingle()

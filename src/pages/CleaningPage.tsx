@@ -1,4 +1,6 @@
 import { Checkbox } from '@/components/ui/checkbox';
+import { useWalkthrough } from '@/hooks/useWalkthrough';
+import DemoBadge from '@/components/DemoBadge';
 import PrintLabelsButton from '@/components/bike/PrintLabelsButton';
 import { useLabelSelection } from '@/hooks/useLabelSelection';
 import { useState, useEffect } from 'react';
@@ -36,6 +38,7 @@ export default function CleaningPage() {
   const [loading, setLoading] = useState(true);
   const [selectedBike, setSelectedBike] = useState<any>(null);
   const labelSel = useLabelSelection(bikes.map((b) => b.id));
+  const { mark } = useWalkthrough();
 
   const loadCleaningBikes = async () => {
     try {
@@ -126,12 +129,13 @@ export default function CleaningPage() {
                     <Checkbox
                       className="mt-1"
                       checked={labelSel.selected.has(bike.id)}
+                      data-tour={labelSel.selected.has(bike.id) ? undefined : mark(bike.id, 'label-tick')}
                       onCheckedChange={() => labelSel.toggle(bike.id)}
                     />
                     <button type="button" className="shrink-0" onClick={() => navigate(`/bikes/${bike.id}`)}><BikeThumbnail photos={bike.photos} listingPhotos={(bike as any).listing_photos} alt={`${bike.make} ${bike.model}`} className="h-20 w-20" /></button>
                     <div className="min-w-0 flex-1 space-y-2">
                       <button type="button" className="block text-left font-semibold leading-tight break-words hover:underline" onClick={() => navigate(`/bikes/${bike.id}`)}>
-                        {bike.make} {bike.model}
+                        {bike.make} {bike.model} <DemoBadge bikeId={bike.id} />
                         {bike.year ? <span className="text-muted-foreground"> · {bike.year}</span> : null}
                       </button>
                       <StageFlap stage="cleaning" />
@@ -148,7 +152,7 @@ export default function CleaningPage() {
                     />
                   </div>
                   <ListCardActions>
-                    <Button variant="outline" size="bench" className="w-full" onClick={() => handleView(bike)}>
+                    <Button variant="outline" size="bench" className="w-full" data-tour={mark(bike.id, 'view-clean')} onClick={() => handleView(bike)}>
                       <Eye className="h-4 w-4 mr-2" />
                       View & Clean
                     </Button>
@@ -186,6 +190,7 @@ export default function CleaningPage() {
                       <TableCell>
                         <Checkbox
                           checked={labelSel.selected.has(bike.id)}
+                          data-tour={labelSel.selected.has(bike.id) ? undefined : mark(bike.id, 'label-tick')}
                           onCheckedChange={() => labelSel.toggle(bike.id)}
                         />
                       </TableCell>
@@ -212,7 +217,7 @@ export default function CleaningPage() {
                         />
                       </TableCell>
                       <TableCell>
-                        <Button variant="outline" size="sm" onClick={() => handleView(bike)}>
+                        <Button variant="outline" size="sm" data-tour={mark(bike.id, 'view-clean')} onClick={() => handleView(bike)}>
                           <Eye className="h-4 w-4 mr-2" />
                           View & Clean
                         </Button>

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useWalkthrough } from '@/hooks/useWalkthrough';
 import { useStorageBays } from '@/hooks/useStorageBays';
 import { supabase } from '@/integrations/supabase/client';
 import { functionErrorMessage } from '@/services/inspectabike';
@@ -55,6 +56,7 @@ const formatDate = (value: string | null) =>
   value ? new Date(value).toLocaleDateString('en-GB', { day: '2-digit', month: 'short' }) : '—';
 
 export default function JobsPage() {
+  const { mark } = useWalkthrough();
   const { profile, hasRole, roles } = useAuth();
   const financialsHidden = hidesFinancials(roles);
   const [jobs, setJobs] = useState<JobRow[]>([]);
@@ -418,13 +420,13 @@ export default function JobsPage() {
                   <Button size="bench" variant="ghost" disabled={busyId === job.id} onClick={() => { setDeferJob(job); setDeferReason(''); }}>Defer</Button>
                 ))}
                 {!isDone(job.status) && !job.started_at && (
-                  <Button size="bench" variant="outline" disabled={busyId === job.id}
+                  <Button size="bench" variant="outline" disabled={busyId === job.id} data-tour={mark(job.bike_id, 'job-start')}
                     onClick={() => update(job, { status: 'in_progress', started_at: new Date().toISOString() })}>
                     Start
                   </Button>
                 )}
                 {!isDone(job.status) && (
-                  <Button size="bench" disabled={busyId === job.id} className={job.started_at ? 'col-span-2' : ''}
+                  <Button size="bench" disabled={busyId === job.id} className={job.started_at ? 'col-span-2' : ''} data-tour={job.started_at ? mark(job.bike_id, 'job-done') : undefined}
                     onClick={() => update(job, { status: 'complete', completed_at: new Date().toISOString() })}>
                     Done
                   </Button>

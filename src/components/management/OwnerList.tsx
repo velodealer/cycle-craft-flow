@@ -41,7 +41,7 @@ export default function OwnerList({ onEdit, onAdd }: OwnerListProps) {
     queryFn: async () => {
       const [contacts, bikes] = await Promise.all([
         fetchAllRows<Owner>((f, t) => supabase.from('external_owners')
-          .select('id, name, email, phone, preferred_contact, address, created_at')
+          .select('id, name, email, phone, preferred_contact, address, created_at').eq('is_demo', false)
           .order('created_at', { ascending: false }).range(f, t)),
         fetchAllRows<{ external_owner_id: string | null; source: string }>((f, t) => supabase.from('bikes')
           .select('external_owner_id, source').eq('source', 'customer_consignment')

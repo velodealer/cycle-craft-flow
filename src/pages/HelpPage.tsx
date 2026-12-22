@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import WalkthroughHelp from '@/components/walkthrough/WalkthroughHelp';
 import { Link } from 'react-router-dom';
 import { PageHeader } from '@/components/velo/PageShell';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
@@ -23,6 +24,7 @@ export default function HelpPage() {
   return (
     <div className="space-y-6">
       <PageHeader title="Help" description="Short guides for each part of VeloDealer." />
+      <WalkthroughHelp />
       <Input placeholder="Search guides" value={q} onChange={(e) => setQ(e.target.value)} />
       <Accordion type="multiple" className="rounded-md border border-border bg-card">
         {shown.map((g) => (

@@ -1,6 +1,4 @@
-import { useEffect, useState } from 'react';
 import { useAuth } from '@/hooks/useAuth';
-import { supabase } from '@/integrations/supabase/client';
 import { Navigate, useLocation } from 'react-router-dom';
 import { SidebarProvider, SidebarTrigger } from '@/components/ui/sidebar';
 import { AppSidebar } from '@/components/AppSidebar';
@@ -10,6 +8,9 @@ import { LogOut } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import Footer from './Footer';
 import { VeloDealerLogo } from '@/components/brand/VeloDealerLogo';
+import { useWalkthrough } from '@/hooks/useWalkthrough';
+import { needsWelcome } from '@/lib/walkthroughRules';
+import WalkthroughBanner from '@/components/walkthrough/WalkthroughBanner';
 
 interface LayoutProps {
   children: React.ReactNode;
@@ -19,17 +20,13 @@ export default function Layout({ children }: LayoutProps) {
   const { user, profile, signOut, loading, businessStatus, isSuperAdmin, hasRole } = useAuth();
   const { toast } = useToast();
   const location = useLocation();
-  const [onboarded, setOnboarded] = useState<boolean | null>(null);
+  const walkthrough = useWalkthrough();
 
-  useEffect(() => {
-    if (!profile?.business_id || isSuperAdmin) { setOnboarded(true); return; }
-    supabase.from('app_settings').select('value').eq('key', `onboarding:${profile.business_id}`).maybeSingle()
-      .then(({ data }) => setOnboarded(!!(data?.value as { completed?: boolean } | null)?.completed));
-  }, [profile?.business_id, isSuperAdmin]);
-
+  // A new dealership's creator starts on the welcome screen. Once they have pressed Start
+  // they can use the app freely; the banner below keeps the walkthrough in reach.
   if (
-    !loading && user && profile && businessStatus === 'active' && onboarded === false &&
-    hasRole('admin', 'owner') && !location.pathname.startsWith('/investor')
+    !loading && user && profile && businessStatus === 'active' && !isSuperAdmin && !walkthrough.loading &&
+    needsWelcome(walkthrough.facts) && !location.pathname.startsWith('/investor')
   ) {
     return <Navigate to="/onboarding" replace />;
   }
@@ -118,6 +115,7 @@ export default function Layout({ children }: LayoutProps) {
               <SearchBar />
             </div>
           </header>
+          <WalkthroughBanner />
 
           {/* Main Content */}
           <main className="flex-1 min-w-0 p-4 md:p-6 overflow-x-hidden overflow-y-auto">

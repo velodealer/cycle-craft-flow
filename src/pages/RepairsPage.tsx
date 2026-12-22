@@ -1,4 +1,5 @@
 import { purchaseVat } from '@/lib/purchaseVat';
+import { useWalkthrough } from '@/hooks/useWalkthrough';
 import { functionErrorMessage } from '@/services/inspectabike';
 import { useVatRegistered } from '@/hooks/useVatRegistered';
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -44,6 +45,7 @@ export default function RepairsPage() {
   const [loading, setLoading] = useState(true);
   const [faults, setFaults] = useState<any[]>([]);
   const [bikes, setBikes] = useState<Record<string, any>>({});
+  const { mark } = useWalkthrough();
   const [notes, setNotes] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState<string | null>(null);
 
@@ -252,7 +254,7 @@ export default function RepairsPage() {
                             onChange={(e) => setNotes((n) => ({ ...n, [f.id]: e.target.value }))}
                           />
                           <div className="flex gap-2">
-                            <Button size="sm" disabled={busy === f.id} onClick={() => decide(f, 'approved')}>
+                            <Button size="sm" disabled={busy === f.id} data-tour={mark(f.bike_id, 'approve-fault')} onClick={() => decide(f, 'approved')}>
                               <Check className="h-4 w-4 mr-1" />Approve
                             </Button>
                             <Button size="sm" variant="outline" disabled={busy === f.id} onClick={() => decide(f, 'declined')}>

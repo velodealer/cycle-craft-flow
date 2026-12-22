@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import DemoBadge from '@/components/DemoBadge';
 import { Link, useParams } from 'react-router-dom';
 import { ArrowLeft, Copy, Download, ExternalLink, Loader2, Mail, RefreshCw } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
@@ -26,7 +27,7 @@ export default function InvoiceDetailPage() {
     setDocError(null);
     const { data } = await supabase
       .from('invoices')
-      .select('id, invoice_number, quickbooks_invoice_id, bike_id, type, status, paid_at, deposit_received_at, deposit_amount, external_owners:external_customer_id(name, email)')
+      .select('id, is_demo, invoice_number, quickbooks_invoice_id, bike_id, type, status, paid_at, deposit_received_at, deposit_amount, external_owners:external_customer_id(name, email)')
       .eq('id', id!)
       .maybeSingle();
     setInv(data);
@@ -94,7 +95,7 @@ export default function InvoiceDetailPage() {
     <div className="mx-auto max-w-4xl space-y-4 p-4">
       <div className="flex flex-wrap items-center gap-2">
         <Button variant="ghost" size="sm" asChild><Link to="/invoices"><ArrowLeft className="mr-1 h-4 w-4" />Invoices</Link></Button>
-        <h1 className="text-lg font-semibold">Invoice {doc?.doc_number || inv.invoice_number}</h1>
+        <h1 className="text-lg font-semibold">Invoice {doc?.doc_number || inv.invoice_number} <DemoBadge show={(inv as any).is_demo === true} /></h1>
         <Button size="sm" variant="ghost" className="ml-auto" onClick={load} disabled={loading}>
           <RefreshCw className={`mr-1 h-4 w-4 ${loading ? 'animate-spin' : ''}`} />Refresh from QuickBooks
         </Button>

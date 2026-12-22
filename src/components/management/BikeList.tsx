@@ -9,6 +9,8 @@ import { useSaleDrafts } from '@/hooks/useSaleDrafts';
 import { useDebounce } from '@/hooks/useDebounce';
 import { Checkbox } from '@/components/ui/checkbox';
 import PrintLabelsButton from '@/components/bike/PrintLabelsButton';
+import { withoutDemo } from '@/lib/walkthroughRules';
+import DemoBadge from '@/components/DemoBadge';
 import { useLabelSelection } from '@/hooks/useLabelSelection';
 import { bikeRef } from '@/lib/bikeReference';
 import { useState, useEffect, useMemo } from 'react';
@@ -129,8 +131,8 @@ export default function BikeList({ onEdit, onAdd }: BikeListProps) {
       const data = await fetchAllRows<Bike>((from, to) => {
         let query = (supabase.from('bikes') as any)
           .select(financialsHidden
-            ? 'id, reference, make, model, year, status, source, asking_price, created_at, photos, listing_photos, storage_bay_id, frame_number, serial_number, size, purchase_date, consigned_on, sold_at, intake_date'
-            : 'id, reference, make, model, year, status, source, asking_price, purchase_price, purchase_cost, sale_price, created_at, photos, listing_photos, storage_bay_id, frame_number, serial_number, size, purchase_date, consigned_on, sold_at, purchase_price_from_components, component_parts_cost, collection_cost, delivery_cost, profit_share_pct, finance_scheme, purchase_vat_treatment, is_export, intake_date')
+            ? 'id, is_demo, reference, make, model, year, status, source, asking_price, created_at, photos, listing_photos, storage_bay_id, frame_number, serial_number, size, purchase_date, consigned_on, sold_at, intake_date'
+            : 'id, is_demo, reference, make, model, year, status, source, asking_price, purchase_price, purchase_cost, sale_price, created_at, photos, listing_photos, storage_bay_id, frame_number, serial_number, size, purchase_date, consigned_on, sold_at, purchase_price_from_components, component_parts_cost, collection_cost, delivery_cost, profit_share_pct, finance_scheme, purchase_vat_treatment, is_export, intake_date')
           .order('created_at', { ascending: false })
           .order('id');
         const filter = bikeStatusFilter(statusFilter);
@@ -226,7 +228,8 @@ export default function BikeList({ onEdit, onAdd }: BikeListProps) {
       && inRange(sellPrice(bike), sellMin, sellMax);
   });
 
-  const ownershipGroups = bikeOwnershipSummary(filteredBikes);
+  // The walkthrough's demo bikes are shown in the list but never counted in any total.
+  const ownershipGroups = bikeOwnershipSummary(withoutDemo(filteredBikes as any[]) as typeof filteredBikes);
   const ownershipSummary = [combinedBikeOwnershipSummary(ownershipGroups), ...ownershipGroups];
   const formatValue = (value: number) => new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP' }).format(value);
   const pageCount = Math.max(1, Math.ceil(filteredBikes.length / PAGE_SIZE));
@@ -268,7 +271,7 @@ export default function BikeList({ onEdit, onAdd }: BikeListProps) {
             </label>
             <PrintLabelsButton bikes={filteredBikes as any} selectedIds={labelSel.selected} />
           </div>
-          <Button onClick={onAdd} className="w-full sm:w-auto">
+          <Button onClick={onAdd} className="w-full sm:w-auto" data-tour="add-bike">
             <Plus className="h-4 w-4 mr-2" />
             Add Bike
           </Button>
@@ -425,6 +428,7 @@ export default function BikeList({ onEdit, onAdd }: BikeListProps) {
                       {bike.make} {bike.model}
                       {bike.year ? <span className="text-muted-foreground"> · {bike.year}</span> : null}
                      </a>
+                     <DemoBadge show={(bike as any).is_demo === true} />
                      <button
                        type="button"
                        aria-label={`Open ${bike.make} ${bike.model} in a new tab`}
@@ -502,6 +506,7 @@ export default function BikeList({ onEdit, onAdd }: BikeListProps) {
                           <a href={bikeHref(bike.id)} onClick={(e) => handleTitleClick(e, bike)} className="block text-left font-medium break-words hover:underline">
                             {bike.year ? `${bike.year} ` : ''}{bike.make} {bike.model}
                           </a>
+                          <DemoBadge show={(bike as any).is_demo === true} />
                           <button
                             type="button"
                             aria-label={`Open ${bike.make} ${bike.model} in a new tab`}
@@ -543,7 +548,7 @@ export default function BikeList({ onEdit, onAdd }: BikeListProps) {
                 <Checkbox checked={labelSel.selected.has(bike.id)} onCheckedChange={() => labelSel.toggle(bike.id)} />
                 <div className="flex min-w-0 gap-3">
                   <button type="button" className="shrink-0" onClick={() => onEdit(bike)}><BikeThumbnail photos={bike.photos} listingPhotos={(bike as any).listing_photos} alt={`${bike.make} ${bike.model}`} className="h-14 w-14" /></button>
-                  <div className="min-w-0"><div className="flex min-w-0 items-center gap-1"><a href={bikeHref(bike.id)} onClick={(e) => handleTitleClick(e, bike)} className="text-left font-semibold hover:underline">{bike.year ? `${bike.year} ` : ''}{bike.make} {bike.model}</a><button type="button" aria-label={`Open ${bike.make} ${bike.model} in a new tab`} title="Open in new tab" className="shrink-0 rounded p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground" onClick={() => openInNewTab(bike)}><ExternalLink className="h-3.5 w-3.5" /></button></div><div className="id-text">{bikeRef(bike as any)}</div>
+                  <div className="min-w-0"><div className="flex min-w-0 items-center gap-1"><a href={bikeHref(bike.id)} onClick={(e) => handleTitleClick(e, bike)} className="text-left font-semibold hover:underline">{bike.year ? `${bike.year} ` : ''}{bike.make} {bike.model}</a><DemoBadge show={(bike as any).is_demo === true} /><button type="button" aria-label={`Open ${bike.make} ${bike.model} in a new tab`} title="Open in new tab" className="shrink-0 rounded p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground" onClick={() => openInNewTab(bike)}><ExternalLink className="h-3.5 w-3.5" /></button></div><div className="id-text">{bikeRef(bike as any)}</div>
                     <p className="text-xs text-muted-foreground">{bikeTrackingAgeLabel(bike)}</p><div className="mt-1 flex flex-wrap gap-2">{getStatusBadge(bike.status)}{getSourceBadge(bike.source)}</div></div>
                 </div>
                 <div>{draftActions(bike)}<LocationSelect bikeId={bike.id} value={bike.storage_bay_id} onChange={(bayId) => handleLocationChange(bike.id, bayId)} size="sm" /></div>

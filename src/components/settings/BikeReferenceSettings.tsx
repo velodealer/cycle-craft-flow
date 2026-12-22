@@ -200,7 +200,7 @@ export default function BikeReferenceSettings() {
         </div>
 
         <div className="flex flex-wrap gap-2">
-          <Button onClick={save} disabled={busy || loading || regenerating}>
+          <Button data-tour="reference-prefix" onClick={save} disabled={busy || loading || regenerating}>
             <Save className="h-4 w-4 mr-2" />
             Save prefix
           </Button>

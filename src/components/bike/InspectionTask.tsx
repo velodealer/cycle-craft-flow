@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { useWalkthrough } from '@/hooks/useWalkthrough';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -33,6 +34,7 @@ const isValidUrl = (value: string) => {
 };
 
 export default function InspectionTask({ bike, onUpdate }: InspectionTaskProps) {
+  const { mark } = useWalkthrough();
   const { profile, hasRole } = useAuth();
   const [inspection, setInspection] = useState<any>(null);
   const [reportUrl, setReportUrl] = useState('');
@@ -411,7 +413,7 @@ export default function InspectionTask({ bike, onUpdate }: InspectionTaskProps) 
                 <Save className="h-4 w-4 mr-2" />
                 Save
               </Button>
-              <Button onClick={handleComplete} disabled={saving} className="flex-1">
+              <Button onClick={handleComplete} disabled={saving} className="flex-1" data-tour={mark(bike.id, 'complete-inspection')}>
                 <CheckCircle className="h-4 w-4 mr-2" />
                 Complete inspection
               </Button>

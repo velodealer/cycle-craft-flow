@@ -266,6 +266,7 @@ export default function CleaningTask({ bike, onUpdate, onComplete }: CleaningTas
             <Button
               variant="outline"
               onClick={() => updateCleaningJob(true)}
+              data-tour="came-clean"
               disabled={saving}
               className="w-full"
             >

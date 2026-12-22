@@ -34,6 +34,7 @@ export function useReportsData(range: Range) {
             supabase
               .from('bikes')
               .select('id, reference, make, model, status, is_export, intake_date, purchase_date, consigned_on, purchase_price, purchase_cost, purchase_price_from_components, component_parts_cost, collection_cost, delivery_cost, asking_price, sale_price, sold_at, size, colour, condition, bike_type, frame_material, is_electric, spec_values, source, acquired_via, finance_scheme, purchase_vat_treatment, storage_bay_id, investor_id, created_at, updated_at, photos, listing_photos')
+              .eq('is_demo', false)
               .limit(LIMIT),
             supabase
               .from('parts')
@@ -42,6 +43,7 @@ export function useReportsData(range: Range) {
             supabase
               .from('invoices')
               .select('id, invoice_number, type, status, is_export, gross, net, total, vat_rate, delivery_charge, part_exchange_value, issued_at, due_date, paid_at, bike_id, created_at')
+              .eq('is_demo', false)
               .limit(LIMIT),
             supabase
               .from('jobs')
@@ -68,6 +70,11 @@ export function useReportsData(range: Range) {
           bikesRes.error || partsRes.error || invoicesRes.error || jobsRes.error || eventsRes.error ||
           inspRes.error || faultsRes.error || baysRes.error || ebayRes.error || shopifyRes.error;
         if (err) throw err;
+        // Walkthrough demo bikes and invoices are excluded above; drop everything that hangs off them too.
+        const realBikeIds = new Set(((bikesRes.data || []) as any[]).map((b) => b.id));
+        for (const res of [partsRes, jobsRes, eventsRes, inspRes, faultsRes, ebayRes, shopifyRes] as any[]) {
+          res.data = ((res.data || []) as any[]).filter((row) => !row.bike_id || realBikeIds.has(row.bike_id));
+        }
         setData({
           bikes: bikesRes.data || [],
           parts: partsRes.data || [],

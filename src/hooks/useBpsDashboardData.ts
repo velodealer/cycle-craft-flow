@@ -53,12 +53,12 @@ export function useBpsDashboardData() {
       const since7 = daysAgo(7).toISOString();
 
       const [bikesRes, jobsRes, eventsRes, invoicesRes, faultsRes, submissionsRes] = await Promise.all([
-        supabase.from('bikes').select(financialsHidden ? 'id, status, sold_at, updated_at, intake_date, created_at' : 'id, status, sold_at, updated_at, sale_price, intake_date, created_at'),
+        supabase.from('bikes').select(financialsHidden ? 'id, status, sold_at, updated_at, intake_date, created_at' : 'id, status, sold_at, updated_at, sale_price, intake_date, created_at').eq('is_demo', false),
         supabase.from('jobs').select('id, type, status, bike_id, deferred'),
         supabase.from('fulfilment_events').select('stage, timestamp').gte('timestamp', since30),
         financialsHidden
           ? Promise.resolve({ data: [], error: null })
-          : supabase.from('invoices').select('type, gross, total, paid_at, status').eq('status', 'paid').gte('paid_at', monthStart),
+          : supabase.from('invoices').select('type, gross, total, paid_at, status').eq('status', 'paid').eq('is_demo', false).gte('paid_at', monthStart),
         supabase.from('inspection_faults').select('bike_id').eq('status', 'reported'),
         supabase.from('typeform_submissions').select('id', { count: 'exact', head: true }).in('status', ['new', 'reviewed']),
       ]);
@@ -73,6 +73,11 @@ export function useBpsDashboardData() {
 
       const firstError = bikesRes.error || jobsRes.error || eventsRes.error || invoicesRes.error || faultsRes.error || submissionsRes.error;
       if (firstError) throw firstError;
+      // Walkthrough demo bikes are left out above, so drop their jobs and faults from every count too.
+      const realBikeIds = new Set(((bikesRes.data || []) as any[]).map((b) => b.id));
+      const ofRealBike = (row: any) => !row.bike_id || realBikeIds.has(row.bike_id);
+      (jobsRes as any).data = ((jobsRes.data || []) as any[]).filter(ofRealBike);
+      (faultsRes as any).data = ((faultsRes.data || []) as any[]).filter(ofRealBike);
 
       const bikes = (bikesRes.data || []) as any[];
       const jobs = (jobsRes.data || []) as any[];

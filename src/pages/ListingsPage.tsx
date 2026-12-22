@@ -150,6 +150,8 @@ export default function ListingsPage() {
           .from('bikes')
           .select('id, reference, make, model, year, status, source, asking_price, photos, listing_photos, storage_bay_id, frame_number, serial_number, bike_type, size, colour, frame_material, condition, condition_notes, mpn, ' + SHOPIFY_MANUAL_FIELDS)
           .in('status', ['ready', 'listed'])
+          // Walkthrough demo bikes are never listed anywhere.
+          .eq('is_demo', false)
           .order('created_at', { ascending: false });
         if (error) throw error;
         const rows = ((bikeRows as unknown) as Bike[]) || [];

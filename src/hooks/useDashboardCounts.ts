@@ -25,12 +25,12 @@ export function useDashboardCounts() {
     let cancelled = false;
     (async () => {
       const [bikes, parts, jobs, invoices, ownerProfiles, externalOwners] = await Promise.all([
-        supabase.from('bikes').select('id', { count: 'exact', head: true }).in('status', ACTIVE_BIKE_STATUSES as any),
+        supabase.from('bikes').select('id', { count: 'exact', head: true }).in('status', ACTIVE_BIKE_STATUSES as any).eq('is_demo', false),
         supabase.from('parts').select('id', { count: 'exact', head: true }).eq('stock_status', 'in_stock').is('bike_id', null),
         supabase.from('jobs').select('id', { count: 'exact', head: true }).not('status', 'in', '(completed,cancelled)'),
-        supabase.from('invoices').select('id', { count: 'exact', head: true }).in('status', OUTSTANDING_INVOICE_STATUSES as any),
+        supabase.from('invoices').select('id', { count: 'exact', head: true }).in('status', OUTSTANDING_INVOICE_STATUSES as any).eq('is_demo', false),
         supabase.from('profiles').select('id', { count: 'exact', head: true }).eq('role', 'owner'),
-        supabase.from('external_owners').select('id', { count: 'exact', head: true }),
+        supabase.from('external_owners').select('id', { count: 'exact', head: true }).eq('is_demo', false),
       ]);
       if (cancelled) return;
       setCounts({

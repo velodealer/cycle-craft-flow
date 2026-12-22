@@ -1,4 +1,6 @@
 import { fetchAllRows } from '@/lib/fetchAll';
+import { withoutDemo } from '@/lib/walkthroughRules';
+import DemoBadge from '@/components/DemoBadge';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { FileText, Loader2, RefreshCw, Search } from 'lucide-react';
@@ -118,11 +120,15 @@ export default function InvoicesPage() {
     );
   }, [invoices, search]);
 
-  const totals = useMemo(() => ({
-    count: filtered.length,
-    gross: filtered.reduce((sum, inv) => sum + Number(inv.gross || 0), 0),
-    unsynced: filtered.filter((inv) => inv.sync_status !== 'synced').length,
-  }), [filtered]);
+  // The walkthrough's practice invoice is listed (labelled Demo) but never counted.
+  const totals = useMemo(() => {
+    const real = withoutDemo(filtered as any[]) as typeof filtered;
+    return {
+      count: real.length,
+      gross: real.reduce((sum, inv) => sum + Number(inv.gross || 0), 0),
+      unsynced: real.filter((inv) => inv.sync_status !== 'synced').length,
+    };
+  }, [filtered]);
 
   const handleSync = async (id: string) => {
     setSyncingId(id);
@@ -213,7 +219,7 @@ export default function InvoicesPage() {
                   <div key={inv.id} className="rounded-[4px] border border-border p-3">
                     <div className="flex items-start justify-between gap-2">
                       <div>
-                        <Link to={`/invoices/${inv.id}`} className="font-medium hover:underline">{inv.invoice_number}</Link>
+                        <Link to={`/invoices/${inv.id}`} className="font-medium hover:underline">{inv.invoice_number}</Link> <DemoBadge show={(inv as any).is_demo === true} />
                         <p className="text-sm text-muted-foreground">{inv.external_owners?.name ?? inv.customer_name ?? '—'}</p>
                       </div>
                       <SyncBadge status={inv.sync_status} />

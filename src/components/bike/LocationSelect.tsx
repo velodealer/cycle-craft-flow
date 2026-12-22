@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useWalkthrough } from '@/hooks/useWalkthrough';
 import { Check, Pencil, X } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
@@ -120,6 +121,7 @@ export default function LocationSelect({
     }
   };
 
+  const { mark } = useWalkthrough();
   const inputClass = cn(size === 'sm' ? 'h-8 text-xs' : '', className);
   const currentBay = bays.find((item) => item.id === current);
 
@@ -147,7 +149,7 @@ export default function LocationSelect({
     <div className={cn('grid min-w-0 grid-cols-[minmax(3.5rem,0.8fr)_minmax(3.5rem,0.8fr)] gap-1', className)} onClick={(e) => e.stopPropagation()}>
       <Input value={bay} disabled={saving} placeholder="Bay" aria-label="Bay" className={cn(inputClass, 'w-full uppercase')} onChange={(e) => setBay(e.target.value.replace(/[^A-Za-z]/g, '').toUpperCase())} onKeyDown={handleKeyDown} />
       <Input value={number} inputMode="numeric" disabled={saving} placeholder="No." aria-label="Bay number" className={cn(inputClass, 'w-full')} onChange={(e) => setNumber(e.target.value.replace(/[^0-9]/g, ''))} onKeyDown={handleKeyDown} />
-      <Button type="button" variant="outline" size={size === 'sm' ? 'sm' : 'default'} className={current ? '' : 'col-span-2'} disabled={saving} onClick={assign} aria-label="Assign location">
+      <Button type="button" variant="outline" size={size === 'sm' ? 'sm' : 'default'} className={current ? '' : 'col-span-2'} disabled={saving} onClick={assign} aria-label="Assign location" data-tour={mark(bikeId, 'assign-bay')}>
         <Check className="mr-1 h-4 w-4" /> Assign
       </Button>
       {current && (

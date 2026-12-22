@@ -53,6 +53,8 @@ interface ExternalOwner {
   address: string | null;
 }
 
+import { DEMO_SAMPLE } from '@/lib/walkthroughContent';
+
 const NEW_CUSTOMER = '__new__';
 
 const emptyPartExchange = (): PartExchangeEntry => ({
@@ -143,6 +145,7 @@ export default function RecordSaleDialog({ isOpen, onClose, bike, onSuccess, pre
     supabase
       .from('external_owners')
       .select('id, name, email, phone, address')
+      .eq('is_demo', false)
       .order('name')
       .then(({ data }) => { if (active) setCustomers(data ?? []); });
     const deliveryDefault = Promise.resolve(supabase
@@ -155,7 +158,13 @@ export default function RecordSaleDialog({ isOpen, onClose, bike, onSuccess, pre
         const value = typeof raw === 'number' || typeof raw === 'string' ? Number(raw) : NaN;
         return Number.isFinite(value) && value >= 0 ? String(value) : '75';
       }).catch(() => '75');
-    if (prefill) {
+    if (bike?.is_demo) {
+      // Walkthrough practice sale: a demo customer swapping a second demo bike for a £500 allowance.
+      setBookCourier(false);
+      setNewCustomer((c) => ({ ...c, name: DEMO_SAMPLE.customerName }));
+      setHasPartEx(true);
+      setPartExEntries([{ ...emptyPartExchange(), ...DEMO_SAMPLE.partExchange }]);
+    } else if (prefill) {
       deliveryDefault.then((value) => { if (active) setDeliveryCharge(value); });
       if (prefill.customerId) setCustomerId(prefill.customerId);
       setHasPartEx(true);
@@ -436,6 +445,14 @@ export default function RecordSaleDialog({ isOpen, onClose, bike, onSuccess, pre
         }
       }
 
+      // The demo bike's practice sale stops here: no email, no accounting, no courier.
+      if (bike.is_demo) {
+        toast.success(`Practice sale recorded — invoice ${invoice.invoice_number}`);
+        onSuccess();
+        onClose();
+        return;
+      }
+
       // Listings stay live until a deposit or payment is marked on the invoice.
 
 
@@ -548,6 +565,7 @@ export default function RecordSaleDialog({ isOpen, onClose, bike, onSuccess, pre
           <DialogTitle>Record sale</DialogTitle>
           <DialogDescription>
             Capture the sale details and raise the invoice for {bike?.make} {bike?.model}.
+            {bike?.is_demo && ' This is a practice sale on the demo bike: nothing is emailed, synced or booked.'}
           </DialogDescription>
         </DialogHeader>
 
@@ -930,7 +948,7 @@ export default function RecordSaleDialog({ isOpen, onClose, bike, onSuccess, pre
               </div>
             )}
             {(hasPartEx || incomingParts.length > 0) && (
-              <div className="flex justify-between">
+              <div className="flex justify-between" data-tour={bike?.is_demo ? 'px-allowance' : undefined}>
                 <span className="text-muted-foreground">Part exchange allowance</span>
                 <span>−£{totals.pxValue.toFixed(2)}</span>
               </div>
@@ -982,7 +1000,7 @@ export default function RecordSaleDialog({ isOpen, onClose, bike, onSuccess, pre
             {savingDraft && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
             Save as draft
           </Button>
-          <Button onClick={handleSubmit} disabled={submitting || savingDraft || loadingDraft || draftLoadFailed}>
+          <Button onClick={handleSubmit} disabled={submitting || savingDraft || loadingDraft || draftLoadFailed} data-tour={bike?.is_demo ? 'record-sale-submit' : undefined}>
             {submitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
             Record sale
           </Button>

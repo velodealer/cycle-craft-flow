@@ -13,6 +13,7 @@ import InspectABikeIntegration from '@/components/settings/InspectABikeIntegrati
 import EmailNotifications from '@/components/settings/EmailNotifications';
 import BikeReferenceSettings from '@/components/settings/BikeReferenceSettings';
 import DeliverySettings from '@/components/settings/DeliverySettings';
+import ShopAddressSettings from '@/components/settings/ShopAddressSettings';
 import VatSettings from '@/components/settings/VatSettings';
 import InvoiceBrandingSettings from '@/components/settings/InvoiceBrandingSettings';
 import ListingChannelSettings from '@/components/settings/ListingChannelSettings';
@@ -81,6 +82,7 @@ export default function SettingsPage() {
         </TabsContent>
 
         <TabsContent className="min-w-0 flex-1 space-y-4" value="system">
+          <ShopAddressSettings />
           <BikeReferenceSettings />
           <DeliverySettings />
           <VatSettings />

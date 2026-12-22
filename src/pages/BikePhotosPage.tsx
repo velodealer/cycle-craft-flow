@@ -1,4 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useWalkthrough } from '@/hooks/useWalkthrough';
+import { DEMO_SAMPLE } from '@/lib/walkthroughContent';
+import { samplePhoto, type SampleKind } from '@/lib/samplePhotos';
 import type React from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Camera, ChevronDown, ChevronLeft, Loader2, RotateCw, Upload, CheckCircle2, Plus, Trash2, ImagePlus } from 'lucide-react';
@@ -24,6 +27,7 @@ interface Pending { blob: Blob; width: number; height: number; url: string }
 const HOWTO_KEY = 'vd-photo-howto-seen';
 
 export default function BikePhotosPage() {
+  const { mark } = useWalkthrough();
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const [bike, setBike] = useState<any>(null);
@@ -45,7 +49,7 @@ export default function BikePhotosPage() {
   const load = useCallback(async () => {
     if (!id) return;
     const [{ data: b }, { data: r }, g] = await Promise.all([
-      supabase.from('bikes').select('id, business_id, reference, make, model, year, status, listing_photos').eq('id', id).maybeSingle(),
+      supabase.from('bikes').select('id, business_id, reference, make, model, year, status, listing_photos, is_demo').eq('id', id).maybeSingle(),
       supabase.from('bike_photos' as any).select('*').eq('bike_id', id),
       loadPhotoGuide(),
     ]);
@@ -207,6 +211,28 @@ export default function BikePhotosPage() {
     } catch (e: any) { toast({ title: 'Could not remove', description: e.message, variant: 'destructive' }); }
   };
 
+  // Walkthrough only: sample photos for the three required shots; the rest are skipped.
+  const [sampling, setSampling] = useState(false);
+  const useSamplePhotos = async () => {
+    if (!bike) return;
+    setSampling(true);
+    try {
+      const kinds: SampleKind[] = ['side', 'front', 'rear'];
+      const have = new Set(records.map((r) => r.shot_id));
+      for (const [i, shot] of shots.entries()) {
+        if (have.has(shot.id)) continue;
+        if (i < kinds.length) {
+          const sample = await samplePhoto(kinds[i], DEMO_SAMPLE.frameNumber);
+          capture(shot, sample.blob, sample.width, sample.height);
+        } else if (isSkippable(shot)) {
+          await skip(shot, 'Other');
+        }
+      }
+    } catch (e: any) {
+      toast({ title: 'Could not add the sample photos', description: e.message, variant: 'destructive' });
+    } finally { setSampling(false); }
+  };
+
   const continueToListing = async () => {
     if (!bike || !ready) return;
     setBusy(true);
@@ -221,8 +247,11 @@ export default function BikePhotosPage() {
         });
         if (e2) throw e2;
       }
-      void syncShopifyQuietly(bike.id, 'list');
-      void syncEbayQuietly(bike.id, 'list');
+      // The demo bike is never listed anywhere (the server refuses it as well).
+      if (!(bike as any).is_demo) {
+        void syncShopifyQuietly(bike.id, 'list');
+        void syncEbayQuietly(bike.id, 'list');
+      }
       toast({ title: 'Listing photos set', description: `${urls.length} photos, shot 1 as the main image.` });
       navigate(`/bikes/${bike.id}`);
     } catch (e: any) {
@@ -243,6 +272,13 @@ export default function BikePhotosPage() {
           <p className="text-sm text-muted-foreground">{bikeRef(bike)} · Photos · <span className="tabular-nums">{doneCount} of {shots.length}</span></p>
         </div>
       </div>
+
+      {(bike as any).is_demo && !ready && (
+        <div className="flex flex-col gap-2 rounded-md border border-primary bg-secondary p-3 text-sm sm:flex-row sm:items-center sm:justify-between">
+          <span><span className="font-semibold">Demo bike.</span> Add sample photos for the three required shots and skip the rest in one press.</span>
+          <Button variant="outline" disabled={sampling} onClick={useSamplePhotos} data-tour="use-sample-photos">{sampling ? 'Adding…' : 'Use sample photos'}</Button>
+        </div>
+      )}
 
       <Collapsible open={howtoOpen} onOpenChange={setHowtoOpen}>
         <Card>
@@ -393,7 +429,7 @@ export default function BikePhotosPage() {
       <div className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background/95 p-3 backdrop-blur">
         <div className="container mx-auto flex max-w-5xl gap-2">
           <Button className="flex-1" size="lg" onClick={start}>{doneCount > 0 ? 'Continue photos' : 'Start photos'}</Button>
-          <Button className="flex-1" size="lg" variant="outline" disabled={!ready || busy} onClick={continueToListing}>
+          <Button className="flex-1" size="lg" variant="outline" disabled={!ready || busy} onClick={continueToListing} data-tour={ready ? mark(bike.id, 'continue-to-listing') : undefined}>
             {bike.status === 'photos' ? 'Continue to listing' : 'Use as listing photos'}
           </Button>
         </div>

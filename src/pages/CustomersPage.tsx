@@ -33,7 +33,7 @@ export default function CustomersPage() {
     enabled: !!businessId,
     queryFn: async () => {
       const [owners, invoices, quotes, bikes] = await Promise.all([
-        fetchAllRows<any>((f, t) => supabase.from("external_owners").select("id, name, email, phone").order("name").range(f, t)),
+        fetchAllRows<any>((f, t) => supabase.from("external_owners").select("id, name, email, phone").eq("is_demo", false).order("name").range(f, t)),
         fetchAllRows<any>((f, t) => supabase.from("invoices").select("external_customer_id, gross, status, bike_id").not("external_customer_id", "is", null).range(f, t)),
         fetchAllRows<any>((f, t) => (supabase as any).from("quotes").select("customer_id, build_status").not("customer_id", "is", null).range(f, t)),
         fetchAllRows<any>((f, t) => supabase.from("bikes").select("external_owner_id, source").eq("source", "customer_consignment").not("external_owner_id", "is", null).range(f, t)),

@@ -335,8 +335,8 @@ export default function SubmissionsPage() {
           />
         </Panel>
       ) : (
-        <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-          {submissions.map((sub) => (
+        <div className="grid grid-cols-1 gap-4 xl:grid-cols-2" data-tour="submissions-list">
+          {submissions.map((sub, subIndex) => (
             <Card key={sub.id}>
               <CardContent className="p-4">
                 <div className="flex gap-4">
@@ -388,6 +388,7 @@ export default function SubmissionsPage() {
                           size="sm"
                           variant={sub.status === 'new' ? 'outline' : 'default'}
                           onClick={() => handleCreateBike(sub)}
+                          data-tour={subIndex === 0 ? 'submission-create-bike' : undefined}
                           disabled={busyId === sub.id || sub.status === 'new'}
                           title={sub.status === 'new' ? 'Mark reviewed first' : undefined}
                         >
@@ -400,6 +401,7 @@ export default function SubmissionsPage() {
                           size="sm"
                           variant="outline"
                           onClick={() => openPartEx(sub)}
+                          data-tour={subIndex === 0 ? 'submission-part-ex' : undefined}
                           disabled={busyId === sub.id || sub.status === 'new'}
                           title={sub.status === 'new' ? 'Mark reviewed first' : undefined}
                         >
@@ -411,6 +413,7 @@ export default function SubmissionsPage() {
                           variant="destructive"
                           size="sm"
                           onClick={() => openReject(sub)}
+                          data-tour={subIndex === 0 ? 'submission-reject' : undefined}
                           disabled={sub.status === 'new'}
                           title={sub.status === 'new' ? 'Mark reviewed first' : undefined}
                         >

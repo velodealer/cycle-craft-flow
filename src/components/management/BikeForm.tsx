@@ -34,6 +34,8 @@ import { useVatRegistered } from '@/hooks/useVatRegistered';
 import { useStorageBays } from '@/hooks/useStorageBays';
 import LocationSelect from '@/components/bike/LocationSelect';
 import BikeCatalogLookup from '@/components/management/BikeCatalogLookup';
+import { useWalkthrough } from '@/hooks/useWalkthrough';
+import { DEMO_SAMPLE } from '@/lib/walkthroughContent';
 import { Progress } from '@/components/ui/progress';
 import { BIKE_TYPES } from '@/lib/bikeSpec';
 import { FRAME_MATERIALS, readinessScore } from '@/lib/listingReadiness';
@@ -128,6 +130,9 @@ interface BikeFormProps {
 }
 
 export default function BikeForm({ bike, onSuccess, onCancel }: BikeFormProps) {
+  const walkthrough = useWalkthrough();
+  // Step 4 of the walkthrough: the bike being added is the demo bike.
+  const demo = !bike && walkthrough.state.active && walkthrough.state.stage === 'add_bike';
   const { vatRegistered } = useVatRegistered();
   const [photos, setPhotos] = useState<string[]>(bike?.photos || []);
   const [listingPhotos, setListingPhotos] = useState<string[]>(bike?.listing_photos || []);
@@ -149,6 +154,7 @@ export default function BikeForm({ bike, onSuccess, onCancel }: BikeFormProps) {
     const { data, error } = await supabase
       .from('external_owners')
       .select('id, name, email, phone, address')
+      .eq('is_demo', false)
       .order('name');
     if (!error && data) setOwners(data as any);
   };
@@ -190,8 +196,8 @@ export default function BikeForm({ bike, onSuccess, onCancel }: BikeFormProps) {
       purchase_cost: bike?.purchase_cost ?? undefined,
       purchase_vat_treatment: bike?.purchase_vat_treatment ?? null,
       
-      purchase_price: bike?.purchase_price || undefined,
-      asking_price: bike?.asking_price || undefined,
+      purchase_price: bike?.purchase_price || (demo ? DEMO_SAMPLE.purchasePrice : undefined),
+      asking_price: bike?.asking_price || (demo ? DEMO_SAMPLE.askingPrice : undefined),
       collection_cost: bike?.collection_cost ?? undefined,
       delivery_cost: bike?.delivery_cost ?? undefined,
       purchase_date: bike?.source !== 'customer_consignment' && bike?.purchase_date ? new Date(bike.purchase_date) : undefined,
@@ -212,7 +218,13 @@ export default function BikeForm({ bike, onSuccess, onCancel }: BikeFormProps) {
     },
   });
 
-  const onSubmit = async (values: z.infer<typeof bikeSchema>) => {
+  const onSubmit = async (submitted: z.infer<typeof bikeSchema>) => {
+    if (demo && !spokesFill) {
+      toast({ title: 'Fill in the bike details first', description: `Search “${DEMO_SAMPLE.search}” under Fill in bike details and pick the match.`, variant: 'destructive' });
+      return;
+    }
+    // The demo bike is always ours and is never collected by a courier.
+    const values = demo ? { ...submitted, source: 'owned' as const, arrange_collection: false } : submitted;
     setSubmitting(true);
     try {
       const { arrange_collection, collection_sender_name, collection_sender_email, 
@@ -259,6 +271,7 @@ export default function BikeForm({ bike, onSuccess, onCancel }: BikeFormProps) {
         ...(!bike || photosDirty ? { photos } : {}),
         ...(!bike || listingPhotosDirty ? { listing_photos: listingPhotos } : {}),
       }, roles, !!bike);
+      if (demo) (bikeData as any).is_demo = true;
 
 
       let bikeId = bike?.id;
@@ -307,11 +320,12 @@ export default function BikeForm({ bike, onSuccess, onCancel }: BikeFormProps) {
         toast({ title: 'Bike created successfully' });
 
         // Post the purchase to Xero stock too (skipped when Xero isn't connected).
-        void tryPostXeroPurchase(bikeId).then((r) => {
+        // The demo bike never goes to accounting (the server refuses it as well).
+        if (!demo) void tryPostXeroPurchase(bikeId).then((r) => {
           if (!r.ok) toast({ title: 'Xero purchase not posted', description: r.error, variant: 'destructive' });
         });
         // Post the purchase to QuickBooks stock (purchase price only).
-        const posted = await tryPostPurchase(bikeId);
+        const posted = demo ? { ok: true as const } : await tryPostPurchase(bikeId);
         if (!posted.ok) {
           toast({
             title: 'QuickBooks purchase not posted',
@@ -389,6 +403,12 @@ export default function BikeForm({ bike, onSuccess, onCancel }: BikeFormProps) {
               <CardTitle>Basic Information</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
+              {demo && (
+                <p className="rounded-md border border-primary bg-secondary p-3 text-sm">
+                  <span className="font-semibold">Demo bike.</span> Search “{DEMO_SAMPLE.search}” below and pick the match. Sample prices are filled in for you. Nothing about this bike is sent to eBay, your website, your accounts or a courier.
+                </p>
+              )}
+              <div data-tour={spokesFill ? undefined : 'bike-lookup'}>
               <BikeCatalogLookup
                 onApply={({ make, model, size, summary }) => {
                   const existing = [form.getValues('make'), form.getValues('model'), form.getValues('size')].filter(
@@ -424,6 +444,7 @@ export default function BikeForm({ bike, onSuccess, onCancel }: BikeFormProps) {
                   });
                 }}
               />
+              </div>
 
               {spokesFill && (
                 <div className="rounded-md bg-muted/50 px-3 py-2 text-xs text-muted-foreground flex items-center justify-between gap-2">
@@ -1215,7 +1236,7 @@ export default function BikeForm({ bike, onSuccess, onCancel }: BikeFormProps) {
             <Button type="button" variant="outline" onClick={onCancel}>
               Cancel
             </Button>
-            <Button type="submit" disabled={submitting}>
+            <Button type="submit" disabled={submitting} data-tour={demo && spokesFill ? 'create-bike' : undefined}>
               {submitting ? 'Saving...' : bike ? 'Update Bike' : 'Create Bike'}
             </Button>
           </div>

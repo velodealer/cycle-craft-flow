@@ -4879,6 +4879,7 @@ export type Database = {
         Args: { _action: string; _flag?: string }
         Returns: Json
       }
+      walkthrough_status: { Args: Record<PropertyKey, never>; Returns: Json }
     }
     Enums: {
       bike_source: "owned" | "customer_consignment" | "investor"

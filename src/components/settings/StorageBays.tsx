@@ -8,7 +8,7 @@ import { toast } from '@/hooks/use-toast';
 import { useStorageBays, type StorageBay } from '@/hooks/useStorageBays';
 import { Plus, MapPin } from 'lucide-react';
 
-export default function StorageBays() {
+export default function StorageBays({ quickRun = false }: { quickRun?: boolean } = {}) {
   const { bays, loading, reload } = useStorageBays(true);
   const [name, setName] = useState('');
   const [zone, setZone] = useState('');
@@ -104,6 +104,25 @@ export default function StorageBays() {
     }
   };
 
+  // One click for a new dealership: bays A1 to A10 (any that already exist are left alone).
+  const generateQuickRun = async () => {
+    const existing = new Set(bays.map((b) => b.name.toUpperCase()));
+    const names = Array.from({ length: 10 }, (_, i) => `A${i + 1}`).filter((n) => !existing.has(n));
+    if (names.length === 0) { toast({ title: 'A1 to A10 already exist' }); return; }
+    const first = bays.length > 0 ? Math.max(...bays.map((b) => b.sort_order)) + 1 : 0;
+    setBusy(true);
+    try {
+      const { error } = await supabase.from('storage_bays').insert(names.map((n, i) => ({ name: n, zone: null, sort_order: first + i, is_active: true })));
+      if (error) throw error;
+      await reload();
+      toast({ title: `${names.length} bays created` });
+    } catch (error: any) {
+      toast({ title: 'Error', description: error.message, variant: 'destructive' });
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const bayRuns = useMemo(() => {
     const groups = new Map<string, { letter: string; numbers: number[]; zone: string | null; active: number; total: number }>();
     bays.forEach((bay) => {
@@ -122,6 +141,17 @@ export default function StorageBays() {
 
   return (
     <div className="space-y-6">
+      {quickRun && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2"><MapPin className="h-5 w-5" /> Quick start</CardTitle>
+            <CardDescription>Make ten bays in one go. You can rename, add or remove bays at any time.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Button data-tour="generate-a1-a10" onClick={generateQuickRun} disabled={busy}>Generate A1 to A10</Button>
+          </CardContent>
+        </Card>
+      )}
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
@@ -208,7 +238,7 @@ export default function StorageBays() {
               />
             </div>
           </div>
-          <Button onClick={generateBays} disabled={busy} className="w-full sm:w-auto">
+          <Button data-tour="generate-bays" onClick={generateBays} disabled={busy} className="w-full sm:w-auto">
             <Plus className="h-4 w-4 mr-2" />
             Generate bays
           </Button>

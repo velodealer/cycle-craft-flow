@@ -37,7 +37,7 @@ export default function BikesPage() {
       <PageHeader
         title="Bikes"
         description={financialsHidden ? "Every bike in the book — stage, location and asking price." : "Every bike in the book — stage, location, price and margin."}
-        actions={!isSuperAdmin && hasRole('admin', 'accountant') ? <Button variant="outline" onClick={() => setShowImport(true)}><FileSpreadsheet className="mr-2 h-4 w-4" />Import from Excel</Button> : undefined}
+        actions={!isSuperAdmin && hasRole('admin', 'accountant') ? <Button variant="outline" data-tour="import-excel" onClick={() => setShowImport(true)}><FileSpreadsheet className="mr-2 h-4 w-4" />Import from Excel</Button> : undefined}
       />
 
       <BikeList

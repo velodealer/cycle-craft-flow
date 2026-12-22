@@ -81,6 +81,9 @@ const queryClient = new QueryClient({
   defaultOptions: { queries: { staleTime: 30_000, refetchOnWindowFocus: false, retry: 1 } },
 });
 
+import { WalkthroughProvider } from "@/hooks/useWalkthrough";
+import WalkthroughOverlay from "@/components/walkthrough/WalkthroughOverlay";
+
 const PageFallback = () => (
   <div className="flex min-h-screen items-center justify-center text-sm text-muted-foreground">Loading…</div>
 );
@@ -95,6 +98,7 @@ const App = () => (
         <Toaster />
         <Sonner />
         <BrowserRouter>
+          <WalkthroughProvider>
           <RouteErrorBoundary>
             <Suspense fallback={<PageFallback />}>
             <Routes>
@@ -169,6 +173,8 @@ const App = () => (
             </Routes>
             </Suspense>
           </RouteErrorBoundary>
+          <WalkthroughOverlay />
+          </WalkthroughProvider>
         </BrowserRouter>
       </TooltipProvider>
     </AuthProvider>
