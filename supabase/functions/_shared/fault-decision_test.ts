@@ -67,3 +67,13 @@ Deno.test({ name: 'an InspectABike issue still sends the decision to InspectABik
   const { calls } = await withFetchSpy(() => applyFaultDecision(db, { ...baseFault, external_fault_id: 'iab-77' }, 'approved', undefined, 'Sam', 'p1'));
   assertEquals(calls.length, 1);
 } });
+
+Deno.test({ name: 'approving a fault on the walkthrough demo bike creates the job but no stock part', sanitizeOps: false, sanitizeResources: false, fn: async () => {
+  const { db, writes } = fakeDb({ jobs: null, inspections: { status: 'completed' }, bikes: { is_demo: true }, inspection_faults: [] });
+  const fault = { ...baseFault, external_fault_id: manualFaultId('demo') };
+  const { result, calls } = await withFetchSpy(() => applyFaultDecision(db, fault, 'approved', undefined, 'Sam', 'p1'));
+  assertEquals(calls.length, 0);
+  assertEquals(result.status, 'approved');
+  assertEquals(writes.some((w) => w.table === 'parts' && w.op === 'insert'), false);
+  assertEquals(writes.some((w) => w.table === 'jobs' && w.op === 'insert'), true);
+} });

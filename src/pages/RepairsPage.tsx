@@ -1,4 +1,5 @@
 import { purchaseVat } from '@/lib/purchaseVat';
+import DemoBadge from '@/components/DemoBadge';
 import { useWalkthrough } from '@/hooks/useWalkthrough';
 import { functionErrorMessage } from '@/services/inspectabike';
 import { useVatRegistered } from '@/hooks/useVatRegistered';
@@ -210,7 +211,7 @@ export default function RepairsPage() {
                 key={bikeId}
                 bike={bike}
                 location={bayName(bike.storage_bay_id)}
-                badges={<Badge variant="destructive"><AlertTriangle className="mr-1 h-3 w-3" />{pendingCount} awaiting approval</Badge>}
+                badges={<><DemoBadge bikeId={bikeId} /><Badge variant="destructive"><AlertTriangle className="mr-1 h-3 w-3" />{pendingCount} awaiting approval</Badge></>}
                 actions={<Button size="sm" variant="outline" onClick={() => openCosting(bike)}><PoundSterling className="mr-1 h-4 w-4" />View costing</Button>}
                 summary={<div className="flex flex-wrap gap-x-4 gap-y-1 pt-2 text-sm"><span>Awaiting approval: <strong>{fmt(pendingTotal)}</strong></span><span>Approved work: <strong>{fmt(approvedTotal)}</strong></span></div>}
               >

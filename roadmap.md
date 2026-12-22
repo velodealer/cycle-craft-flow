@@ -11,4 +11,4 @@ First-login walkthrough with a demo bike (plan: .lovable/plan/first-login-walkth
 - [x] Look-only Submissions tour
 - [x] Optional list, Learn more and Replay walkthrough in Help, Remove demo bike
 - [x] Demo badge everywhere the bike appears
-- [ ] Run and report the seven checks
+- [x] Run and report the seven checks
