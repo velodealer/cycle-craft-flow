@@ -2,7 +2,7 @@
 
 ## Investor-bike intake access
 - [x] Fix private investor validation without widening profile visibility or staff allocation permissions
-- [ ] Run rollback-only checks for Sulayman's intake, ordinary edits, dual-role allocation and invalid values
+- [x] Run rollback-only checks for Sulayman's intake, ordinary edits, dual-role allocation and invalid values; profile privacy retained and all bike edits rolled back
 - [ ] Verify intake completion in a real signed-in browser (requires Sulayman's session)
 
 ## Bianchi consignor part exchange
