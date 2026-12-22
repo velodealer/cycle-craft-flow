@@ -11,7 +11,7 @@ export default function WalkthroughBanner() {
   const navigate = useNavigate();
   const location = useLocation();
   if (!state.active || !state.stage) return null;
-  const spot = stageSpots(state.stage, { demo: facts.demoBike?.id, partExchange: facts.partExchangeBikeId })[0];
+  const spot = stageSpots(state.stage, { demo: facts.demoBike?.id, partExchange: facts.partExchangeBikeId, demoStatus: facts.demoBike?.status })[0];
   const here = location.pathname === spot.route.split('?')[0];
   const close = async () => {
     const error = await save('finish');

@@ -1,4 +1,5 @@
 import { Checkbox } from '@/components/ui/checkbox';
+import DemoBadge from '@/components/DemoBadge';
 import PrintLabelsButton from '@/components/bike/PrintLabelsButton';
 import { useLabelSelection } from '@/hooks/useLabelSelection';
 import { useState, useEffect } from 'react';
@@ -133,7 +134,7 @@ export default function InspectionPage() {
                     <button type="button" className="shrink-0" onClick={() => navigate(`/bikes/${bike.id}`)}><BikeThumbnail photos={bike.photos} listingPhotos={(bike as any).listing_photos} alt={`${bike.make} ${bike.model}`} className="h-20 w-20" /></button>
                     <div className="min-w-0 flex-1 space-y-2">
                       <button type="button" className="block text-left font-semibold leading-tight break-words hover:underline" onClick={() => navigate(`/bikes/${bike.id}`)}>
-                        {bike.make} {bike.model}
+                        {bike.make} {bike.model} <DemoBadge bikeId={bike.id} />
                         {bike.year ? <span className="text-muted-foreground"> · {bike.year}</span> : null}
                       </button>
                       <StageFlap stage="inspection" />
@@ -196,7 +197,7 @@ export default function InspectionPage() {
                         <div className="flex min-w-0 items-center gap-3">
                           <button type="button" className="shrink-0" onClick={() => navigate(`/bikes/${bike.id}`)}><BikeThumbnail photos={bike.photos} listingPhotos={(bike as any).listing_photos} alt={`${bike.make} ${bike.model}`} className="h-12 w-12" /></button>
                           <div className="min-w-0">
-                          <button type="button" className="block text-left font-medium break-words hover:underline" onClick={() => navigate(`/bikes/${bike.id}`)}>{bike.make} {bike.model}</button>
+                          <button type="button" className="block text-left font-medium break-words hover:underline" onClick={() => navigate(`/bikes/${bike.id}`)}>{bike.make} {bike.model} <DemoBadge bikeId={bike.id} /></button>
                           {bike.year && (
                             <div className="text-sm text-muted-foreground">{bike.year}</div>
                           )}

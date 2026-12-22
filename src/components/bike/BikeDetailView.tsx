@@ -1,4 +1,5 @@
 import { bikeTrackingAgeLabel } from '@/lib/purchaseAge';
+import { useWalkthrough } from '@/hooks/useWalkthrough';
 import { useEffect, useState } from 'react';
 import { hidesFinancials } from '@/lib/staffRoles';
 import { bikeRef } from '@/lib/bikeReference';
@@ -125,6 +126,7 @@ export default function BikeDetailView({
   const [bikeComponents, setBikeComponents] = useState<any[]>([]);
   const [saleDraft, setSaleDraft] = useState<any | null>(null);
   const [forceSaleDialog, setForceSaleDialog] = useState(false);
+  const walkthrough = useWalkthrough();
   const [buildCustomerId, setBuildCustomerId] = useState<string | null>(null);
   const [searchParams, setSearchParams] = useSearchParams();
   const [salePrefill] = useState(() => {
@@ -269,6 +271,8 @@ export default function BikeDetailView({
         ],
         window.location.origin,
       );
+      // Walkthrough step 6: the demo bike's label has been printed.
+      if (bike.is_demo && bike.acquired_via !== 'part_exchange' && walkthrough.state.active) void walkthrough.save('flag', 'label_printed');
     } catch (e) {
       console.error(e);
       toast({ title: 'Could not generate the label PDF', variant: 'destructive' });
@@ -423,6 +427,7 @@ export default function BikeDetailView({
             <Button
               variant="outline"
               onClick={handleDownloadLabel}
+              data-tour={walkthrough.mark(bike.id, 'bike-label')}
               disabled={labelBusy}
               className="w-full sm:w-auto"
             >

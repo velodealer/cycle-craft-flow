@@ -126,7 +126,11 @@ export function WalkthroughProvider({ children }: { children: ReactNode }) {
     loading: isLoading,
     facts, state,
     isDemo: (id) => !!id && demoIds.has(id),
-    mark: (id, name) => (id && (id === mainId || (name.startsWith('part-exchange') && demoIds.has(id) && id !== mainId)) ? name : undefined),
+    mark: (id, name) => {
+      if (!id) return undefined;
+      const forPartExchange = name.startsWith('part-exchange');
+      return (forPartExchange ? demoIds.has(id) && id !== mainId : id === mainId) ? name : undefined;
+    },
     refresh, save, removeDemo, tip, setTip, minimised, setMinimised,
   }), [isLoading, facts, state, demoIds, mainId, refresh, save, removeDemo, tip, minimised]);
 

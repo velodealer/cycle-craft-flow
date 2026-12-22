@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
+import { useWalkthrough } from '@/hooks/useWalkthrough';
+import ExampleSubmission from '@/components/walkthrough/ExampleSubmission';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -96,6 +98,9 @@ export default function SubmissionsPage() {
   const [busyId, setBusyId] = useState<string | null>(null);
   const [detail, setDetail] = useState<TypeformSubmission | null>(null);
   const [rejectTarget, setRejectTarget] = useState<TypeformSubmission | null>(null);
+  const walkthrough = useWalkthrough();
+  // Look-only tour: show an example enquiry when the dealership has none yet.
+  const showExample = walkthrough.state.active && walkthrough.state.stage === 'submissions_tour';
   const [pxTarget, setPxTarget] = useState<TypeformSubmission | null>(null);
   const [pxStock, setPxStock] = useState<StockBikeOption[]>([]);
   const [pxStockLoading, setPxStockLoading] = useState(false);
@@ -327,6 +332,8 @@ export default function SubmissionsPage() {
         <div className="flex items-center gap-2 py-8 text-muted-foreground">
           <Loader2 className="h-4 w-4 animate-spin" /> Loading submissions…
         </div>
+      ) : submissions.length === 0 && showExample ? (
+        <ExampleSubmission />
       ) : submissions.length === 0 ? (
         <Panel bodyClassName="p-0">
           <EmptyState

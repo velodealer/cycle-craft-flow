@@ -58,8 +58,8 @@ export default function WalkthroughOverlay() {
   const [dialogOpen, setDialogOpen] = useState(false);
 
   const spots = useMemo<TourSpot[]>(
-    () => (tip ? [tip] : state.active && state.stage ? stageSpots(state.stage, { demo: facts.demoBike?.id, partExchange: facts.partExchangeBikeId }) : []),
-    [tip, state.active, state.stage, facts.demoBike?.id, facts.partExchangeBikeId],
+    () => (tip ? [tip] : state.active && state.stage ? stageSpots(state.stage, { demo: facts.demoBike?.id, partExchange: facts.partExchangeBikeId, demoStatus: facts.demoBike?.status }) : []),
+    [tip, state.active, state.stage, facts.demoBike?.id, facts.demoBike?.status, facts.partExchangeBikeId],
   );
   useEffect(() => { setSlide(0); }, [state.stage, tip]);
   const spot = spots[Math.min(slide, spots.length - 1)] ?? null;

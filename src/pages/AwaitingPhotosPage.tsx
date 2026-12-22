@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import DemoBadge from '@/components/DemoBadge';
 import { useWalkthrough } from '@/hooks/useWalkthrough';
 import { Link } from 'react-router-dom';
 import { Camera, Loader2 } from 'lucide-react';
@@ -57,7 +58,7 @@ export default function AwaitingPhotosPage() {
         <CardContent className="flex flex-wrap items-center gap-3 p-3">
           <BikeThumbnail photos={b.photos} listingPhotos={b.listing_photos} alt={`${b.make} ${b.model}`} className="h-14 w-14" />
           <Link to={`/bikes/${b.id}`} className="min-w-0 flex-1">
-            <div className="truncate font-medium">{[b.year, b.make, b.model].filter(Boolean).join(' ') || 'Bike'}</div>
+            <div className="truncate font-medium">{[b.year, b.make, b.model].filter(Boolean).join(' ') || 'Bike'} <DemoBadge bikeId={b.id} /></div>
             <div className="text-xs text-muted-foreground">{bikeRef(b)}{b.size ? ` · ${b.size}` : ''}{b.colour ? ` · ${b.colour}` : ''}{early.some((e) => e.id === b.id) ? ' · in workshop' : b.status === 'repair' ? ' · repairs deferred' : ''}</div>
             <div className="mt-1.5 flex items-center gap-2">
               <Progress value={total ? (n / total) * 100 : 0} className="h-1.5 max-w-40" />

@@ -198,7 +198,7 @@ export default function CleaningPage() {
                         <div className="flex min-w-0 items-center gap-3">
                           <button type="button" className="shrink-0" onClick={() => navigate(`/bikes/${bike.id}`)}><BikeThumbnail photos={bike.photos} listingPhotos={(bike as any).listing_photos} alt={`${bike.make} ${bike.model}`} className="h-12 w-12" /></button>
                           <div className="min-w-0">
-                          <button type="button" className="block text-left font-medium break-words hover:underline" onClick={() => navigate(`/bikes/${bike.id}`)}>{bike.make} {bike.model}</button>
+                          <button type="button" className="block text-left font-medium break-words hover:underline" onClick={() => navigate(`/bikes/${bike.id}`)}>{bike.make} {bike.model} <DemoBadge bikeId={bike.id} /></button>
                           {bike.year && (
                             <div className="text-sm text-muted-foreground">{bike.year}</div>
                           )}

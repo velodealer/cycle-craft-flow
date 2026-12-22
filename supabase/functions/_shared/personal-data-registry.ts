@@ -82,3 +82,17 @@ export const externalInvestorMembershipPrivacy = {
   purpose: 'Read-only external investment access using an existing account', lawfulBases: ['contract', 'legitimate interests'],
   erasure: 'Included in dealership export; cascade on approved profile or dealership erasure; retain while investment history requires authorised access',
 } as const;
+
+// First-login walkthrough: practice records only. The demo customer is a made-up contact with no real person's details.
+export const walkthroughDemoPrivacy = {
+  table: 'external_owners', fields: ['is_demo'], subjectLinks: ['none: the demo customer is not a real person'],
+  purpose: 'Mark walkthrough practice records so they never reach connected services, emails, totals or reports',
+  lawfulBases: ['legitimate interests'],
+  erasure: 'deleted by Remove demo bike together with the demo bikes, practice sale and invoice',
+} as const;
+// Dealership setting, but a sole trader's shop address may be their own address.
+export const shopAddressPrivacy = {
+  table: 'app_settings', fields: ['value where key = shop_address:<business_id>'], subjectLinks: ['business_id to businesses.id'],
+  purpose: 'Dealership shop address collected in setup', lawfulBases: ['contract'],
+  erasure: 'overwritten by a dealership admin; dealership export and erasure handling to be confirmed at the next privacy audit',
+} as const;

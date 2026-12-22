@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import DemoBadge from '@/components/DemoBadge';
 import { useWalkthrough } from '@/hooks/useWalkthrough';
 import { useStorageBays } from '@/hooks/useStorageBays';
 import { supabase } from '@/integrations/supabase/client';
@@ -377,6 +378,7 @@ export default function JobsPage() {
               bike={list[0].bikes}
               location={bayName(list[0].bikes.storage_bay_id)}
               badges={<>
+                <DemoBadge bikeId={list[0].bikes.id} />
                 <Badge variant="secondary">{list.length} job{list.length === 1 ? '' : 's'}</Badge>
                 {list.some((j) => j.deferred && !isClosed(j.status)) && (
                   list[0].bikes?.status === 'sold'

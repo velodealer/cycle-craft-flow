@@ -70,7 +70,7 @@ export default function OnboardingPage() {
   const inSetup = state.active && state.mode === 'first' && state.step <= 3;
   // Setup is finished (or this person is not the one doing it): the rest happens in the app.
   if (profile && !welcome && !inSetup) {
-    const next = state.active && state.stage ? stageSpots(state.stage, { demo: facts.demoBike?.id, partExchange: facts.partExchangeBikeId })[0].route : '/dashboard';
+    const next = state.active && state.stage ? stageSpots(state.stage, { demo: facts.demoBike?.id, partExchange: facts.partExchangeBikeId, demoStatus: facts.demoBike?.status })[0].route : '/dashboard';
     return <Navigate to={next === '/onboarding' ? '/dashboard' : next} replace />;
   }
 

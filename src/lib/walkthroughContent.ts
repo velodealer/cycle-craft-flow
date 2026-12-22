@@ -25,8 +25,10 @@ export const DEMO_SAMPLE = {
   },
 };
 
-export function stageSpots(stage: StageId, ids: { demo?: string | null; partExchange?: string | null }): TourSpot[] {
+export function stageSpots(stage: StageId, ids: { demo?: string | null; partExchange?: string | null; demoStatus?: string | null }): TourSpot[] {
   const bike = ids.demo ? `/bikes/${ids.demo}` : '/bikes';
+  // The label and bay are normally done on the Cleaning page; once the bike has moved on, its own page is used.
+  const inCleaning = !ids.demoStatus || ids.demoStatus === 'cleaning';
   switch (stage) {
     case 'address':
       return [{ route: '/onboarding', targets: ['shop-address', 'reference-prefix'], title: 'Shop address and reference prefix',
@@ -44,9 +46,13 @@ export function stageSpots(stage: StageId, ids: { demo?: string | null; partExch
       return [{ route: '/intake', targets: ['complete-intake', 'use-sample-intake', 'process-intake'], title: 'Complete its intake',
         body: 'Press Process intake on the demo bike. Use sample details fills in the frame number, accessories and photos for you. Then press Complete Intake.' }];
     case 'label':
+      if (!inCleaning) return [{ route: bike, targets: ['bike-label'], title: 'Print its label',
+        body: 'Open the demo bike and press Label (4x6 PDF) to get its label with a QR code.' }];
       return [{ route: '/cleaning', targets: ['print-labels', 'label-tick'], title: 'Print its label',
         body: 'The bike is now on the Cleaning page. Tick it, then press Labels to get a 4x6 label with a QR code.' }];
     case 'bay':
+      if (!inCleaning) return [{ route: '/bikes', targets: ['assign-bay'], title: 'Assign it to a bay',
+        body: 'Open Bikes and find the demo bike. Type the bay and number, for example A and 1, then press Assign.' }];
       return [{ route: '/cleaning', targets: ['assign-bay'], title: 'Assign it to a bay',
         body: 'Type the bay and number, for example A and 1, then press Assign.' }];
     case 'cleaning':

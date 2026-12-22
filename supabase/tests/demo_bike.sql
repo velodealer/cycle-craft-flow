@@ -24,6 +24,15 @@ BEGIN
     r := public.walkthrough_save('start_first');
     IF r->'walkthrough' IS NOT NULL AND r->'walkthrough' <> 'null'::jsonb THEN RAISE EXCEPTION 'First walkthrough started on an existing dealership'; END IF;
 
+    -- Check 1: a first walkthrough in progress cannot be closed until the practice sale exists.
+    RESET ROLE;
+    UPDATE public.app_settings SET value = value || jsonb_build_object('walkthrough', jsonb_build_object('mode','first','started_by',manager,'finished',false,'flags','{}'::jsonb))
+      WHERE key = 'onboarding:' || broximo::text;
+    SET LOCAL ROLE authenticated;
+    rejected := false;
+    BEGIN PERFORM public.walkthrough_save('finish'); EXCEPTION WHEN OTHERS THEN rejected := SQLERRM LIKE 'Finish all eight steps%'; END;
+    IF NOT rejected THEN RAISE EXCEPTION 'A first walkthrough was closed before step 8'; END IF;
+
     -- A real bike can never be turned into a demo bike.
     SELECT id INTO real_bike FROM public.bikes WHERE source = 'owned' AND sold_at IS NULL AND NOT is_demo AND part_exchange_invoice_id IS NULL
       AND status NOT IN ('sold','collected','delivered','split_for_parts') ORDER BY id LIMIT 1;
@@ -51,7 +60,8 @@ BEGIN
     FOREACH msg IN ARRAY ARRAY['ebay_listings','shopify_listings','squarespace_listings','bike_collections','consignment_agreements'] LOOP
       rejected := false;
       BEGIN EXECUTE format('INSERT INTO public.%I (bike_id) VALUES ($1)', msg) USING demo;
-      EXCEPTION WHEN OTHERS THEN rejected := SQLERRM LIKE 'Demo bikes cannot%'; END;
+      -- Refused either by the demo guard or, for tables signed-in users cannot write at all, by missing permission.
+      EXCEPTION WHEN OTHERS THEN rejected := SQLERRM LIKE 'Demo bikes cannot%' OR SQLSTATE = '42501'; END;
       IF NOT rejected THEN RAISE EXCEPTION 'A % row was accepted for the demo bike', msg; END IF;
     END LOOP;
     rejected := false;
@@ -105,6 +115,10 @@ BEGIN
     BEGIN UPDATE public.invoices SET invoice_number = 'INV-999999' WHERE id = inv.id; EXCEPTION WHEN OTHERS THEN rejected := true; END;
     IF NOT rejected THEN RAISE EXCEPTION 'Demo invoice was renumbered'; END IF;
 
+    -- With all eight steps done (the practice sale exists) the first walkthrough can be finished.
+    r := public.walkthrough_save('finish');
+    IF NOT (r->'walkthrough'->>'finished')::boolean THEN RAISE EXCEPTION 'First walkthrough could not be finished after step 8'; END IF;
+
     -- Replay can be started, flagged and closed by a manager; unknown steps are refused.
     r := public.walkthrough_save('start_replay');
     IF r->'walkthrough'->>'mode' <> 'replay' THEN RAISE EXCEPTION 'Replay did not start'; END IF;
@@ -123,6 +137,13 @@ BEGIN
     IF n <> counter_before THEN RAISE EXCEPTION 'Demo sale used an invoice number'; END IF;
     SELECT count(*) INTO n FROM net.http_request_queue;
     IF n <> queue_before THEN RAISE EXCEPTION 'Demo sale queued an outbound request'; END IF;
+    -- With full server access the demo guard itself must still refuse every one of these tables.
+    FOREACH msg IN ARRAY ARRAY['ebay_listings','shopify_listings','squarespace_listings','bike_collections','consignment_agreements'] LOOP
+      rejected := false;
+      BEGIN EXECUTE format('INSERT INTO public.%I (bike_id) VALUES ($1)', msg) USING demo;
+      EXCEPTION WHEN OTHERS THEN rejected := SQLERRM LIKE 'Demo bikes cannot%'; END;
+      IF NOT rejected THEN RAISE EXCEPTION 'Server access could add a % row for the demo bike', msg; END IF;
+    END LOOP;
 
       -- Check 5: removal (same order as the walkthrough-demo function) leaves nothing behind.
       RESET ROLE;
