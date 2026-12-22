@@ -2238,6 +2238,43 @@ export type Database = {
           },
         ]
       }
+      investor_memberships: {
+        Row: {
+          business_id: string
+          created_at: string
+          investor_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          business_id: string
+          created_at?: string
+          investor_id: string
+          updated_at?: string
+        }
+        Update: {
+          business_id?: string
+          created_at?: string
+          investor_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "investor_memberships_business_id_fkey"
+            columns: ["business_id"]
+            isOneToOne: false
+            referencedRelation: "businesses"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "investor_memberships_investor_id_fkey"
+            columns: ["investor_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["user_id"]
+          },
+        ]
+      }
       investor_payouts: {
         Row: {
           amount: number
@@ -4727,6 +4764,10 @@ export type Database = {
           isOneToOne: true
           isSetofReturn: false
         }
+      }
+      my_investor_portfolios: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
       }
       next_invoice_number: { Args: { _business_id?: string }; Returns: string }
       promote_bike_to_listed: {
