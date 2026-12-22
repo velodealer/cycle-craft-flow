@@ -1,5 +1,10 @@
 # Roadmap — production readiness
 
+## Investor-bike intake access
+- [x] Fix private investor validation without widening profile visibility or staff allocation permissions
+- [ ] Run rollback-only checks for Sulayman's intake, ordinary edits, dual-role allocation and invalid values
+- [ ] Verify intake completion in a real signed-in browser (requires Sulayman's session)
+
 ## Bianchi consignor part exchange
 - [x] Correct BPS-BIA-CCF7 to a £1,750 stock cost and BPS-SPE-131N to a £1,750 consignor credit while retaining the buyer’s £2,000 allowance
 - [x] Show cash plus part exchange in the consignor link’s payout breakdown
