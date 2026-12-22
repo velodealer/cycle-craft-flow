@@ -53,6 +53,10 @@ export async function ensureInspectionQuietly(bikeId: string): Promise<void> {
       .maybeSingle();
     if (existing?.external_inspection_id) return;
 
+    // Dealerships without their own InspectABike account inspect by hand.
+    const status = await getInspectABikeStatus();
+    if (!status.connected && !status.needs_reconnect) return;
+
     await supabase.functions.invoke('inspectabike-create', { body: { bike_id: bikeId } });
   } catch (e) {
     console.warn('Automatic InspectABike inspection skipped:', e);

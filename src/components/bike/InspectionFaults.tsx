@@ -7,12 +7,21 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
-import { AlertTriangle, Check, Undo2, X } from 'lucide-react';
+import { AlertTriangle, Check, Pencil, Plus, Trash2, Undo2, X } from 'lucide-react';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
+import { canEditManualFault, isManualFault } from '@/lib/manualFault';
 
 interface Props {
   bikeId: string;
   onUpdate?: () => void;
+  /** Bike stage; issues can be added by hand until the bike is listed or sold. */
+  bikeStatus?: string;
 }
+
+const ADD_STAGES = ['inspection', 'pending_approval', 'repair', 'photos', 'ready'];
+const EMPTY_FORM = { title: '', component: '', description: '', parts_cost: '', labour_cost: '' };
 
 const fmt = (n: number | null | undefined) => `£${Number(n ?? 0).toFixed(2)}`;
 
@@ -32,13 +41,66 @@ const STATUS_VARIANT: Record<string, 'default' | 'secondary' | 'destructive' | '
   repaired: 'default',
 };
 
-export default function InspectionFaults({ bikeId, onUpdate }: Props) {
+export default function InspectionFaults({ bikeId, onUpdate, bikeStatus }: Props) {
   const { profile, hasRole } = useAuth();
   const [faults, setFaults] = useState<any[]>([]);
   const [notes, setNotes] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState<string | null>(null);
 
   const canDecide = hasRole('admin', 'owner');
+  const canManage = hasRole('admin', 'owner', 'mechanic');
+  const canAdd = canManage && !!bikeStatus && ADD_STAGES.includes(bikeStatus);
+  // null = closed, 'new' = adding, otherwise the issue being edited.
+  const [editing, setEditing] = useState<any | 'new' | null>(null);
+  const [form, setForm] = useState(EMPTY_FORM);
+  const [saving, setSaving] = useState(false);
+
+  const openForm = (fault?: any) => {
+    setForm(fault ? {
+      title: fault.title ?? '', component: fault.component ?? '', description: fault.description ?? '',
+      parts_cost: Number(fault.parts_cost) ? String(fault.parts_cost) : '', labour_cost: Number(fault.labour_cost) ? String(fault.labour_cost) : '',
+    } : EMPTY_FORM);
+    setEditing(fault ?? 'new');
+  };
+
+  const callManual = async (body: Record<string, unknown>) => {
+    const { data, error } = await supabase.functions.invoke('inspection-fault-manual', { body });
+    if (error || (data as any)?.error) throw new Error(await functionErrorMessage(error, data));
+  };
+
+  const saveForm = async () => {
+    if (!form.title.trim()) { toast({ title: 'Give the issue a title', variant: 'destructive' }); return; }
+    setSaving(true);
+    try {
+      const fields = {
+        title: form.title, component: form.component || null, description: form.description || null,
+        parts_cost: form.parts_cost || 0, labour_cost: form.labour_cost || 0,
+      };
+      await callManual(editing === 'new' ? { action: 'add', bike_id: bikeId, ...fields } : { action: 'update', fault_row_id: editing.id, ...fields });
+      toast({ title: editing === 'new' ? 'Issue added' : 'Issue updated' });
+      setEditing(null);
+      await load();
+      onUpdate?.();
+    } catch (e: any) {
+      toast({ title: 'Could not save the issue', description: e.message, variant: 'destructive' });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const remove = async (fault: any) => {
+    setBusy(fault.id);
+    try {
+      await callManual({ action: 'remove', fault_row_id: fault.id });
+      toast({ title: 'Issue removed' });
+      await load();
+      onUpdate?.();
+    } catch (e: any) {
+      toast({ title: 'Could not remove the issue', description: e.message, variant: 'destructive' });
+    } finally {
+      setBusy(null);
+    }
+  };
 
   const load = useCallback(async () => {
     const { data } = await supabase
@@ -94,7 +156,7 @@ export default function InspectionFaults({ bikeId, onUpdate }: Props) {
     }
   };
 
-  if (faults.length === 0) return null;
+  if (faults.length === 0 && !canAdd) return null;
 
   const totalApproved = faults
     .filter((f) => f.status === 'approved' || f.status === 'awaiting_part' || f.status === 'repaired')
@@ -107,15 +169,24 @@ export default function InspectionFaults({ bikeId, onUpdate }: Props) {
           <AlertTriangle className="h-5 w-5" />
           Inspection faults
           <Badge variant="secondary" className="ml-auto">{faults.length}</Badge>
+          {canAdd && (
+            <Button size="sm" variant="outline" onClick={() => openForm()}>
+              <Plus className="h-4 w-4 mr-1" />Add issue
+            </Button>
+          )}
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
+        {faults.length === 0 && (
+          <p className="text-sm text-muted-foreground">No issues recorded. Add anything that needs repairing before sale.</p>
+        )}
         {faults.map((f) => (
           <div key={f.id} className="rounded-md border p-3 space-y-2">
             <div className="flex flex-wrap items-start justify-between gap-2">
               <div className="min-w-0">
                 <p className="font-medium break-words">{f.title}</p>
                 {f.component && <p className="text-xs text-muted-foreground">{f.component}</p>}
+                {isManualFault(f) && <p className="text-xs text-muted-foreground">Added by hand</p>}
               </div>
               <Badge variant={STATUS_VARIANT[f.status] || 'secondary'}>
                 {STATUS_LABEL[f.status] || f.status}
@@ -140,6 +211,17 @@ export default function InspectionFaults({ bikeId, onUpdate }: Props) {
               <p className="text-xs text-muted-foreground">
                 Repair completed {new Date(f.repaired_at).toLocaleString()}
               </p>
+            )}
+
+            {canManage && canEditManualFault(f) && (
+              <div className="flex gap-2">
+                <Button size="sm" variant="ghost" disabled={busy === f.id} onClick={() => openForm(f)}>
+                  <Pencil className="h-4 w-4 mr-1" />Edit
+                </Button>
+                <Button size="sm" variant="ghost" disabled={busy === f.id} onClick={() => remove(f)}>
+                  <Trash2 className="h-4 w-4 mr-1" />Remove
+                </Button>
+              </div>
             )}
 
             {canDecide && f.status === 'reported' && (
@@ -168,10 +250,49 @@ export default function InspectionFaults({ bikeId, onUpdate }: Props) {
           </div>
         ))}
 
-        <p className="text-sm">
-          Approved work total: <strong>{fmt(totalApproved)}</strong>
-        </p>
+        {faults.length > 0 && (
+          <p className="text-sm">
+            Approved work total: <strong>{fmt(totalApproved)}</strong>
+          </p>
+        )}
       </CardContent>
+
+      <Dialog open={editing !== null} onOpenChange={(o) => { if (!o && !saving) setEditing(null); }}>
+        <DialogContent className="max-h-[90dvh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>{editing === 'new' ? 'Add issue' : 'Edit issue'}</DialogTitle>
+            <DialogDescription>Describe what needs repairing and what it will cost. A manager approves or declines it.</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3">
+            <div className="space-y-1">
+              <Label htmlFor="fault-title">Issue</Label>
+              <Input id="fault-title" maxLength={200} placeholder="e.g. Worn chain" value={form.title} onChange={(e) => setForm((s) => ({ ...s, title: e.target.value }))} />
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="fault-component">Part of the bike (optional)</Label>
+              <Input id="fault-component" maxLength={120} placeholder="e.g. Drivetrain" value={form.component} onChange={(e) => setForm((s) => ({ ...s, component: e.target.value }))} />
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="fault-description">Details (optional)</Label>
+              <Textarea id="fault-description" rows={3} maxLength={2000} value={form.description} onChange={(e) => setForm((s) => ({ ...s, description: e.target.value }))} />
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1">
+                <Label htmlFor="fault-parts">Parts cost (£)</Label>
+                <Input id="fault-parts" type="number" inputMode="decimal" min="0" step="0.01" placeholder="0.00" value={form.parts_cost} onChange={(e) => setForm((s) => ({ ...s, parts_cost: e.target.value }))} />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="fault-labour">Labour cost (£)</Label>
+                <Input id="fault-labour" type="number" inputMode="decimal" min="0" step="0.01" placeholder="0.00" value={form.labour_cost} onChange={(e) => setForm((s) => ({ ...s, labour_cost: e.target.value }))} />
+              </div>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" disabled={saving} onClick={() => setEditing(null)}>Cancel</Button>
+            <Button disabled={saving} onClick={saveForm}>{editing === 'new' ? 'Add issue' : 'Save'}</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </Card>
   );
 }

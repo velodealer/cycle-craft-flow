@@ -1,6 +1,6 @@
 // Creates (idempotently) an InspectABike inspection for a bike and stores the link.
 import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
-import { serviceClient, requireRole, iabFetch, mapBikeType } from '../_shared/inspectabike.ts';
+import { serviceClient, requireRole, iabFetch, loadConnection, mapBikeType } from '../_shared/inspectabike.ts';
 import { assertTenantRow } from '../_shared/tenant.ts';
 
 const json = (body: unknown, status = 200) =>
@@ -61,6 +61,13 @@ Deno.serve(async (req) => {
       .maybeSingle();
     if (bikeError) throw new Error(bikeError.message);
     if (!bike) return json({ error: 'Bike not found' }, 404);
+
+    // Dealerships without their own InspectABike account inspect by hand:
+    // never create inspections for them on the shared platform account.
+    const connection = await loadConnection(supabase, (bike as any).business_id);
+    if (!connection?.refresh_token) {
+      return json({ error: 'InspectABike is not connected. Add issues by hand on the bike, or connect it in Settings.', code: 'NOT_CONNECTED' }, 409);
+    }
 
     // Find or create the local inspection row.
     let { data: inspection } = await supabase

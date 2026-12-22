@@ -16,6 +16,7 @@ import BikeThumbnail from '@/components/bike/BikeThumbnail';
 import LocationSelect from '@/components/bike/LocationSelect';
 import { ListCard, ListCardRow, ListCardActions, ListEmpty } from '@/components/ui/list-card';
 import { useNavigate } from 'react-router-dom';
+import { useInspectABikeLinked } from '@/hooks/useInspectABikeLinked';
 
 interface Bike {
   id: string;
@@ -34,6 +35,7 @@ interface Bike {
 
 export default function InspectionPage() {
   const navigate = useNavigate();
+  const linked = useInspectABikeLinked();
   const [bikes, setBikes] = useState<Bike[]>([]);
   const [loading, setLoading] = useState(true);
   const [startingBikeId, setStartingBikeId] = useState<string | null>(null);
@@ -66,6 +68,8 @@ export default function InspectionPage() {
   }, []);
 
   const handleStart = async (bike: Bike) => {
+    // No InspectABike account: inspect on the bike's own page and add issues by hand.
+    if (linked === false) { navigate(`/bikes/${bike.id}`); return; }
     setStartingBikeId(bike.id);
     try {
       const { data, error } = await supabase.functions.invoke('inspectabike-create', { body: { bike_id: bike.id } });
@@ -99,7 +103,7 @@ export default function InspectionPage() {
       <PageHeader
         title="Inspection"
         density="bench"
-        description="Bikes waiting on a mechanical inspection. Faults and grades come back from InspectABike."
+        description={linked === false ? 'Bikes waiting on a mechanical inspection. Open a bike to record its issues.' : 'Bikes waiting on a mechanical inspection. Faults and grades come back from InspectABike.'}
         actions={
           <>
             <label className="flex items-center gap-2 text-sm text-muted-foreground">

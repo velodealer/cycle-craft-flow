@@ -2,6 +2,7 @@
 import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
 import { serviceClient, requireRole, iabFetch, syncBikeStatusFromFaults } from '../_shared/inspectabike.ts';
 import { assertTenantRow } from '../_shared/tenant.ts';
+import { isManualFault } from '../_shared/manual-fault.ts';
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
@@ -56,7 +57,8 @@ Deno.serve(async (req) => {
     };
 
     // InspectABike owns fault state: only record it locally once they accept it.
-    try {
+    // Issues added by hand were never sent there, so they complete locally.
+    if (!isManualFault(fault)) try {
       await iabFetch('/partner-fault-decision', { method: 'POST', body: JSON.stringify(payload) }, ctx);
     } catch (e) {
       const status = (e as any).status;

@@ -288,7 +288,7 @@ export default function JobsPage() {
         logActivity(job.bike_id, {
           kind: 'job',
           action: 'complete',
-          summary: `Job completed: ${job.title} (marked repaired on InspectABike)`,
+          summary: `Job completed: ${job.title} (inspection issue marked repaired)`,
           detail: { job_id: job.id, status: 'completed' },
         });
         await load();

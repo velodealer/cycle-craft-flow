@@ -17,3 +17,5 @@
 - Purchase VAT amounts live in purchase-vat.ts: costs/allowances stay gross, explicit standard-VAT purchases reclaim only for registered dealers, and missing treatment never invents reclaim. Journals release net stock cost; Xero swap credit notes settle the full allowance with a separately recorded VAT adjustment that reversal voids too.
 
 - InspectABike refresh tokens are single-use: a failed renewal waits for a token stored by a concurrent request (`_shared/inspectabike-token.ts`) and flags reconnect only for the token that failed; a still-valid token is used even when flagged and clears the flag on success — so simultaneous approvals cannot disconnect a dealer.
+
+- Hand-added inspection issues are `inspection_faults` rows with `external_fault_id` `manual:<uuid>` (rules in `manual-fault.ts`, browser copy `src/lib/manualFault.ts`); every InspectABike call on a fault path checks `isManualFault` first, and writes go only through `inspection-fault-manual`, so manual issues share the approval/job/stage flow without ever reaching InspectABike or loosening fault RLS.

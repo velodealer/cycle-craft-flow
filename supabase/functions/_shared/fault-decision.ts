@@ -3,11 +3,13 @@
 // Shared by staff decisions (inspectabike-decision) and consignor decisions (consignor-portal).
 import { iabFetch, syncBikeStatusFromFaults } from './inspectabike.ts';
 import { logBikeActivity } from './activity.ts';
+import { isManualFault } from './manual-fault.ts';
 
 // deno-lint-ignore no-explicit-any
 export async function applyFaultDecision(supabase: any, fault: any, decision: 'approved' | 'declined', note: string | undefined, actorName: string, actorId: string | null) {
     // Tell InspectABike first — they own the pricing and fault state.
-    const remote = await iabFetch('/partner-fault-decision', {
+    // Issues added by hand live only here, so there is nobody to tell.
+    const remote = isManualFault(fault) ? null : await iabFetch('/partner-fault-decision', {
       method: 'POST',
       body: JSON.stringify({
         fault_id: fault.external_fault_id,

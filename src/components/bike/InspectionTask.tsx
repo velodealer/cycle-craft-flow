@@ -15,6 +15,7 @@ import InspectionFaults from './InspectionFaults';
 import EditInspectABikeLinkDialog from './EditInspectABikeLinkDialog';
 import { functionErrorMessage, functionFieldIssues, inspectionOpenUrl } from '@/services/inspectabike';
 import MissingBikeInfoDialog, { FieldIssue } from './MissingBikeInfoDialog';
+import { useInspectABikeLinked } from '@/hooks/useInspectABikeLinked';
 
 
 interface InspectionTaskProps {
@@ -45,6 +46,8 @@ export default function InspectionTask({ bike, onUpdate }: InspectionTaskProps) 
 
   const canEdit = hasRole('admin', 'mechanic');
   const canEditLink = hasRole('admin', 'owner');
+  // Dealerships without InspectABike inspect by hand; a bike already linked keeps its InspectABike details.
+  const linked = useInspectABikeLinked();
 
   useEffect(() => {
     loadInspection();
@@ -98,6 +101,13 @@ export default function InspectionTask({ bike, onUpdate }: InspectionTaskProps) 
     } finally {
       setLoading(false);
     }
+  };
+
+  /** After an issue is added or removed: pick up the saved record without discarding notes being typed. */
+  const refreshAfterIssueChange = async () => {
+    const { data } = await supabase.from('inspections').select('*').eq('bike_id', bike.id)
+      .order('created_at', { ascending: false }).limit(1).maybeSingle();
+    if (data) { setInspection(data); setHasIssues(!!data.has_issues); }
   };
 
   const callFunction = async (name: string, successTitle: string, successDescription: string) => {
@@ -173,14 +183,24 @@ export default function InspectionTask({ bike, onUpdate }: InspectionTaskProps) 
     }
     setSaving(true);
     try {
-      const nextStatus = hasIssues ? 'pending_approval' : (Array.isArray(bike.listing_photos) && bike.listing_photos.length > 0) ? 'ready' : 'photos';
+      // Recorded issues decide the next stage, whatever the tick box says.
+      const { data: faultRows, error: faultsError } = await supabase
+        .from('inspection_faults').select('status').eq('bike_id', bike.id);
+      if (faultsError) throw faultsError;
+      const statuses = (faultRows ?? []).map((f) => f.status);
+      const undecided = statuses.includes('reported');
+      const inRepair = statuses.some((s) => s === 'approved' || s === 'awaiting_part');
+      const issuesFound = hasIssues || statuses.length > 0;
+      const nextStatus = undecided || (hasIssues && statuses.length === 0) ? 'pending_approval'
+        : inRepair ? 'repair'
+        : (Array.isArray(bike.listing_photos) && bike.listing_photos.length > 0) ? 'ready' : 'photos';
 
       const { data, error } = await supabase
         .from('inspections')
         .update({
           report_url: reportUrl || null,
           notes: notes || null,
-          has_issues: hasIssues,
+          has_issues: issuesFound,
           status: 'completed',
           completed_at: new Date().toISOString(),
           inspected_by: inspection.inspected_by ?? profile?.id ?? null,
@@ -201,8 +221,9 @@ export default function InspectionTask({ bike, onUpdate }: InspectionTaskProps) 
       applyRecord(data);
       toast({
         title: 'Inspection complete',
-        description: hasIssues
-          ? 'Issues flagged — bike moved to Awaiting Approval'
+        description: nextStatus === 'pending_approval' ? 'Issues flagged — bike moved to Awaiting Approval'
+          : nextStatus === 'repair' ? 'Approved repairs outstanding — bike moved to Repair'
+          : nextStatus === 'ready' ? 'No issues — bike moved to Ready for Sale'
           : 'No issues — bike moved to Photos',
       });
       onUpdate();
@@ -221,10 +242,15 @@ export default function InspectionTask({ bike, onUpdate }: InspectionTaskProps) 
     );
   }
 
-  if (!inspection) return null;
+  // No inspection record yet (e.g. an owner, or a bike past the Inspection stage):
+  // issues can still be added by hand, which creates the record.
+  if (!inspection) {
+    return <InspectionFaults bikeId={bike.id} bikeStatus={bike.status} onUpdate={() => { void loadInspection(); onUpdate(); }} />;
+  }
 
   const completed = inspection.status === 'completed';
   const readOnly = completed || !canEdit;
+  const showIab = linked !== false || !!inspection.external_inspection_id || !!inspection.report_url;
 
   return (
     <>
@@ -254,7 +280,7 @@ export default function InspectionTask({ bike, onUpdate }: InspectionTaskProps) 
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
-        <div className="rounded-md border p-3 space-y-3">
+        {showIab && <div className="rounded-md border p-3 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-sm font-medium">InspectABike</p>
             {inspection.external_inspection_id ? (
@@ -313,10 +339,10 @@ export default function InspectionTask({ bike, onUpdate }: InspectionTaskProps) 
               Last synced {new Date(inspection.synced_at).toLocaleString()}
             </p>
           )}
-        </div>
+        </div>}
 
 
-        <div className="space-y-2">
+        {showIab && <div className="space-y-2">
           <Label htmlFor="inspection-url">Inspection report URL</Label>
           {readOnly ? (
             inspection.report_url ? (
@@ -340,7 +366,7 @@ export default function InspectionTask({ bike, onUpdate }: InspectionTaskProps) 
               onChange={(e) => setReportUrl(e.target.value)}
             />
           )}
-        </div>
+        </div>}
 
         <div className="space-y-2">
           <Label htmlFor="inspection-notes">Notes</Label>
@@ -400,8 +426,8 @@ export default function InspectionTask({ bike, onUpdate }: InspectionTaskProps) 
         )}
       </CardContent>
     </Card>
-    <InspectionFaults bikeId={bike.id} onUpdate={() => { loadInspection(); onUpdate(); }} />
-    {canEditLink && (
+    <InspectionFaults bikeId={bike.id} bikeStatus={bike.status} onUpdate={() => { void refreshAfterIssueChange(); onUpdate(); }} />
+    {canEditLink && showIab && (
       <EditInspectABikeLinkDialog
         open={editLinkOpen}
         onOpenChange={setEditLinkOpen}
