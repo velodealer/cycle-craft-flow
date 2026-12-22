@@ -3,18 +3,13 @@ import { investmentHolding } from '@/lib/investorDeployment';
 import InvestorPayouts from '@/components/investors/InvestorPayouts';
 import { type InvestorPayout } from '@/lib/investorPayouts';
 import LegacyInvestments from '@/components/investors/LegacyInvestments';
-import { useQuery } from '@tanstack/react-query';
-import { fetchAllRows } from '@/lib/fetchAll';
 import { type LegacyImport } from '@/lib/legacyInvestments';
 import { summariseInvestor, investorBikeMetrics, type InvestorMetricBike } from '@/lib/investorMetrics';
 import { purchaseVat } from '@/lib/purchaseVat';
 import { additionalComponentPartsCost } from '@/lib/componentBuildCosts';
-import { bikeVat } from '@/lib/bikeVat';
-import { useVatRegistered } from '@/hooks/useVatRegistered';
 import { useSearchParams } from 'react-router-dom';
 import { useMyInvestorPortfolios } from '@/hooks/useMyInvestorPortfolios';
 import { Link } from 'react-router-dom';
-import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { isBikeInStock } from '@/lib/bikeStockFilter';
 import BikeThumbnail from '@/components/bike/BikeThumbnail';
@@ -75,7 +70,7 @@ export default function InvestorDashboardPage() {
 
   const metricCosts = Object.fromEntries(Object.entries(costsByBike).map(([id, cost]) => [id, { partsCost: cost, jobsCost: 0 }]));
   const summary = summariseInvestor(bikes as InvestorMetricBike[], metricCosts, openingBalance, vatRegistered, legacyQuery.data ?? [], payoutQuery.data ?? []);
-  const computeBike = (b: InvestorBike) => {
+  const computeBike = (b: InvestorMetricBike) => {
     const m = investorBikeMetrics(b as InvestorMetricBike, metricCosts[b.id], vatRegistered);
     return { acquisition: m.acquisition, totalCosts: m.totalCost, revenue: m.revenue, gross: m.grossProfit, vat: m.netVat, net: m.netProfit, myReturn: m.investorReturn, isSold: m.isSold };
   };
