@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type React from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ChevronDown, ChevronLeft, Loader2, RotateCw, Upload, CheckCircle2, Plus, Trash2, ImagePlus } from 'lucide-react';
+import { Camera, ChevronDown, ChevronLeft, Loader2, RotateCw, Upload, CheckCircle2, Plus, Trash2, ImagePlus } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -12,10 +12,10 @@ import { toast } from '@/hooks/use-toast';
 import { bikeRef } from '@/lib/bikeReference';
 import GuidedCamera from '@/components/photos/GuidedCamera';
 import {
-  assetUrl, cropFileToSquare, deletePhotoRow, isMiscRow, nextMiscShot, loadPhotoGuide, publicPhotoUrl, saveShot, skipShot,
-  type BikePhotoRow, type GuideShot, type PhotoGuide,
+  assetUrl, cropFileToSquare, deletePhotoRow, isMiscRow, nextMiscShot, nextSectionExtraShot, loadPhotoGuide, publicPhotoUrl, saveShot, skipShot,
+  type BikePhotoRow, type GuideSection, type GuideShot, type PhotoGuide,
 } from '@/lib/photoGuide';
-import { canContinueToListing, firstMissingIndex, isSkippable, orderedCaptured } from '@/lib/photoGuideRules';
+import { canContinueToListing, firstMissingIndex, isSectionExtraShot, isSkippable, orderedCaptured, uploadBlocksListing } from '@/lib/photoGuideRules';
 import { syncShopifyQuietly } from '@/services/shopify';
 import { syncEbayQuietly } from '@/services/ebay';
 
@@ -37,7 +37,10 @@ export default function BikePhotosPage() {
   const [busy, setBusy] = useState(false);
   const slotInput = useRef<HTMLInputElement>(null);
   const miscInput = useRef<HTMLInputElement>(null);
+  const sectionInput = useRef<HTMLInputElement>(null);
   const [slotTarget, setSlotTarget] = useState<GuideShot | null>(null);
+  const [sectionTarget, setSectionTarget] = useState<GuideSection | null>(null);
+  const [sectionCameraShot, setSectionCameraShot] = useState<GuideShot | null>(null);
 
   const load = useCallback(async () => {
     if (!id) return;
@@ -55,11 +58,11 @@ export default function BikePhotosPage() {
   // A shot counts as done once captured locally, even while it is still uploading.
   const records = useMemo(() => {
     const m = new Map(rows.filter((r) => !isMiscRow(r)).map((r) => [r.shot_id, { shot_id: r.shot_id, status: r.status }]));
-    for (const k of Object.keys(pending)) if (!k.startsWith('misc-') && uploads[k] !== 'failed') m.set(k, { shot_id: k, status: 'captured' });
+    for (const k of Object.keys(pending)) if (!k.startsWith('misc-') && !isSectionExtraShot(k) && uploads[k] !== 'failed') m.set(k, { shot_id: k, status: 'captured' });
     return [...m.values()];
   }, [rows, pending, uploads]);
   const doneCount = records.length;
-  const anyUploading = Object.values(uploads).some((u) => u === 'uploading' || u === 'failed');
+  const anyUploading = Object.entries(uploads).some(([shotId, state]) => uploadBlocksListing(shotId, state));
   const ready = canContinueToListing(shots, records) && !anyUploading;
 
   const upload = useCallback(async (shot: GuideShot, p: Pending) => {
@@ -155,11 +158,17 @@ export default function BikePhotosPage() {
     try { const r = await cropFileToSquare(file); capture(shot, r.blob, r.width, r.height); }
     catch { toast({ title: `Could not read ${file.name}`, description: 'Try a JPG or PNG file.', variant: 'destructive' }); }
   };
-  const miscRows = rows.filter(isMiscRow).sort((a, b) => a.shot_number - b.shot_number);
+  const extraRowsForNumbering = () => [
+    ...rows,
+    ...Object.keys(pending).map((k) => ({
+      shot_number: k.startsWith('misc-') ? Number(k.split('-')[1]) : isSectionExtraShot(k) ? Number(k.split('.')[2]) : 0,
+    })).filter((r) => r.shot_number > 100),
+  ];
+  const miscRows = rows.filter((r) => isMiscRow(r) && !isSectionExtraShot(r.shot_id)).sort((a, b) => a.shot_number - b.shot_number);
   const miscPending = Object.keys(pending).filter((k) => k.startsWith('misc-') && !rows.some((r) => r.shot_id === k));
   const addMisc = async (files: FileList | File[] | null) => {
     if (!files?.length) return;
-    let base = [...rows];
+    let base = extraRowsForNumbering();
     for (const file of Array.from(files)) {
       const shot = nextMiscShot(base);
       base = [...base, { shot_number: shot.n } as BikePhotoRow];
@@ -167,9 +176,35 @@ export default function BikePhotosPage() {
       catch { toast({ title: `Could not read ${file.name}`, variant: 'destructive' }); }
     }
   };
-  const removeMisc = async (row: BikePhotoRow) => {
-    try { await deletePhotoRow(row); setRows((rs) => rs.filter((x) => x.shot_id !== row.shot_id)); }
-    catch (e: any) { toast({ title: 'Could not remove', description: e.message, variant: 'destructive' }); }
+  const addSectionExtras = async (section: GuideSection, files: FileList | File[] | null) => {
+    if (!files?.length) return;
+    let base = extraRowsForNumbering();
+    for (const file of Array.from(files)) {
+      const shot = nextSectionExtraShot(section, base);
+      base = [...base, { shot_number: shot.n } as BikePhotoRow];
+      try { const r = await cropFileToSquare(file); capture(shot, r.blob, r.width, r.height); }
+      catch { toast({ title: `Could not read ${file.name}`, variant: 'destructive' }); }
+    }
+  };
+  const openSectionCamera = (section: GuideSection) => {
+    setSectionCameraShot(nextSectionExtraShot(section, extraRowsForNumbering()));
+  };
+  const pickSectionFiles = (section: GuideSection) => {
+    setSectionTarget(section);
+    sectionInput.current?.click();
+  };
+  const removeExtra = async (row: BikePhotoRow) => {
+    try {
+      await deletePhotoRow(row);
+      setRows((rs) => rs.filter((x) => x.shot_id !== row.shot_id));
+      setPending((ps) => {
+        const next = { ...ps };
+        if (next[row.shot_id]) URL.revokeObjectURL(next[row.shot_id].url);
+        delete next[row.shot_id];
+        return next;
+      });
+      setUploads((us) => { const next = { ...us }; delete next[row.shot_id]; return next; });
+    } catch (e: any) { toast({ title: 'Could not remove', description: e.message, variant: 'destructive' }); }
   };
 
   const continueToListing = async () => {
@@ -228,6 +263,8 @@ export default function BikePhotosPage() {
 
       {guide.sections.map((sec) => {
         const list = shots.filter((s) => s.section === sec.id);
+        const extras = rows.filter((r) => isSectionExtraShot(r.shot_id, sec.id)).sort((a, b) => a.shot_number - b.shot_number);
+        const extrasPending = Object.keys(pending).filter((k) => isSectionExtraShot(k, sec.id) && !rows.some((r) => r.shot_id === k));
         if (!list.length) return null;
         return (
           <section key={sec.id} className="space-y-2">
@@ -263,6 +300,35 @@ export default function BikePhotosPage() {
                   </div>
                 );
               })}
+              {extras.map((r) => (
+                <div key={r.shot_id} className="space-y-1">
+                  <div className="relative aspect-square overflow-hidden rounded-md border border-border">
+                    <img src={pending[r.shot_id]?.url ?? publicPhotoUrl(r) ?? ''} alt={`${sec.title} extra photo`} className="h-full w-full object-cover" loading="lazy" />
+                    <Button size="icon" variant="secondary" className="absolute right-1.5 top-1.5 h-7 w-7" onClick={() => removeExtra(r)} aria-label={`Remove ${sec.title} extra photo`}><Trash2 className="h-3.5 w-3.5" /></Button>
+                  </div>
+                  <p className="text-xs text-muted-foreground">Optional extra</p>
+                </div>
+              ))}
+              {extrasPending.map((k) => (
+                <div key={k} className="space-y-1">
+                  <div className="relative aspect-square overflow-hidden rounded-md border border-border">
+                    <img src={pending[k].url} alt={`${sec.title} extra photo`} className="h-full w-full object-cover" />
+                    <span className="absolute bottom-1.5 right-1.5 flex items-center gap-1 rounded bg-background/90 px-1.5 text-xs text-foreground">
+                      {uploads[k] === 'failed' ? 'Failed' : <><Loader2 className="h-3 w-3 animate-spin" />Uploading</>}
+                    </span>
+                  </div>
+                  <p className="text-xs text-muted-foreground">Optional extra</p>
+                </div>
+              ))}
+              <div {...dropProps(`section-${sec.id}`, (fs) => void addSectionExtras(sec, fs))}
+                className={`flex aspect-square flex-col items-center justify-center gap-2 rounded-md border border-dashed p-2 text-center text-xs text-muted-foreground ${dragOver === `section-${sec.id}` ? 'border-primary bg-primary/10' : 'border-border'}`}>
+                <Plus className="h-5 w-5" />
+                <span>{dragOver === `section-${sec.id}` ? 'Drop to add' : 'Add extra photos'}<br />Optional</span>
+                <div className="flex flex-wrap justify-center gap-1">
+                  <Button type="button" variant="outline" size="sm" className="h-7 px-2 text-xs" onClick={() => openSectionCamera(sec)} aria-label={`Take extra ${sec.title} photo`}><Camera className="mr-1 h-3.5 w-3.5" />Take</Button>
+                  <Button type="button" variant="outline" size="sm" className="h-7 px-2 text-xs" onClick={() => pickSectionFiles(sec)} aria-label={`Upload extra ${sec.title} photos`}><ImagePlus className="mr-1 h-3.5 w-3.5" />Upload</Button>
+                </div>
+              </div>
             </div>
           </section>
         );
@@ -270,12 +336,12 @@ export default function BikePhotosPage() {
 
       <section className="space-y-2">
         <h2 className="label-text">Extras</h2>
-        <p className="text-sm text-muted-foreground">Optional extra photos — accessories, chips, scratches, receipts. Added after the guided shots on listings.</p>
+        <p className="text-sm text-muted-foreground">Optional general photos — accessories, chips, scratches, receipts. Added after the guided and section photos on listings.</p>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
           {miscRows.map((r) => (
             <div key={r.shot_id} className="relative aspect-square overflow-hidden rounded-md border border-border">
               <img src={pending[r.shot_id]?.url ?? publicPhotoUrl(r) ?? ''} alt="Extra photo" className="h-full w-full object-cover" loading="lazy" />
-              <Button size="icon" variant="secondary" className="absolute right-1.5 top-1.5 h-7 w-7" onClick={() => removeMisc(r)} aria-label="Remove photo"><Trash2 className="h-3.5 w-3.5" /></Button>
+              <Button size="icon" variant="secondary" className="absolute right-1.5 top-1.5 h-7 w-7" onClick={() => removeExtra(r)} aria-label="Remove photo"><Trash2 className="h-3.5 w-3.5" /></Button>
             </div>
           ))}
           {miscPending.map((k) => (
@@ -292,6 +358,7 @@ export default function BikePhotosPage() {
           </button>
         </div>
         <input ref={miscInput} type="file" accept="image/*,.heic,.heif" multiple className="hidden" onChange={(e) => { void addMisc(e.target.files); e.target.value = ''; }} />
+        <input ref={sectionInput} type="file" accept="image/*,.heic,.heif" multiple className="hidden" onChange={(e) => { if (sectionTarget) void addSectionExtras(sectionTarget, e.target.files); e.target.value = ''; }} />
         <input ref={slotInput} type="file" accept="image/*,.heic,.heif" className="hidden" onChange={(e) => { void onSlotFile(e.target.files?.[0]); e.target.value = ''; }} />
       </section>
 
@@ -335,6 +402,10 @@ export default function BikePhotosPage() {
       {cameraAt !== null && (
         <GuidedCamera shots={shots} index={cameraAt} lastThumb={lastThumb}
           onUse={capture} onSkip={skip} nextIndex={nextIndex} onClose={() => setCameraAt(null)} />
+      )}
+      {sectionCameraShot && (
+        <GuidedCamera extra shots={[sectionCameraShot]} index={0} lastThumb={lastThumb}
+          onUse={capture} onSkip={() => undefined} nextIndex={() => -1} onClose={() => setSectionCameraShot(null)} />
       )}
     </div>
   );

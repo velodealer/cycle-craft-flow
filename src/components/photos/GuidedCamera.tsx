@@ -15,9 +15,11 @@ interface Props {
   /** Called after each capture/skip; returns next index or -1 when all done. */
   nextIndex: (after: number, justDone: string) => number;
   onClose: () => void;
+  /** Optional section extras have no outline, skip action or guided-step count. */
+  extra?: boolean;
 }
 
-export default function GuidedCamera({ shots, index: startIndex, lastThumb, onUse, onSkip, nextIndex, onClose }: Props) {
+export default function GuidedCamera({ shots, index: startIndex, lastThumb, onUse, onSkip, nextIndex, onClose, extra = false }: Props) {
   const [index, setIndex] = useState(startIndex);
   const shot = shots[index];
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -97,7 +99,7 @@ export default function GuidedCamera({ shots, index: startIndex, lastThumb, onUs
       <div className="flex flex-1 flex-col justify-end gap-2 px-4 pb-3 pt-[max(env(safe-area-inset-top),12px)]">
         <div className="flex items-center gap-2 text-sm">
           <button aria-label="Close camera" onClick={onClose} className="rounded-full p-2 hover:bg-[hsl(var(--camera-muted))]"><X className="h-5 w-5" /></button>
-          <span className="font-medium tabular-nums">{index + 1} / {shots.length}</span>
+          <span className="font-medium tabular-nums">{extra ? 'Optional extra' : `${index + 1} / ${shots.length}`}</span>
           <span className={`rounded-full px-2 py-0.5 text-xs ${nonDrive ? 'bg-[hsl(var(--camera-accent))] text-[hsl(var(--camera-bg))]' : 'bg-[hsl(var(--camera-muted))]'}`}>{shot.side}</span>
           <span className="truncate opacity-80">{shot.title}</span>
           {torch !== null && !review && (
@@ -112,10 +114,10 @@ export default function GuidedCamera({ shots, index: startIndex, lastThumb, onUs
         <video ref={videoRef} playsInline muted autoPlay className={`absolute inset-0 h-full w-full object-cover ${review || mode !== 'live' ? 'invisible' : ''}`} />
         {review && <img src={review.url} alt="Captured" className="absolute inset-0 h-full w-full object-cover" />}
         {mode === 'fallback' && !review && (
-          <p className="absolute inset-x-0 bottom-3 px-6 text-center text-sm opacity-80">Camera not available here — tap the shutter to use your phone's camera, framed like the outline.</p>
+          <p className="absolute inset-x-0 bottom-3 px-6 text-center text-sm opacity-80">Camera not available here — tap the shutter to use your phone's camera{extra ? '' : ', framed like the outline'}.</p>
         )}
-        <img src={assetUrl(shot.overlay)} alt="" aria-hidden
-          style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', pointerEvents: 'none', opacity: review ? 0.3 : 1 }} />
+        {shot.overlay && <img src={assetUrl(shot.overlay)} alt="" aria-hidden
+          style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', pointerEvents: 'none', opacity: review ? 0.3 : 1 }} />}
       </div>
 
       {/* Bottom band */}
@@ -129,7 +131,7 @@ export default function GuidedCamera({ shots, index: startIndex, lastThumb, onUs
           <>
             <div className="flex w-20 flex-col items-start gap-2">
               {lastThumb ? <img src={lastThumb} alt="Last photo" className="h-14 w-14 rounded-md object-cover" /> : <div className="h-14 w-14 rounded-md border border-[hsl(var(--camera-muted))]" />}
-              {isSkippable(shot) && <button className="text-xs underline opacity-80" onClick={() => setSkipOpen(true)}>Skip</button>}
+              {!extra && isSkippable(shot) && <button className="text-xs underline opacity-80" onClick={() => setSkipOpen(true)}>Skip</button>}
             </div>
             <button aria-label="Take photo" disabled={mode === 'starting'}
               onClick={() => (mode === 'live' ? capture() : fileRef.current?.click())}
@@ -151,7 +153,7 @@ export default function GuidedCamera({ shots, index: startIndex, lastThumb, onUs
 
       <Sheet open={showExample} onOpenChange={setShowExample}>
         <SheetContent side="bottom" className="z-[110] max-h-[85dvh] overflow-y-auto">
-          <SheetHeader><SheetTitle>{shot.n}. {shot.title}</SheetTitle></SheetHeader>
+          <SheetHeader><SheetTitle>{extra ? shot.title : `${shot.n}. ${shot.title}`}</SheetTitle></SheetHeader>
           {shot.example && <img src={assetUrl(shot.example)} alt={`Example: ${shot.title}`} className="mx-auto mt-3 aspect-square w-full max-w-md rounded-md object-cover" />}
           <p className="mt-3 text-sm">{shot.instruction}</p>
           <p className="mt-2 text-sm text-muted-foreground">Check: {shot.check}</p>

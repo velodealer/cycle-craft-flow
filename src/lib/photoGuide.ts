@@ -1,6 +1,6 @@
 import { supabase } from '@/integrations/supabase/client';
 import { toWebSafeImage } from '@/utils/photoUpload';
-import { photoPath, squareCrop } from './photoGuideRules';
+import { photoPath, sectionExtraShotId, squareCrop } from './photoGuideRules';
 
 export interface GuideSection { id: string; title: string; hint: string }
 export interface GuideShot {
@@ -87,6 +87,21 @@ export const isMiscRow = (r: Pick<BikePhotoRow, 'shot_number'>) => r.shot_number
 export function nextMiscShot(rows: Pick<BikePhotoRow, 'shot_number'>[]): GuideShot {
   const n = Math.max(100, ...rows.map((r) => r.shot_number)) + 1;
   return { n, id: `misc-${n}-${Date.now().toString(36)}`, section: MISC_SECTION, title: `Extra ${n - 100}`, side: '', prompt: '', instruction: '', check: '', overlay: '', example: null };
+}
+
+/** An optional extra belongs to its guide section but is numbered after the required flow. */
+export function nextSectionExtraShot(section: GuideSection, rows: Pick<BikePhotoRow, 'shot_number'>[]): GuideShot {
+  const base = nextMiscShot(rows);
+  return {
+    ...base,
+    id: sectionExtraShotId(section.id, base.n, Date.now().toString(36)),
+    section: section.id,
+    title: `${section.title} extra photo`,
+    side: 'Optional',
+    prompt: 'Take any extra angle or detail that is useful',
+    instruction: `Add an optional extra photo for ${section.title.toLowerCase()}. Frame the detail clearly and avoid glare.`,
+    check: 'Check that the detail is sharp and easy to see.',
+  };
 }
 export async function deletePhotoRow(row: BikePhotoRow) {
   if (row.storage_path) await supabase.storage.from('bike-photos').remove([row.storage_path]);

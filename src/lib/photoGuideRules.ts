@@ -1,7 +1,17 @@
 // Pure, import-free rules for the guided Photos step (tested in supabase/functions/_shared).
 
-export interface GuideShotLite { n: number; id: string; skip_reasons?: string[] | null }
+export interface GuideShotLite { n: number; id: string; section?: string; skip_reasons?: string[] | null }
 export interface ShotRecord { shot_id: string; status: 'captured' | 'skipped' }
+
+export const sectionExtraPrefix = (sectionId: string) => `extra.${sectionId}.`;
+export const sectionExtraShotId = (sectionId: string, n: number, token: string) =>
+  `${sectionExtraPrefix(sectionId)}${n}.${token}`;
+export const isSectionExtraShot = (shotId: string, sectionId?: string) =>
+  sectionId ? shotId.startsWith(sectionExtraPrefix(sectionId)) : /^extra\.[a-z0-9-]+\.\d+\./i.test(shotId);
+
+/** Optional extras may fail without blocking; an active upload must finish before listing. */
+export const uploadBlocksListing = (shotId: string, state?: 'uploading' | 'saved' | 'failed') =>
+  state === 'uploading' || (state === 'failed' && !isSectionExtraShot(shotId));
 
 /** Shots 1–3 (side profile and both three-quarters) must always be captured. */
 export const isSkippable = (shot: GuideShotLite) => shot.n > 3;
@@ -39,8 +49,18 @@ export function firstMissingIndex(shots: GuideShotLite[], records: ShotRecord[],
  */
 export function orderedCaptured<T extends { status: string; shot_number: number; shot_id?: string }>(rows: T[], shots: GuideShotLite[] = []) {
   const place = new Map(shots.map((s) => [s.id, s.n]));
-  const key = (r: T) => (r.shot_id ? place.get(r.shot_id) : undefined) ?? r.shot_number;
-  return rows.filter((r) => r.status === 'captured').sort((a, b) => key(a) - key(b));
+  const sectionEnd = new Map<string, number>();
+  for (const shot of shots) {
+    if (shot.section) sectionEnd.set(shot.section, Math.max(sectionEnd.get(shot.section) ?? 0, shot.n));
+  }
+  const key = (r: T) => {
+    const guided = r.shot_id ? place.get(r.shot_id) : undefined;
+    if (guided !== undefined) return guided;
+    const section = shots.find((s) => s.section && r.shot_id && isSectionExtraShot(r.shot_id, s.section))?.section;
+    return section ? (sectionEnd.get(section) ?? r.shot_number) + 0.5 : r.shot_number;
+  };
+  return rows.filter((r) => r.status === 'captured').sort((a, b) =>
+    key(a) - key(b) || a.shot_number - b.shot_number || (a.shot_id ?? '').localeCompare(b.shot_id ?? ''));
 }
 
 export const photoPath = (businessId: string, bikeId: string, shot: GuideShotLite) =>

@@ -1,5 +1,5 @@
 import { assertEquals } from 'https://deno.land/std@0.224.0/assert/mod.ts';
-import { canContinueToListing, firstMissingIndex, orderedCaptured, photoPath, skipReasonsFor, squareCrop } from '../../../src/lib/photoGuideRules.ts';
+import { canContinueToListing, firstMissingIndex, isSectionExtraShot, orderedCaptured, photoPath, sectionExtraShotId, skipReasonsFor, squareCrop, uploadBlocksListing } from '../../../src/lib/photoGuideRules.ts';
 
 const shots = Array.from({ length: 18 }, (_, i) => ({ n: i + 1, id: `s${i + 1}` }));
 const all = (status: 'captured' | 'skipped') => shots.map((s) => ({ shot_id: s.id, status }));
@@ -43,4 +43,39 @@ Deno.test('photos saved before the derailleur step was added keep guide order', 
     { status: 'captured', shot_number: 14, shot_id: 'chainset-front-mech' },
   ];
   assertEquals(orderedCaptured(rows, guide).map((r) => r.shot_id), ['chainset-front-mech', 'front-derailleur', 'cockpit', 'misc-101-x']);
+});
+
+Deno.test('optional section extras do not count as guided steps', () => {
+  const extraId = sectionExtraShotId('drive', 101, 'abc');
+  assertEquals(isSectionExtraShot(extraId, 'drive'), true);
+  assertEquals(isSectionExtraShot(extraId, 'frame'), false);
+  assertEquals(canContinueToListing(shots, [...all('captured'), { shot_id: extraId, status: 'captured' }]), true);
+  assertEquals(canContinueToListing(shots, [{ shot_id: extraId, status: 'captured' }, ...all('captured').slice(1)]), false);
+});
+
+Deno.test('a failed optional extra never blocks listing, but an active upload does', () => {
+  const extraId = sectionExtraShotId('full', 101, 'abc');
+  assertEquals(uploadBlocksListing(extraId, 'failed'), false);
+  assertEquals(uploadBlocksListing(extraId, 'uploading'), true);
+  assertEquals(uploadBlocksListing('side-profile', 'failed'), true);
+  assertEquals(uploadBlocksListing(extraId, 'saved'), false);
+});
+
+Deno.test('section extras stay after their section and before general extras', () => {
+  const guide = [
+    { n: 1, id: 'side-profile', section: 'full' },
+    { n: 4, id: 'top-down', section: 'full' },
+    { n: 12, id: 'drivetrain', section: 'drive' },
+  ];
+  const rows = [
+    { status: 'captured', shot_number: 103, shot_id: 'misc-103-x' },
+    { status: 'captured', shot_number: 12, shot_id: 'drivetrain' },
+    { status: 'captured', shot_number: 102, shot_id: sectionExtraShotId('drive', 102, 'b') },
+    { status: 'captured', shot_number: 1, shot_id: 'side-profile' },
+    { status: 'captured', shot_number: 101, shot_id: sectionExtraShotId('full', 101, 'a') },
+    { status: 'captured', shot_number: 4, shot_id: 'top-down' },
+  ];
+  assertEquals(orderedCaptured(rows, guide).map((r) => r.shot_id), [
+    'side-profile', 'top-down', 'extra.full.101.a', 'drivetrain', 'extra.drive.102.b', 'misc-103-x',
+  ]);
 });
