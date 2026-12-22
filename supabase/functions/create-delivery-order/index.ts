@@ -10,6 +10,7 @@ import { assertTenantRow } from '../_shared/tenant.ts';
 import { handoverAllowed } from '../_shared/handover.ts';
 import { deliveryOverrideProfile } from '../_shared/delivery-override.ts';
 import { saveCourierMovement } from '../_shared/courier-movement.ts';
+import { demoBlock } from '../_shared/demo.ts';
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
@@ -38,6 +39,7 @@ Deno.serve(async (req) => {
     const body = await req.json().catch(() => ({}));
     const bikeId = typeof body.bike_id === 'string' ? body.bike_id.trim() : '';
     try { await assertTenantRow(supabase, req, 'bikes', bikeId); } catch (e) { return new Response(JSON.stringify({ error: (e as Error).message }), { status: (e as { status?: number }).status ?? 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }); }
+    { const demo = await demoBlock(supabase, 'bikes', bikeId, corsHeaders); if (demo) return demo; }
     if (!UUID_RE.test(bikeId)) return json({ error: 'A valid bike_id is required' }, 400);
     const partExchangeBikeId = typeof body.part_exchange_bike_id === 'string' ? body.part_exchange_bike_id.trim() : '';
     const partExchangeType = typeof body.part_exchange_type === 'string' ? body.part_exchange_type.trim() : '';

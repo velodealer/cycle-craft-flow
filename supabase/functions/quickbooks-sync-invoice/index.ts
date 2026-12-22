@@ -21,6 +21,7 @@ import { assertTenantRow } from '../_shared/tenant.ts';
 import { isScheduledCall } from '../_shared/scheduled.ts';
 import { canUpdateInvoicePrice, isInvoicePriceSync, qboInvoicePaid } from '../_shared/invoice-price-sync.ts';
 import { z } from 'npm:zod@3';
+import { demoBlock } from '../_shared/demo.ts';
 
 /** QuickBooks 610 "Object Not Found" — deleted, inactive or wrong-type stored ID. */
 function isStaleRefError(e: unknown) {
@@ -74,6 +75,7 @@ Deno.serve(async (req) => {
       .maybeSingle();
     if (invError) throw new Error(invError.message);
     if (!invoice) return json({ error: 'Invoice not found' }, 404);
+    { const demo = await demoBlock(supabase, 'invoices', invoiceId, corsHeaders, true); if (demo) return demo; }
     businessId = invoice.business_id;
     priceSync = isInvoicePriceSync(invoice, body.price_sync === true);
     if (priceSync && !canUpdateInvoicePrice(invoice)) return json({ ok: true, skipped: 'Paid or cancelled invoice left unchanged' });

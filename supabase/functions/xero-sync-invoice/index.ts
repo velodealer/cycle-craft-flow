@@ -15,6 +15,7 @@ import { assertTenantRow } from '../_shared/tenant.ts';
 import { isScheduledCall } from '../_shared/scheduled.ts';
 import { canUpdateInvoicePrice, isInvoicePriceSync, xeroInvoicePaid } from '../_shared/invoice-price-sync.ts';
 import { z } from 'npm:zod@3';
+import { demoBlock } from '../_shared/demo.ts';
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
@@ -53,6 +54,7 @@ Deno.serve(async (req) => {
     if (error) throw new Error(error.message);
     const inv = invoice as any;
     if (!inv || (businessId !== null && inv.business_id !== businessId)) return json({ error: 'Invoice not found' }, 404);
+    { const demo = await demoBlock(supabase, 'invoices', invoiceId, corsHeaders, true); if (demo) return demo; }
     if (businessId === null) businessId = inv.business_id as string;
     priceSync = isInvoicePriceSync(inv, parsed.data.price_sync === true);
     if (priceSync && !canUpdateInvoicePrice(inv)) return json({ ok: true, skipped: 'Paid or cancelled invoice left unchanged' });

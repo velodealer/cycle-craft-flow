@@ -10,6 +10,7 @@ import {
 } from '../_shared/cycle-courier.ts';
 import { logBikeActivity } from '../_shared/activity.ts';
 import { saveCourierMovement } from '../_shared/courier-movement.ts';
+import { demoBlock } from '../_shared/demo.ts';
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), {
   status,
@@ -57,6 +58,7 @@ Deno.serve(async (req) => {
 
     const { data: bike } = await supabase.from('bikes').select('id, reference, make, model, status').eq('id', bike_id).eq('business_id', businessId).maybeSingle();
     if (!bike) return json({ error: 'Bike not found' }, 404);
+    { const demo = await demoBlock(supabase, 'bikes', bike_id, corsHeaders); if (demo) return demo; }
 
     const response = await cycleCourierFetch(supabase as any, businessId, `/orders/${encodeURIComponent(ref)}`, { method: 'GET' });
     if (response.status === 404 || response.status === 403) {

@@ -218,9 +218,11 @@ export async function notifyFaultsAwaitingApproval(
     const { faultsEmail } = await import('./email-templates.ts');
     const { data: bike } = await supabase
       .from('bikes')
-      .select('id, reference, make, model, business_id')
+      .select('id, reference, make, model, business_id, is_demo')
       .eq('id', bikeId)
       .maybeSingle();
+    // Demo bikes (walkthrough) never send an email; an unreadable bike is treated the same way.
+    if (!bike || (bike as any).is_demo) return;
     const businessId = (bike as any)?.business_id ?? null;
     const settings = await loadEmailSettings(supabase, businessId);
     const { subject, html } = faultsEmail(bike ?? { id: bikeId }, pending, appUrl(settings));
@@ -241,9 +243,11 @@ export async function notifyLogistics(
     const { logisticsEmail } = await import('./email-templates.ts');
     const { data: bike } = await supabase
       .from('bikes')
-      .select('id, reference, make, model, business_id')
+      .select('id, reference, make, model, business_id, is_demo')
       .eq('id', bikeId)
       .maybeSingle();
+    // Demo bikes (walkthrough) never send an email; an unreadable bike is treated the same way.
+    if (!bike || (bike as any).is_demo) return;
     const businessId = (bike as any)?.business_id ?? null;
     const settings = await loadEmailSettings(supabase, businessId);
     const { subject, html } = logisticsEmail({ bike: bike ?? { id: bikeId }, ...opts, appUrl: appUrl(settings) });

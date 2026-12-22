@@ -4,6 +4,7 @@
 import { iabFetch, syncBikeStatusFromFaults } from './inspectabike.ts';
 import { logBikeActivity } from './activity.ts';
 import { isManualFault } from './manual-fault.ts';
+import { isDemo } from './demo.ts';
 
 // deno-lint-ignore no-explicit-any
 export async function applyFaultDecision(supabase: any, fault: any, decision: 'approved' | 'declined', note: string | undefined, actorName: string, actorId: string | null) {
@@ -40,7 +41,8 @@ export async function applyFaultDecision(supabase: any, fault: any, decision: 'a
       let createdJobId: string | null = null;
 
       try {
-        if (!fault.part_id && Number(fault.parts_cost) > 0) {
+        // The demo bike's practice repair creates a job but never a stock part.
+        if (!fault.part_id && Number(fault.parts_cost) > 0 && !(await isDemo(supabase, 'bikes', fault.bike_id))) {
           const { data: part, error: partError } = await supabase
             .from('parts')
             .insert({

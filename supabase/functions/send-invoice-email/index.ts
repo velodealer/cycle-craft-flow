@@ -3,6 +3,7 @@ import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
 import { z } from 'npm:zod@3';
 import { emailServiceClient, loadEmailSettings, appUrl, DEFAULT_FROM } from '../_shared/email.ts';
 import { fetchQboInvoiceLink } from '../_shared/quickbooks-invoice-doc.ts';
+import { demoBlock } from '../_shared/demo.ts';
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
@@ -39,6 +40,7 @@ Deno.serve(async (req) => {
       .maybeSingle();
     if (ie) return json({ error: ie.message }, 500);
     if (!inv || inv.business_id !== profile.business_id) return json({ error: 'Invoice not found' }, 404);
+    { const demo = await demoBlock(supabase, 'invoices', parsed.data.invoice_id, corsHeaders); if (demo) return demo; }
 
     // Invoices only ever go to the customer's saved email address.
     const to = inv.external_owners?.email;

@@ -2,8 +2,8 @@
 
 First-login walkthrough with a demo bike (plan: .lovable/plan/first-login-walkthrough-with-a-demo-bike-2026-12-22.md)
 
-- [ ] Database: is_demo columns, guards, DEMO- invoice numbers, no staff time, walkthrough functions, remove-demo action
-- [ ] Server: refuse demo bikes in every function that calls an outside service or sends email
+- [x] Database: is_demo columns, guards, DEMO- invoice numbers, no staff time, walkthrough functions, remove-demo action
+- [x] Server: refuse demo bikes in every function that calls an outside service or sends email
 - [ ] Exclude demo records from totals, reports, invoices, exports, staff hours
 - [ ] Setup screens: welcome, address + prefix, VAT yes/no, one-click bays A1 to A10
 - [ ] Walkthrough engine: highlight, step panel, Continue setup banner, saved progress

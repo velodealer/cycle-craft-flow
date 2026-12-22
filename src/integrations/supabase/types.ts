@@ -443,6 +443,7 @@ export type Database = {
           id: string
           intake_date: string
           investor_id: string | null
+          is_demo: boolean
           is_electric: boolean
           is_export: boolean
           listing_description: string | null
@@ -528,6 +529,7 @@ export type Database = {
           id?: string
           intake_date?: string
           investor_id?: string | null
+          is_demo?: boolean
           is_electric?: boolean
           is_export?: boolean
           listing_description?: string | null
@@ -612,6 +614,7 @@ export type Database = {
           id?: string
           intake_date?: string
           investor_id?: string | null
+          is_demo?: boolean
           is_electric?: boolean
           is_export?: boolean
           listing_description?: string | null
@@ -1654,6 +1657,7 @@ export type Database = {
           created_at: string
           email: string | null
           id: string
+          is_demo: boolean
           name: string
           notes: string | null
           phone: string | null
@@ -1667,6 +1671,7 @@ export type Database = {
           created_at?: string
           email?: string | null
           id?: string
+          is_demo?: boolean
           name: string
           notes?: string | null
           phone?: string | null
@@ -1679,6 +1684,7 @@ export type Database = {
           created_at?: string
           email?: string | null
           id?: string
+          is_demo?: boolean
           name?: string
           notes?: string | null
           phone?: string | null
@@ -2420,6 +2426,7 @@ export type Database = {
           gross: number
           id: string
           invoice_number: string
+          is_demo: boolean
           is_export: boolean
           issued_at: string | null
           job_id: string | null
@@ -2461,6 +2468,7 @@ export type Database = {
           gross: number
           id?: string
           invoice_number: string
+          is_demo?: boolean
           is_export?: boolean
           issued_at?: string | null
           job_id?: string | null
@@ -2501,6 +2509,7 @@ export type Database = {
           gross?: number
           id?: string
           invoice_number?: string
+          is_demo?: boolean
           is_export?: boolean
           issued_at?: string | null
           job_id?: string | null
@@ -4503,6 +4512,7 @@ export type Database = {
           id: string
           intake_date: string
           investor_id: string | null
+          is_demo: boolean
           is_electric: boolean
           is_export: boolean
           listing_description: string | null
@@ -4717,6 +4727,7 @@ export type Database = {
           id: string
           intake_date: string
           investor_id: string | null
+          is_demo: boolean
           is_electric: boolean
           is_export: boolean
           listing_description: string | null
@@ -4864,6 +4875,10 @@ export type Database = {
         }
       }
       strip_component: { Args: { p: Json }; Returns: Json }
+      walkthrough_save: {
+        Args: { _action: string; _flag?: string }
+        Returns: Json
+      }
     }
     Enums: {
       bike_source: "owned" | "customer_consignment" | "investor"

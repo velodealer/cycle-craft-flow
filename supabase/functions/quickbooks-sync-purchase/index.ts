@@ -21,6 +21,7 @@ import { findAccountsReceivableAccount, findOrCreateCustomer } from '../_shared/
 import { assertTenantRow } from '../_shared/tenant.ts';
 import { z } from 'npm:zod@3';
 import { exchangeStockPurchase, exchangeStockAccount } from '../_shared/exchange-stock.ts';
+import { demoBlock } from '../_shared/demo.ts';
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
@@ -46,6 +47,7 @@ Deno.serve(async (req) => {
     stockTable = parsed.data.part_id ? 'parts' : 'bikes';
     bikeId = parsed.data.part_id || parsed.data.bike_id;
     try { await assertTenantRow(supabase, req, stockTable, bikeId); } catch (e) { return new Response(JSON.stringify({ error: (e as Error).message }), { status: (e as { status?: number }).status ?? 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }); }
+    { const demo = await demoBlock(supabase, stockTable === 'parts' ? 'parts' : 'bikes', bikeId, corsHeaders, true); if (demo) return demo; }
     if (!bikeId) return json({ error: 'bike_id is required' }, 400);
 
     const { data: row, error: bikeError } = await supabase

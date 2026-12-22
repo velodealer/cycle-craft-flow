@@ -7,6 +7,7 @@ import { logBikeActivity } from '../_shared/activity.ts';
 import { assertTenantRow } from '../_shared/tenant.ts';
 import { saveCourierMovement } from '../_shared/courier-movement.ts';
 import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
+import { demoBlock } from '../_shared/demo.ts';
 
 serve(async (req) => {
   if (req.method === 'OPTIONS') {
@@ -36,6 +37,7 @@ serve(async (req) => {
     }
 
     try { await assertTenantRow(supabase, req, 'bikes', bike_id || '00000000-0000-0000-0000-000000000000'); } catch (e) { return new Response(JSON.stringify({ success: false, error: (e as Error).message }), { status: (e as { status?: number }).status ?? 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }); }
+    { const demo = await demoBlock(supabase, 'bikes', bike_id, corsHeaders); if (demo) return demo; }
     console.log('Creating collection order for bike:', bike_id);
 
     // 1. Get bike details

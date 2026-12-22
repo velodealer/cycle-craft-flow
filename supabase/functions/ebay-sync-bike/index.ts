@@ -12,6 +12,7 @@ import {
 import { logBikeActivity } from '../_shared/activity.ts';
 import { assertTenantRow } from '../_shared/tenant.ts';
 import { logSystemError } from '../_shared/system-error.ts';
+import { demoBlock } from '../_shared/demo.ts';
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
@@ -38,6 +39,7 @@ Deno.serve(async (req) => {
   const body = await req.json().catch(() => ({}));
   const bikeId = String(body.bike_id ?? '');
   try { await assertTenantRow(supabase, req, 'bikes', bikeId); } catch (e) { return new Response(JSON.stringify({ error: (e as Error).message }), { status: (e as { status?: number }).status ?? 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }); }
+  { const demo = await demoBlock(supabase, 'bikes', bikeId, corsHeaders); if (demo) return demo; }
   const action = String(body.action ?? 'list');
   if (!bikeId) return json({ error: 'bike_id is required' }, 400);
 
