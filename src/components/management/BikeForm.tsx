@@ -2,6 +2,7 @@ import { loadInvestorDirectory } from '@/lib/investorDirectory';
 import { useEffect, useState } from 'react';
 import PurchaseVatFields from './PurchaseVatFields';
 import { hidesFinancials } from '@/lib/staffRoles';
+import { bikeFormPayloadForRoles } from '@/lib/bikeFormPrivacy';
 import { bookingFailure } from '@/lib/bookingError';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -236,7 +237,7 @@ export default function BikeForm({ bike, onSuccess, onCancel }: BikeFormProps) {
         if ((bikeFields as any)[k]) delete spokesExtras[k];
         else delete (bikeFields as any)[k];
       }
-      const bikeData = {
+      const bikeData = bikeFormPayloadForRoles({
         ...bikeFields,
         finance_scheme: bikeFields.is_export ? 'vat_qualifying' : bikeFields.finance_scheme,
         ...spokesExtras,
@@ -257,7 +258,7 @@ export default function BikeForm({ bike, onSuccess, onCancel }: BikeFormProps) {
         storage_bay_id: bikeFields.storage_bay_id || null,
         ...(!bike || photosDirty ? { photos } : {}),
         ...(!bike || listingPhotosDirty ? { listing_photos: listingPhotos } : {}),
-      };
+      }, roles, !!bike);
 
 
       let bikeId = bike?.id;

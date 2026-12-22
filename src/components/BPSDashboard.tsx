@@ -10,8 +10,12 @@ import { IntegrationTile } from '@/components/velo/IntegrationTile';
 import { cn } from '@/lib/utils';
 import ShopifyDelistAlert from '@/components/ShopifyDelistAlert';
 import FailedSyncsCard from '@/components/FailedSyncsCard';
+import { useAuth } from '@/hooks/useAuth';
+import { hidesFinancials } from '@/lib/staffRoles';
 
 export default function BPSDashboard() {
+  const { roles } = useAuth();
+  const financialsHidden = hidesFinancials(roles);
   const { data, loading, error, reload } = useBpsDashboardData();
 
   const s = (key: string) => data?.statusCounts[key] ?? 0;
@@ -42,7 +46,7 @@ export default function BPSDashboard() {
       title: 'Sold',
       count: data?.soldThisMonth ?? 0,
       today: 0,
-      to: '/invoices',
+      to: financialsHidden ? '/bikes?status=sold' : '/invoices',
       hint: `${data?.soldLast7 ?? 0} in last 7 days`,
     },
     {
@@ -157,7 +161,7 @@ export default function BPSDashboard() {
           </CardContent>
         </Card>
 
-        <Card>
+        {!financialsHidden && <Card>
           <CardHeader>
             <CardTitle className="text-xl">Revenue this month</CardTitle>
             <p className="text-sm text-muted-foreground">Sales and workshop income</p>
@@ -176,7 +180,7 @@ export default function BPSDashboard() {
               </div>
             )}
           </CardContent>
-        </Card>
+        </Card>}
       </div>
 
       <div className="space-y-3">

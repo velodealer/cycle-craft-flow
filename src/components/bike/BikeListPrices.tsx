@@ -16,13 +16,14 @@ export default function BikeListPrices({ bike, costs, vatRegistered, loading, un
   bike: BikePriceRecord; costs?: InvestorBikeCosts; vatRegistered: boolean; loading: boolean; unavailable: boolean; onSaved: () => Promise<void>;
 }) {
   const { hasRole, profile, roles } = useAuth();
+  const financialsHidden = hidesFinancials(roles);
   const canSeeCosts = hasRole('admin', 'owner', 'accountant');
-  const canEdit = !hidesFinancials(roles) && hasRole('admin', 'owner', 'accountant', 'customer_service');
+  const canEdit = !financialsHidden && hasRole('admin', 'owner', 'accountant', 'customer_service');
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState<BikePriceDraft>({ asking_price: '', purchase_price: '', sale_price: '' });
   const queryClient = useQueryClient();
   const summary = bikeListPriceSummary(bike, costs, vatRegistered);
-  const showSold = summary.sold || bike.sale_price != null;
+  const showSold = !financialsHidden && (summary.sold || bike.sale_price != null);
   const format = (value: number | null) => value == null ? '—' : gbp(Number(value));
   const financial = (value: number | null) => loading ? '…' : unavailable ? 'Unavailable' : format(value);
   const mutation = useMutation({

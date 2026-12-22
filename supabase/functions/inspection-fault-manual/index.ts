@@ -6,7 +6,7 @@ import { serviceClient, requireUser, syncBikeStatusFromFaults } from '../_shared
 import { assertTenantRow } from '../_shared/tenant.ts';
 import { logBikeActivity } from '../_shared/activity.ts';
 import { notifyFaultsAwaitingApproval } from '../_shared/email.ts';
-import { canEditManualFault, cleanManualFault, manualFaultId, MANUAL_FAULT_STAGES } from '../_shared/manual-fault.ts';
+import { canEditManualFault, cleanManualFault, manualFaultId, MANUAL_FAULT_STAGES, manualFaultCostsForRole, manualFaultForCaller } from '../_shared/manual-fault.ts';
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
@@ -33,6 +33,7 @@ Deno.serve(async (req) => {
 
   // deno-lint-ignore no-explicit-any
   let profile: any;
+  let roles: string[] = [];
   try {
     const user = await requireUser(req, supabase);
     const { data } = await supabase.from('profiles')
@@ -42,7 +43,7 @@ Deno.serve(async (req) => {
     const { data: extra } = await supabase.from('staff_roles')
       .select('role').eq('profile_id', profile.id).eq('business_id', profile.business_id);
     // deno-lint-ignore no-explicit-any
-    const roles = [profile.role, ...((extra ?? []) as any[]).map((r) => r.role)];
+    roles = [profile.role, ...((extra ?? []) as any[]).map((r) => r.role)];
     if (!roles.some((r) => ALLOWED_ROLES.includes(r))) return json({ error: 'Only mechanics and managers can add issues' }, 403);
   } catch (e) {
     return json({ error: (e as Error).message }, 401);
@@ -68,6 +69,7 @@ Deno.serve(async (req) => {
     if (p.action === 'add') {
       const clean = cleanManualFault(p);
       if (!clean.ok) return json({ error: clean.error }, 400);
+      const value = { ...clean.value, ...manualFaultCostsForRole(roles, clean.value) };
 
       const { data: bike, error: bikeError } = await supabase.from('bikes')
         .select('id, status, business_id').eq('id', p.bike_id).maybeSingle();
@@ -90,15 +92,15 @@ Deno.serve(async (req) => {
       const { data: fault, error } = await supabase.from('inspection_faults').insert({
         inspection_id: inspection.id, bike_id: bike.id, business_id: bike.business_id,
         external_fault_id: manualFaultId(crypto.randomUUID()),
-        ...clean.value, status: 'reported',
+        ...value, status: 'reported',
         raw: { source: 'manual', added_by: profile.id },
       }).select().single();
       if (error) throw new Error(error.message);
 
       await supabase.from('inspections').update({ has_issues: true }).eq('id', inspection.id);
       await logBikeActivity(bike.id, {
-        kind: 'inspection', action: 'fault_added', summary: `Issue added: ${clean.value.title}`,
-        detail: { parts_cost: clean.value.parts_cost, labour_cost: clean.value.labour_cost },
+        kind: 'inspection', action: 'fault_added', summary: `Issue added: ${value.title}`,
+        detail: { parts_cost: value.parts_cost, labour_cost: value.labour_cost },
         actorId: profile.id, actorLabel: profile.name ?? null,
       }, bike.business_id);
 
@@ -107,7 +109,7 @@ Deno.serve(async (req) => {
       if (inspection.status === 'completed') await syncBikeStatusFromFaults(supabase, bike.id, true);
       // Managers hear about it the same way as for InspectABike issues (never throws).
       await notifyFaultsAwaitingApproval(supabase, bike.id, [fault]);
-      return json({ success: true, fault });
+      return json({ success: true, fault: manualFaultForCaller(fault, roles) });
     }
 
     const { data: fault, error: faultError } = await supabase.from('inspection_faults')
@@ -121,17 +123,18 @@ Deno.serve(async (req) => {
     if (p.action === 'update') {
       const clean = cleanManualFault(p);
       if (!clean.ok) return json({ error: clean.error }, 400);
+      const value = { ...clean.value, ...manualFaultCostsForRole(roles, clean.value, fault) };
       // The status filter stops an edit landing after someone approved it meanwhile.
       const { data: updated, error } = await supabase.from('inspection_faults')
-        .update(clean.value).eq('id', fault.id).eq('status', 'reported').select().maybeSingle();
+        .update(value).eq('id', fault.id).eq('status', 'reported').select().maybeSingle();
       if (error) throw new Error(error.message);
       if (!updated) return json({ error: 'This issue has just been decided and can no longer be changed' }, 409);
       await logBikeActivity(fault.bike_id, {
-        kind: 'inspection', action: 'fault_edited', summary: `Issue edited: ${clean.value.title}`,
-        detail: { parts_cost: clean.value.parts_cost, labour_cost: clean.value.labour_cost },
+        kind: 'inspection', action: 'fault_edited', summary: `Issue edited: ${value.title}`,
+        detail: { parts_cost: value.parts_cost, labour_cost: value.labour_cost },
         actorId: profile.id, actorLabel: profile.name ?? null,
       }, fault.business_id);
-      return json({ success: true, fault: updated });
+      return json({ success: true, fault: manualFaultForCaller(updated, roles) });
     }
 
     const { data: removed, error } = await supabase.from('inspection_faults')

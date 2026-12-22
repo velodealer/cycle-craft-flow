@@ -12,6 +12,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { canEditManualFault, isManualFault } from '@/lib/manualFault';
+import { hidesFinancials } from '@/lib/staffRoles';
 
 interface Props {
   bikeId: string;
@@ -42,7 +43,8 @@ const STATUS_VARIANT: Record<string, 'default' | 'secondary' | 'destructive' | '
 };
 
 export default function InspectionFaults({ bikeId, onUpdate, bikeStatus }: Props) {
-  const { profile, hasRole } = useAuth();
+  const { profile, hasRole, roles } = useAuth();
+  const financialsHidden = hidesFinancials(roles);
   const [faults, setFaults] = useState<any[]>([]);
   const [notes, setNotes] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState<string | null>(null);
@@ -58,7 +60,7 @@ export default function InspectionFaults({ bikeId, onUpdate, bikeStatus }: Props
   const openForm = (fault?: any) => {
     setForm(fault ? {
       title: fault.title ?? '', component: fault.component ?? '', description: fault.description ?? '',
-      parts_cost: Number(fault.parts_cost) ? String(fault.parts_cost) : '', labour_cost: Number(fault.labour_cost) ? String(fault.labour_cost) : '',
+      parts_cost: !financialsHidden && Number(fault.parts_cost) ? String(fault.parts_cost) : '', labour_cost: !financialsHidden && Number(fault.labour_cost) ? String(fault.labour_cost) : '',
     } : EMPTY_FORM);
     setEditing(fault ?? 'new');
   };
@@ -74,7 +76,7 @@ export default function InspectionFaults({ bikeId, onUpdate, bikeStatus }: Props
     try {
       const fields = {
         title: form.title, component: form.component || null, description: form.description || null,
-        parts_cost: form.parts_cost || 0, labour_cost: form.labour_cost || 0,
+        ...(!financialsHidden ? { parts_cost: form.parts_cost || 0, labour_cost: form.labour_cost || 0 } : {}),
       };
       await callManual(editing === 'new' ? { action: 'add', bike_id: bikeId, ...fields } : { action: 'update', fault_row_id: editing.id, ...fields });
       toast({ title: editing === 'new' ? 'Issue added' : 'Issue updated' });
@@ -105,11 +107,13 @@ export default function InspectionFaults({ bikeId, onUpdate, bikeStatus }: Props
   const load = useCallback(async () => {
     const { data } = await supabase
       .from('inspection_faults')
-      .select('*')
+      .select(financialsHidden
+        ? 'id, inspection_id, bike_id, external_fault_id, title, component, description, status, decision_note, repaired_at, created_at'
+        : '*')
       .eq('bike_id', bikeId)
       .order('created_at');
     setFaults(data || []);
-  }, [bikeId]);
+  }, [bikeId, financialsHidden]);
 
   useEffect(() => { load(); }, [load]);
 
@@ -197,11 +201,11 @@ export default function InspectionFaults({ bikeId, onUpdate, bikeStatus }: Props
               <p className="text-sm text-muted-foreground whitespace-pre-wrap">{f.description}</p>
             )}
 
-            <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
+            {!financialsHidden && <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
               <span>Parts: <strong>{fmt(f.parts_cost)}</strong></span>
               <span>Labour: <strong>{fmt(f.labour_cost)}</strong></span>
               <span>Total: <strong>{fmt(Number(f.parts_cost || 0) + Number(f.labour_cost || 0))}</strong></span>
-            </div>
+            </div>}
 
             {f.decision_note && (
               <p className="text-xs text-muted-foreground">Note: {f.decision_note}</p>
@@ -250,7 +254,7 @@ export default function InspectionFaults({ bikeId, onUpdate, bikeStatus }: Props
           </div>
         ))}
 
-        {faults.length > 0 && (
+        {!financialsHidden && faults.length > 0 && (
           <p className="text-sm">
             Approved work total: <strong>{fmt(totalApproved)}</strong>
           </p>
@@ -261,7 +265,7 @@ export default function InspectionFaults({ bikeId, onUpdate, bikeStatus }: Props
         <DialogContent className="max-h-[90dvh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>{editing === 'new' ? 'Add issue' : 'Edit issue'}</DialogTitle>
-            <DialogDescription>Describe what needs repairing and what it will cost. A manager approves or declines it.</DialogDescription>
+            <DialogDescription>{financialsHidden ? 'Describe what needs repairing. A manager approves or declines it.' : 'Describe what needs repairing and what it will cost. A manager approves or declines it.'}</DialogDescription>
           </DialogHeader>
           <div className="space-y-3">
             <div className="space-y-1">
@@ -276,7 +280,7 @@ export default function InspectionFaults({ bikeId, onUpdate, bikeStatus }: Props
               <Label htmlFor="fault-description">Details (optional)</Label>
               <Textarea id="fault-description" rows={3} maxLength={2000} value={form.description} onChange={(e) => setForm((s) => ({ ...s, description: e.target.value }))} />
             </div>
-            <div className="grid grid-cols-2 gap-3">
+            {!financialsHidden && <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1">
                 <Label htmlFor="fault-parts">Parts cost (£)</Label>
                 <Input id="fault-parts" type="number" inputMode="decimal" min="0" step="0.01" placeholder="0.00" value={form.parts_cost} onChange={(e) => setForm((s) => ({ ...s, parts_cost: e.target.value }))} />
@@ -285,7 +289,7 @@ export default function InspectionFaults({ bikeId, onUpdate, bikeStatus }: Props
                 <Label htmlFor="fault-labour">Labour cost (£)</Label>
                 <Input id="fault-labour" type="number" inputMode="decimal" min="0" step="0.01" placeholder="0.00" value={form.labour_cost} onChange={(e) => setForm((s) => ({ ...s, labour_cost: e.target.value }))} />
               </div>
-            </div>
+            </div>}
           </div>
           <DialogFooter>
             <Button variant="outline" disabled={saving} onClick={() => setEditing(null)}>Cancel</Button>

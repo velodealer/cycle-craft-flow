@@ -16,6 +16,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Input } from '@/components/ui/input';
 import { formatHours, hoursToMinutes } from '@/lib/staffHours';
 import { isDeferrable, loadSafetyKeywords, DEFAULT_SAFETY_KEYWORDS } from '@/lib/deferredJobs';
+import { hidesFinancials } from '@/lib/staffRoles';
 
 interface JobRow {
   id: string;
@@ -54,7 +55,8 @@ const formatDate = (value: string | null) =>
   value ? new Date(value).toLocaleDateString('en-GB', { day: '2-digit', month: 'short' }) : '—';
 
 export default function JobsPage() {
-  const { profile, hasRole } = useAuth();
+  const { profile, hasRole, roles } = useAuth();
+  const financialsHidden = hidesFinancials(roles);
   const [jobs, setJobs] = useState<JobRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState('open');
@@ -82,7 +84,7 @@ export default function JobsPage() {
     const { data, error } = await supabase
       .from('jobs')
       .select(
-        'id, title, type, status, description, assigned_to, started_at, completed_at, created_at, estimated_cost, actual_cost, bike_id, deferred, deferred_reason, book_minutes, bikes(id, make, model, year, size, colour, status, photos, listing_photos, reference, storage_bay_id)',
+        `id, title, type, status, description, assigned_to, started_at, completed_at, created_at, ${financialsHidden ? '' : 'estimated_cost, actual_cost,'} bike_id, deferred, deferred_reason, book_minutes, bikes(id, make, model, year, size, colour, status, photos, listing_photos, reference, storage_bay_id)`,
       )
       .eq('type', 'workshop')
       .order('created_at', { ascending: false });
@@ -113,7 +115,7 @@ export default function JobsPage() {
 
   useEffect(() => {
     load();
-  }, []);
+  }, [financialsHidden]);
 
   const visible = useMemo(() => {
     if (filter === 'all') return jobs;
@@ -307,7 +309,7 @@ export default function JobsPage() {
       logActivity(job.bike_id, {
         kind: 'job',
         action: nextStatus,
-        summary: `Job ${label}: ${job.title}${isDone(nextStatus) ? ` (${money(job.actual_cost ?? job.estimated_cost)})` : ''}`,
+        summary: `Job ${label}: ${job.title}${!financialsHidden && isDone(nextStatus) ? ` (${money(job.actual_cost ?? job.estimated_cost)})` : ''}`,
         detail: { job_id: job.id, status: nextStatus },
       });
     }

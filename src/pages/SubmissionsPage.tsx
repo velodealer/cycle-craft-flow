@@ -13,6 +13,8 @@ import SpokesLookup from '@/components/management/SpokesLookup';
 import { describeLinkResult, saveCatalogBike, upsertComponentsForBike } from '@/lib/spokes';
 import { submissionBikeFields, submissionSpokesQuery, type SubmissionSpokesSelection } from '@/lib/partExchangeSpokes';
 import { logActivity } from '@/lib/activity';
+import { useAuth } from '@/hooks/useAuth';
+import { hidesFinancials } from '@/lib/staffRoles';
 import { toast } from 'sonner';
 import BikeThumbnail from '@/components/bike/BikeThumbnail';
 import {
@@ -84,6 +86,8 @@ function formatPrice(price: number | null) {
 }
 
 export default function SubmissionsPage() {
+  const { roles } = useAuth();
+  const financialsHidden = hidesFinancials(roles);
   const navigate = useNavigate();
   const [submissions, setSubmissions] = useState<TypeformSubmission[]>([]);
   const [loading, setLoading] = useState(true);
@@ -391,7 +395,7 @@ export default function SubmissionsPage() {
                           Create bike
                         </Button>
                       )}
-                      {sub.status !== 'converted' && sub.status !== 'rejected' && (
+                      {!financialsHidden && sub.status !== 'converted' && sub.status !== 'rejected' && (
                         <Button
                           size="sm"
                           variant="outline"
@@ -470,7 +474,7 @@ export default function SubmissionsPage() {
                     ['Email', detail.customer_email ?? '—'],
                     ['Phone', detail.customer_phone ?? '—'],
                     ['Postcode', detail.postcode ?? '—'],
-                    ['Notes', detail.notes ?? '—'],
+                    ...(!financialsHidden ? [['Notes', detail.notes ?? '—']] : []),
                   ].map(([label, value]) => (
                     <div key={label}>
                       <dt className="text-xs uppercase tracking-wide text-muted-foreground">{label}</dt>
@@ -483,7 +487,7 @@ export default function SubmissionsPage() {
                   <div className="rounded-md border p-3">
                     <p className="mb-2 text-sm font-medium">All form answers</p>
                     <dl className="space-y-1.5 text-sm">
-                      {rawAnswers(detail).map((a: { title: string; value: string }, i: number) => (
+                      {rawAnswers(detail).filter((a: { title: string }) => !financialsHidden || !/(offer|allowance|cost|value|price)/i.test(a.title) || /asking price/i.test(a.title)).map((a: { title: string; value: string }, i: number) => (
                         <div key={i}>
                           <dt className="text-xs text-muted-foreground">{a.title}</dt>
                           <dd className="break-words">{a.value || '—'}</dd>
@@ -535,7 +539,7 @@ export default function SubmissionsPage() {
         </DialogContent>
       </Dialog>
 
-      <Dialog open={!!pxTarget} onOpenChange={(o) => !o && setPxTarget(null)}>
+      {!financialsHidden && <Dialog open={!!pxTarget} onOpenChange={(o) => !o && setPxTarget(null)}>
         <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle>Part exchange</DialogTitle>
@@ -606,7 +610,7 @@ export default function SubmissionsPage() {
             </Button>
           </DialogFooter>
         </DialogContent>
-      </Dialog>
+      </Dialog>}
     </div>
   );
 }

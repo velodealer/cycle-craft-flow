@@ -18,6 +18,8 @@ import { toast } from '@/hooks/use-toast';
 import { ListCard, ListCardRow, ListCardActions, ListEmpty } from '@/components/ui/list-card';
 import { useStorageBays } from '@/hooks/useStorageBays';
 import RecordPartSaleDialog, { type SellablePart } from './RecordPartSaleDialog';
+import { useAuth } from '@/hooks/useAuth';
+import { hidesFinancials } from '@/lib/staffRoles';
 
 
 interface Part {
@@ -53,6 +55,8 @@ function listedBadge(part: Part) {
 }
 
 export default function PartList({ onEdit, onAdd }: PartListProps) {
+  const { roles } = useAuth();
+  const financialsHidden = hidesFinancials(roles);
   const { vatRegistered } = useVatRegistered();
   const [listingId, setListingId] = useState<string | null>(null);
   const [parts, setParts] = useState<Part[]>([]);
@@ -84,7 +88,9 @@ export default function PartList({ onEdit, onAdd }: PartListProps) {
       const data = await fetchAllRows<Part>((from, to) => {
         let query = supabase
           .from('parts')
-          .select('*')
+          .select(financialsHidden
+            ? 'id, type, brand, description, part_number, quantity, stock_status, created_at, storage_bay_id'
+            : '*')
           .is('bike_id', null)
           .order('created_at', { ascending: false })
           .order('id');
@@ -106,7 +112,7 @@ export default function PartList({ onEdit, onAdd }: PartListProps) {
 
   useEffect(() => {
     loadParts();
-  }, [typeFilter, statusFilter]);
+  }, [typeFilter, statusFilter, financialsHidden]);
 
   const filteredParts = parts.filter(part =>
     (locationFilter === 'all' || (locationFilter === 'unassigned' ? !part.storage_bay_id : part.storage_bay_id === locationFilter)) &&
@@ -179,10 +185,10 @@ export default function PartList({ onEdit, onAdd }: PartListProps) {
       <CardHeader>
         <div className="flex justify-between items-center">
           <CardTitle>Parts Inventory ({filteredParts.length})</CardTitle>
-          <Button onClick={onAdd}>
+          {!financialsHidden && <Button onClick={onAdd}>
             <Plus className="h-4 w-4 mr-2" />
             Add Part
-          </Button>
+          </Button>}
         </div>
       </CardHeader>
       <CardContent>
@@ -238,7 +244,7 @@ export default function PartList({ onEdit, onAdd }: PartListProps) {
             visibleParts.map((part) => (
               <ListCard key={part.id}>
                 <div className="space-y-1">
-                  <div className="font-semibold leading-tight break-words">{part.description}<p className="text-xs text-muted-foreground">{purchaseVatLabels[part.purchase_vat_treatment as keyof typeof purchaseVatLabels] || 'Purchase VAT not recorded'} · Net cost £{purchaseVat(Number(part.cost_price || 0), part.purchase_vat_treatment, vatRegistered).netCost.toFixed(2)}</p></div>
+                  <div className="font-semibold leading-tight break-words">{part.description}{!financialsHidden && <p className="text-xs text-muted-foreground">{purchaseVatLabels[part.purchase_vat_treatment as keyof typeof purchaseVatLabels] || 'Purchase VAT not recorded'} · Net cost £{purchaseVat(Number(part.cost_price || 0), part.purchase_vat_treatment, vatRegistered).netCost.toFixed(2)}</p>}</div>
                   {part.brand && (
                     <div className="text-sm text-muted-foreground">{part.brand}</div>
                   )}
@@ -252,6 +258,7 @@ export default function PartList({ onEdit, onAdd }: PartListProps) {
                 </div>
                 <ListCardRow label="Quantity" value={part.quantity} />
                 <ListCardRow label="Location" value={locationName(part.storage_bay_id)} />
+                {!financialsHidden && <>
                 <ListCardRow
                   label="Cost"
                   value={part.cost_price ? `£${part.cost_price.toFixed(2)}` : '—'}
@@ -260,15 +267,16 @@ export default function PartList({ onEdit, onAdd }: PartListProps) {
                   label="Sale price"
                   value={part.sale_price ? `£${part.sale_price.toFixed(2)}` : '—'}
                 />
+                </>}
                 <ListCardRow label="Added" value={new Date(part.created_at).toLocaleDateString()} />
                 <ListCardActions>
-                  {part.stock_status === 'in_stock' && (
+                  {!financialsHidden && part.stock_status === 'in_stock' && (
                     <Button variant="outline" className="w-full" onClick={() => setListingId(part.id)}>
                       <Camera className="h-4 w-4 mr-2" />
                       Photos & listing{listedBadge(part)}
                     </Button>
                   )}
-                  {part.stock_status === 'in_stock' && (
+                  {!financialsHidden && part.stock_status === 'in_stock' && (
                     <Button variant="outline" className="w-full" onClick={() => openSell(part)}>
                       <Banknote className="h-4 w-4 mr-2" />
                       Record sale
@@ -294,8 +302,8 @@ export default function PartList({ onEdit, onAdd }: PartListProps) {
                 <TableHead>Status</TableHead>
                 <TableHead>Quantity</TableHead>
                 <TableHead>Location</TableHead>
-                <TableHead>Cost</TableHead>
-                <TableHead>Sale Price</TableHead>
+                {!financialsHidden && <TableHead>Cost</TableHead>}
+                {!financialsHidden && <TableHead>Sale Price</TableHead>}
                 <TableHead>Added</TableHead>
                 <TableHead>Actions</TableHead>
               </TableRow>
@@ -303,7 +311,7 @@ export default function PartList({ onEdit, onAdd }: PartListProps) {
             <TableBody>
               {filteredParts.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={9} className="text-center text-muted-foreground py-8">
+                  <TableCell colSpan={financialsHidden ? 7 : 9} className="text-center text-muted-foreground py-8">
                     No parts found
                   </TableCell>
                 </TableRow>
@@ -312,7 +320,7 @@ export default function PartList({ onEdit, onAdd }: PartListProps) {
                   <TableRow key={part.id}>
                     <TableCell>
                       <div>
-                        <div className="font-medium">{part.description}<p className="text-xs text-muted-foreground">{purchaseVatLabels[part.purchase_vat_treatment as keyof typeof purchaseVatLabels] || 'Purchase VAT not recorded'} · Net cost £{purchaseVat(Number(part.cost_price || 0), part.purchase_vat_treatment, vatRegistered).netCost.toFixed(2)}</p></div>
+                        <div className="font-medium">{part.description}{!financialsHidden && <p className="text-xs text-muted-foreground">{purchaseVatLabels[part.purchase_vat_treatment as keyof typeof purchaseVatLabels] || 'Purchase VAT not recorded'} · Net cost £{purchaseVat(Number(part.cost_price || 0), part.purchase_vat_treatment, vatRegistered).netCost.toFixed(2)}</p>}</div>
                         {part.brand && (
                           <div className="text-sm text-muted-foreground">{part.brand}</div>
                         )}
@@ -325,23 +333,23 @@ export default function PartList({ onEdit, onAdd }: PartListProps) {
                     <TableCell>{getStatusBadge(part.stock_status)}</TableCell>
                     <TableCell>{part.quantity}</TableCell>
                     <TableCell>{locationName(part.storage_bay_id)}</TableCell>
-                    <TableCell>
+                    {!financialsHidden && <TableCell>
                       {part.cost_price ? `£${part.cost_price.toFixed(2)}` : '-'}
-                    </TableCell>
-                    <TableCell>
+                    </TableCell>}
+                    {!financialsHidden && <TableCell>
                       {part.sale_price ? `£${part.sale_price.toFixed(2)}` : '-'}
-                    </TableCell>
+                    </TableCell>}
                     <TableCell>
                       {new Date(part.created_at).toLocaleDateString()}
                     </TableCell>
                     <TableCell>
                       <div className="flex gap-2">
-                        {part.stock_status === 'in_stock' && (
+                        {!financialsHidden && part.stock_status === 'in_stock' && (
                           <Button variant="outline" size="sm" title="Photos & listing" onClick={() => setListingId(part.id)}>
                             <Camera className="h-4 w-4" />{listedBadge(part)}
                           </Button>
                         )}
-                        {part.stock_status === 'in_stock' && (
+                        {!financialsHidden && part.stock_status === 'in_stock' && (
                           <Button variant="outline" size="sm" aria-label="Record sale" onClick={() => openSell(part)}>
                             <Banknote className="h-4 w-4" />
                           </Button>

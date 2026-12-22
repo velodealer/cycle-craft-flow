@@ -41,7 +41,7 @@ export default function CleaningPage() {
     try {
       const { data, error } = await supabase
         .from('bikes')
-        .select('*')
+        .select('id, reference, make, model, year, status, frame_number, created_at, updated_at, photos, listing_photos, storage_bay_id, intake_date, source, accessories_included')
         .eq('status', 'cleaning')
         .order('created_at', { ascending: false });
 
@@ -66,7 +66,7 @@ export default function CleaningPage() {
     try {
       const { data, error } = await supabase
         .from('bikes')
-        .select('*')
+        .select('id, reference, make, model, year, status, frame_number, created_at, updated_at, photos, listing_photos, storage_bay_id')
         .eq('id', bike.id)
         .single();
 

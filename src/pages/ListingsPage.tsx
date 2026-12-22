@@ -37,7 +37,6 @@ interface Bike {
   status: string;
   source: string;
   asking_price: number | null;
-  sale_price: number | null;
   photos: string[] | null;
   listing_photos: string[];
   storage_bay_id: string | null;
@@ -149,7 +148,7 @@ export default function ListingsPage() {
       try {
         const { data: bikeRows, error } = await supabase
           .from('bikes')
-          .select('id, reference, make, model, year, status, source, asking_price, sale_price, photos, listing_photos, storage_bay_id, frame_number, serial_number, bike_type, size, colour, frame_material, condition, condition_notes, mpn, ' + SHOPIFY_MANUAL_FIELDS)
+          .select('id, reference, make, model, year, status, source, asking_price, photos, listing_photos, storage_bay_id, frame_number, serial_number, bike_type, size, colour, frame_material, condition, condition_notes, mpn, ' + SHOPIFY_MANUAL_FIELDS)
           .in('status', ['ready', 'listed'])
           .order('created_at', { ascending: false });
         if (error) throw error;

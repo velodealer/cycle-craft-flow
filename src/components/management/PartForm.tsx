@@ -13,6 +13,8 @@ import { toast } from '@/hooks/use-toast';
 import { useStorageBays } from '@/hooks/useStorageBays';
 import { partFormValues } from '@/lib/partFormValues';
 import PurchaseVatFields from './PurchaseVatFields';
+import { useAuth } from '@/hooks/useAuth';
+import { hidesFinancials } from '@/lib/staffRoles';
 
 
 const partSchema = z.object({
@@ -39,6 +41,8 @@ interface PartFormProps {
 }
 
 export default function PartForm({ part, onSuccess, onCancel }: PartFormProps) {
+  const { roles } = useAuth();
+  const financialsHidden = hidesFinancials(roles);
   const [submitting, setSubmitting] = useState(false);
   const [bikes, setBikes] = useState<Array<{ id: string; make: string; model: string }>>([]);
   const { bays } = useStorageBays();
@@ -94,25 +98,29 @@ export default function PartForm({ part, onSuccess, onCancel }: PartFormProps) {
   const onSubmit = async (values: z.infer<typeof partSchema>) => {
     setSubmitting(true);
     try {
-      if (!part && !values.purchase_vat_treatment) throw new Error('Choose the purchase VAT treatment');
+      if (!part && !financialsHidden && !values.purchase_vat_treatment) throw new Error('Choose the purchase VAT treatment');
+      const payload: Record<string, unknown> = partFormValues(values);
+      if (financialsHidden) {
+        for (const key of ['cost_price', 'sale_price', 'purchase_vat_treatment', 'finance_scheme', 'ebay_item_id']) delete payload[key];
+      }
       let savedId = part?.id;
       if (part) {
         const { error } = await supabase
           .from('parts')
-          .update(partFormValues(values) as any)
+          .update(payload as any)
           .eq('id', part.id);
         if (error) throw error;
         toast({ title: 'Part updated successfully' });
       } else {
         const { data, error } = await supabase
           .from('parts')
-          .insert(partFormValues(values) as any).select('id').single();
+          .insert(payload as any).select('id').single();
         savedId = data?.id;
         if (error) throw error;
         toast({ title: 'Part created successfully' });
       }
       
-      if (savedId && !part && values.type !== 'secondhand_stripped') await syncPurchase(savedId);
+      if (savedId && !part && !financialsHidden && values.type !== 'secondhand_stripped') await syncPurchase(savedId);
       onSuccess();
     } catch (error: any) {
       toast({
@@ -127,7 +135,7 @@ export default function PartForm({ part, onSuccess, onCancel }: PartFormProps) {
 
   return (
     <div className="space-y-6">
-      {part && part.type !== 'secondhand_stripped' && <Button type="button" variant="outline" disabled={submitting} onClick={async () => { setSubmitting(true); try { await syncPurchase(part.id); } finally { setSubmitting(false); } }}>Sync purchase to accounting</Button>}
+      {!financialsHidden && part && part.type !== 'secondhand_stripped' && <Button type="button" variant="outline" disabled={submitting} onClick={async () => { setSubmitting(true); try { await syncPurchase(part.id); } finally { setSubmitting(false); } }}>Sync purchase to accounting</Button>}
       <Form {...form}>
         <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
           <Card>
@@ -265,7 +273,7 @@ export default function PartForm({ part, onSuccess, onCancel }: PartFormProps) {
                 )}
               />
 
-              <PurchaseVatFields value={form.watch('purchase_vat_treatment')} gross={Number(form.watch('cost_price') || 0)} disabled={!!part?.quickbooks_purchase_journal_id || !!part?.xero_purchase_journal_id} onChange={value => { form.setValue('purchase_vat_treatment', value); form.setValue('finance_scheme', value === 'margin_scheme' ? 'margin_scheme' : 'vat_qualifying'); }} />
+              {!financialsHidden && <PurchaseVatFields value={form.watch('purchase_vat_treatment')} gross={Number(form.watch('cost_price') || 0)} disabled={!!part?.quickbooks_purchase_journal_id || !!part?.xero_purchase_journal_id} onChange={value => { form.setValue('purchase_vat_treatment', value); form.setValue('finance_scheme', value === 'margin_scheme' ? 'margin_scheme' : 'vat_qualifying'); }} />}
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <FormField
                   control={form.control}
@@ -285,7 +293,7 @@ export default function PartForm({ part, onSuccess, onCancel }: PartFormProps) {
                     </FormItem>
                   )}
                 />
-                <FormField
+                {!financialsHidden && <FormField
                   control={form.control}
                   name="cost_price"
                   render={({ field }) => (
@@ -304,8 +312,8 @@ export default function PartForm({ part, onSuccess, onCancel }: PartFormProps) {
                       <FormMessage />
                     </FormItem>
                   )}
-                />
-                <FormField
+                />}
+                {!financialsHidden && <FormField
                   control={form.control}
                   name="sale_price"
                   render={({ field }) => (
@@ -324,7 +332,7 @@ export default function PartForm({ part, onSuccess, onCancel }: PartFormProps) {
                       <FormMessage />
                     </FormItem>
                   )}
-                />
+                />}
               </div>
 
               {selectedType === 'secondhand_stripped' && (

@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { supabase } from '@/integrations/supabase/client';
+import { useAuth } from '@/hooks/useAuth';
+import { hidesFinancials } from '@/lib/staffRoles';
 
 export type BpsDashboardData = {
   statusCounts: Record<string, number>;
@@ -34,12 +36,15 @@ const startOfMonth = () => { const d = new Date(); d.setDate(1); d.setHours(0, 0
 const daysAgo = (n: number) => { const d = new Date(); d.setDate(d.getDate() - n); return d; };
 
 export function useBpsDashboardData() {
+  const { roles } = useAuth();
+  const financialsHidden = hidesFinancials(roles);
   const [data, setData] = useState<BpsDashboardData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
+    if (roles.length === 0) return;
     setError(null);
     try {
       const monthStart = startOfMonth().toISOString();
@@ -48,10 +53,12 @@ export function useBpsDashboardData() {
       const since7 = daysAgo(7).toISOString();
 
       const [bikesRes, jobsRes, eventsRes, invoicesRes, faultsRes, submissionsRes] = await Promise.all([
-        supabase.from('bikes').select('id, status, sold_at, updated_at, sale_price, intake_date, created_at'),
+        supabase.from('bikes').select(financialsHidden ? 'id, status, sold_at, updated_at, intake_date, created_at' : 'id, status, sold_at, updated_at, sale_price, intake_date, created_at'),
         supabase.from('jobs').select('id, type, status, bike_id, deferred'),
         supabase.from('fulfilment_events').select('stage, timestamp').gte('timestamp', since30),
-        supabase.from('invoices').select('type, gross, total, paid_at, status').eq('status', 'paid').gte('paid_at', monthStart),
+        financialsHidden
+          ? Promise.resolve({ data: [], error: null })
+          : supabase.from('invoices').select('type, gross, total, paid_at, status').eq('status', 'paid').gte('paid_at', monthStart),
         supabase.from('inspection_faults').select('bike_id').eq('status', 'reported'),
         supabase.from('typeform_submissions').select('id', { count: 'exact', head: true }).in('status', ['new', 'reviewed']),
       ]);
@@ -135,7 +142,7 @@ export function useBpsDashboardData() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [financialsHidden, roles.length]);
 
   useEffect(() => { load(); }, [load]);
 

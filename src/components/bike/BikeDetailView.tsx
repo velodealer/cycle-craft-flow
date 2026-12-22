@@ -115,7 +115,7 @@ export default function BikeDetailView({
   const isAdmin = hasRole('admin');
   const isCustomerService = hasRole('customer_service') && !hasRole('admin', 'owner', 'accountant');
   const canSeePricing = showPricing && !isMechanic;
-  /** Purchase cost, profit and margin — hidden from customer service. */
+  /** Purchase cost, profit and margin — hidden from customer service and mechanic-only staff. */
   const canSeeCosts = canSeePricing && !isCustomerService;
   const [partsCost, setPartsCost] = useState(0);
   const [jobsCost, setJobsCost] = useState(0);
@@ -227,7 +227,7 @@ export default function BikeDetailView({
   };
 
   useEffect(() => {
-    if (!bike?.id || inspectionMode) return;
+    if (!bike?.id || inspectionMode || isMechanic) return;
     let active = true;
     supabase
       .from('sale_drafts')
@@ -238,7 +238,7 @@ export default function BikeDetailView({
         if (active) setSaleDraft(data ?? null);
       });
     return () => { active = false; };
-  }, [bike?.id, inspectionMode, bike?.status]);
+  }, [bike?.id, inspectionMode, bike?.status, isMechanic]);
 
   const discardSaleDraft = async () => {
     const { error } = await supabase.from('sale_drafts').delete().eq('bike_id', bike.id);
@@ -483,7 +483,7 @@ export default function BikeDetailView({
                 <Link to={`/bikes/${bike.id}/photos`}><Camera className="h-4 w-4 mr-2" />Guided photos</Link>
               </Button>
             )}
-            {nextStage && (bike.status !== 'photos' || hasListingPhotos) && (
+            {nextStage && !(isMechanic && nextStage === 'sold') && (bike.status !== 'photos' || hasListingPhotos) && (
               <Button onClick={() => setDialogDirection('forward')} className="w-full sm:w-auto">
                 <ArrowRight className="h-4 w-4 mr-2" />
                 Move to {getStageLabel(nextStage)}
@@ -700,6 +700,14 @@ export default function BikeDetailView({
 
         {/* Rail: money, logistics, history */}
         <div className="space-y-6">
+          {/* Mechanics see the advertised asking price, never acquisition, sale or profit values. */}
+          {isMechanic && !inspectionMode && (
+            <Card>
+              <CardHeader><CardTitle className="text-xl">Asking price</CardTitle></CardHeader>
+              <CardContent><p className="text-lg font-medium tabular">{formatCurrency(bike.asking_price)}</p></CardContent>
+            </Card>
+          )}
+
           {/* Pricing & finance */}
           {canSeePricing && !inspectionMode && (
             <Card>
@@ -935,7 +943,7 @@ export default function BikeDetailView({
       </div>
 
       {/* Record sale */}
-      {(forceSaleDialog || (dialogDirection === 'forward' && nextStage === 'sold')) && (
+      {!isMechanic && (forceSaleDialog || (dialogDirection === 'forward' && nextStage === 'sold')) && (
         <RecordSaleDialog
           isOpen={true}
           onClose={() => { setDialogDirection(null); setForceSaleDialog(false); }}

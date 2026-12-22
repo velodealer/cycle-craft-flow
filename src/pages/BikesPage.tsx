@@ -4,9 +4,10 @@ import BikeList from '@/components/management/BikeList';
 import BikeForm from '@/components/management/BikeForm';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { PageHeader } from '@/components/velo/PageShell';
+import { useAuth } from '@/hooks/useAuth';
+import { hidesFinancials } from '@/lib/staffRoles';
 import { Button } from '@/components/ui/button';
 import { FileSpreadsheet } from 'lucide-react';
-import { useAuth } from '@/hooks/useAuth';
 
 const BikeExcelImportDialog = lazy(() => import('@/components/management/BikeExcelImportDialog'));
 
@@ -15,7 +16,8 @@ export default function BikesPage() {
   const [showForm, setShowForm] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
   const [showImport, setShowImport] = useState(false);
-  const { profile, isSuperAdmin, hasRole } = useAuth();
+  const { isSuperAdmin, hasRole, roles } = useAuth();
+  const financialsHidden = hidesFinancials(roles);
 
   const handleView = (bike: any) => {
     navigate(`/bikes/${bike.id}`);
@@ -34,7 +36,7 @@ export default function BikesPage() {
     <div>
       <PageHeader
         title="Bikes"
-        description="Every bike in the book — stage, location, price and margin."
+        description={financialsHidden ? "Every bike in the book — stage, location and asking price." : "Every bike in the book — stage, location, price and margin."}
         actions={!isSuperAdmin && hasRole('admin', 'accountant') ? <Button variant="outline" onClick={() => setShowImport(true)}><FileSpreadsheet className="mr-2 h-4 w-4" />Import from Excel</Button> : undefined}
       />
 

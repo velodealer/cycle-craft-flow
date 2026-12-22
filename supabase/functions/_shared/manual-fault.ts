@@ -18,6 +18,27 @@ export const MANUAL_FAULT_STAGES = ['inspection', 'pending_approval', 'repair', 
 
 export interface ManualFaultInput { title: string; component: string | null; description: string | null; parts_cost: number; labour_cost: number }
 
+/** Mirrors src/lib/staffRoles.ts: mechanic-only staff never supply or receive costs. */
+export const hidesManualFaultCosts = (roles: readonly string[]) =>
+  roles.includes('mechanic') && !roles.some((role) => ['admin', 'owner', 'accountant'].includes(role));
+
+export function manualFaultCostsForRole(
+  roles: readonly string[],
+  requested: { parts_cost: number; labour_cost: number },
+  existing?: { parts_cost: number; labour_cost: number },
+) {
+  if (!hidesManualFaultCosts(roles)) return requested;
+  return existing
+    ? { parts_cost: existing.parts_cost, labour_cost: existing.labour_cost }
+    : { parts_cost: 0, labour_cost: 0 };
+}
+
+export function manualFaultForCaller<T extends Record<string, unknown>>(fault: T, roles: readonly string[]) {
+  if (!hidesManualFaultCosts(roles)) return fault;
+  const { parts_cost: _parts, labour_cost: _labour, raw: _raw, ...safe } = fault;
+  return safe;
+}
+
 const money = (v: unknown) => {
   if (v === null || v === undefined || v === '') return 0;
   const n = typeof v === 'number' ? v : Number(String(v).trim());

@@ -8,8 +8,10 @@ import { isInvestorOnly } from "@/lib/investorAccess";
  * role retain their normal staff routes.
  */
 export default function InvestorGuard({ children }: { children: ReactNode }) {
-  const { roles, loading } = useAuth();
-  if (loading) return null;
+  const { roles, loading, user } = useAuth();
+  // Roles arrive just after the session. Fail closed so a mechanic never gets
+  // one unrestricted page load (or a flash of financial values) on refresh.
+  if (loading || (user && roles.length === 0)) return null;
   if (isInvestorOnly(roles)) {
     return <Navigate to="/investor" replace />;
   }

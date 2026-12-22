@@ -31,6 +31,7 @@ import LocationSelect from '@/components/bike/LocationSelect';
 import { ListCard, ListCardRow, ListEmpty } from '@/components/ui/list-card';
 import { useStorageBays } from '@/hooks/useStorageBays';
 import { StageFlap } from '@/components/velo/StageFlap';
+import { hidesFinancials } from '@/lib/staffRoles';
 
 interface Bike extends BikePriceRecord {
   id: string;
@@ -114,7 +115,8 @@ export default function BikeList({ onEdit, onAdd }: BikeListProps) {
   const [sellMax, setSellMax] = useState('');
   const [page, setPage] = useState(1);
   const { bays } = useStorageBays();
-  const { hasRole } = useAuth();
+  const { hasRole, roles } = useAuth();
+  const financialsHidden = hidesFinancials(roles);
   const canSeeCosts = hasRole('admin', 'owner', 'accountant');
   const { vatRegistered, loading: vatLoading } = useVatRegistered();
   const [costsByBike, setCostsByBike] = useState<Record<string, InvestorBikeCosts>>({});
@@ -125,9 +127,10 @@ export default function BikeList({ onEdit, onAdd }: BikeListProps) {
   const loadBikes = async () => {
     try {
       const data = await fetchAllRows<Bike>((from, to) => {
-        let query = supabase
-          .from('bikes')
-          .select('id, reference, make, model, year, status, source, asking_price, purchase_price, purchase_cost, sale_price, created_at, photos, listing_photos, storage_bay_id, frame_number, serial_number, size, purchase_date, consigned_on, sold_at, purchase_price_from_components, component_parts_cost, collection_cost, delivery_cost, profit_share_pct, finance_scheme, purchase_vat_treatment, is_export, intake_date')
+        let query = (supabase.from('bikes') as any)
+          .select(financialsHidden
+            ? 'id, reference, make, model, year, status, source, asking_price, created_at, photos, listing_photos, storage_bay_id, frame_number, serial_number, size, purchase_date, consigned_on, sold_at, intake_date'
+            : 'id, reference, make, model, year, status, source, asking_price, purchase_price, purchase_cost, sale_price, created_at, photos, listing_photos, storage_bay_id, frame_number, serial_number, size, purchase_date, consigned_on, sold_at, purchase_price_from_components, component_parts_cost, collection_cost, delivery_cost, profit_share_pct, finance_scheme, purchase_vat_treatment, is_export, intake_date')
           .order('created_at', { ascending: false })
           .order('id');
         const filter = bikeStatusFilter(statusFilter);
@@ -165,7 +168,7 @@ export default function BikeList({ onEdit, onAdd }: BikeListProps) {
 
   useEffect(() => {
     if (!canSeeCosts || !vatLoading) loadBikes();
-  }, [statusFilter, sourceFilter, canSeeCosts, vatRegistered, vatLoading]);
+  }, [statusFilter, sourceFilter, canSeeCosts, financialsHidden, vatRegistered, vatLoading]);
 
   useEffect(() => {
     setPage(1);
@@ -195,6 +198,7 @@ export default function BikeList({ onEdit, onAdd }: BikeListProps) {
   }, [bikes]);
 
   const filteredBikes = bikes.filter((bike) => {
+    if (financialsHidden && (missingFilter === 'purchase_price' || buyMin || buyMax || sellMin || sellMax)) return false;
     const term = searchTerm.toLowerCase();
     const matchesSearch =
       searchTerm === '' ||
@@ -278,17 +282,17 @@ export default function BikeList({ onEdit, onAdd }: BikeListProps) {
                 <h3 className="text-sm font-medium text-muted-foreground">{group.label}</h3>
                 <p className="mt-2 text-2xl font-semibold tabular-nums">{group.count} <span className="text-sm font-normal text-muted-foreground">{group.count === 1 ? 'bike' : 'bikes'}</span></p>
                 <dl className="mt-3 space-y-2">
-                  <div>
+                  {!financialsHidden && <div>
                     <dt className="text-xs text-muted-foreground">Total purchase cost</dt>
                     <dd className="text-lg font-semibold tabular-nums">{formatValue(group.purchaseValue)}</dd>
-                  </div>
+                  </div>}
                   <div>
                     <dt className="text-xs text-muted-foreground">Total asking value</dt>
                     <dd className="text-lg font-semibold tabular-nums">{formatValue(group.value)}</dd>
                   </div>
                 </dl>
-                {group.source === 'customer_consignment' && <p className="mt-2 text-xs text-muted-foreground">Cost price = asking price − all bike costs − agreed commission.</p>}
-                {group.missingPurchaseCount > 0 && <p className="mt-2 text-xs text-muted-foreground">{group.missingPurchaseCount} {group.missingPurchaseCount === 1 ? 'bike has' : 'bikes have'} no purchase cost</p>}
+                {!financialsHidden && group.source === 'customer_consignment' && <p className="mt-2 text-xs text-muted-foreground">Cost price = asking price − all bike costs − agreed commission.</p>}
+                {!financialsHidden && group.missingPurchaseCount > 0 && <p className="mt-2 text-xs text-muted-foreground">{group.missingPurchaseCount} {group.missingPurchaseCount === 1 ? 'bike has' : 'bikes have'} no purchase cost</p>}
                 {group.unpricedCount > 0 && <p className="mt-2 text-xs text-muted-foreground">{group.unpricedCount} {group.unpricedCount === 1 ? 'bike has' : 'bikes have'} no asking price</p>}
               </section>
             ))}
@@ -373,13 +377,14 @@ export default function BikeList({ onEdit, onAdd }: BikeListProps) {
               <SelectItem value="all">Any details</SelectItem>
               <SelectItem value="any">Missing anything</SelectItem>
               <SelectItem value="purchase_date">Missing purchase date</SelectItem>
-              <SelectItem value="purchase_price">Missing purchase price</SelectItem>
+              {!financialsHidden && <SelectItem value="purchase_price">Missing purchase price</SelectItem>}
               <SelectItem value="asking_price">Missing asking price</SelectItem>
               <SelectItem value="photos">Missing photos</SelectItem>
               <SelectItem value="serial">Missing serial number</SelectItem>
               <SelectItem value="size">Missing size</SelectItem>
             </SelectContent>
           </Select>
+          {!financialsHidden && <>
           <fieldset className="grid grid-cols-2 gap-2 sm:col-span-1 xl:col-span-2">
             <legend className="sr-only">Buy price range</legend>
             <Input type="number" inputMode="decimal" min="0" aria-label="Buy price from (£)" placeholder="Buy £ from" value={buyMin} onChange={(e) => setBuyMin(e.target.value)} />
@@ -390,12 +395,13 @@ export default function BikeList({ onEdit, onAdd }: BikeListProps) {
             <Input type="number" inputMode="decimal" min="0" aria-label="Sell price from (£)" placeholder="Sell £ from" value={sellMin} onChange={(e) => setSellMin(e.target.value)} />
             <Input type="number" inputMode="decimal" min="0" aria-label="Sell price to (£)" placeholder="Sell £ to" value={sellMax} onChange={(e) => setSellMax(e.target.value)} />
           </fieldset>
+          </>}
           {(missingFilter !== 'all' || buyMin || buyMax || sellMin || sellMax || searchInput || sourceFilter !== 'all' || locationFilter !== 'all' || sizeFilter !== 'all') && (
             <Button variant="ghost" className="w-full" onClick={() => { setMissingFilter('all'); setBuyMin(''); setBuyMax(''); setSellMin(''); setSellMax(''); setSearchInput(''); setSourceFilter('all'); setLocationFilter('all'); setSizeFilter('all'); }}>Clear filters</Button>
           )}
         </div>
 
-        {pricesError && <div role="alert" className="mb-3 text-sm text-destructive">Cost and profit are unavailable; asking and sold prices are still shown. <Button size="sm" variant="outline" onClick={loadBikes}>Retry prices</Button></div>}
+        {!financialsHidden && pricesError && <div role="alert" className="mb-3 text-sm text-destructive">Cost and profit are unavailable; asking and sold prices are still shown. <Button size="sm" variant="outline" onClick={loadBikes}>Retry prices</Button></div>}
         {saleDrafts.isError && <p className="mb-3 text-sm text-destructive">Sale drafts could not be loaded. <Button size="sm" variant="outline" onClick={() => saleDrafts.refetch()}>Retry sale drafts</Button></p>}
         {/* Mobile cards */}
         <div className="space-y-3 md:hidden">

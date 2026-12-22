@@ -49,6 +49,11 @@ const KIND_LABEL: Record<string, string> = {
 
 const PAGE = 15;
 
+/** Job history can contain a completion cost even though it is not a Money event. */
+const withoutMoney = (text: string) => text
+  .replace(/\s*\(£\d[\d,]*(?:\.\d{1,2})?\)/g, '')
+  .replace(/£\d[\d,]*(?:\.\d{1,2})?/g, 'Amount hidden');
+
 export default function BikeActivity({ bikeId, canSeePricing = true }: BikeActivityProps) {
   const [rows, setRows] = useState<ActivityRow[]>([]);
   const [names, setNames] = useState<Record<string, string>>({});
@@ -102,7 +107,7 @@ export default function BikeActivity({ bikeId, canSeePricing = true }: BikeActiv
 
   const visible = useMemo(() => {
     let list = rows;
-    if (!canSeePricing) list = list.filter((r) => !MONEY_KINDS.includes(r.kind as ActivityKind));
+    if (!canSeePricing) list = list.filter((r) => !MONEY_KINDS.includes(r.kind as ActivityKind) && !/£\d/.test(r.summary));
     const f = FILTERS.find((x) => x.key === filter);
     if (f && f.kinds.length) list = list.filter((r) => f.kinds.includes(r.kind));
     return list;
@@ -152,8 +157,8 @@ export default function BikeActivity({ bikeId, canSeePricing = true }: BikeActiv
                   {who ? ` • ${who}` : ''}
                 </span>
               </div>
-              <p className="text-sm">{row.summary}</p>
-              {note && <p className="text-sm text-muted-foreground whitespace-pre-wrap">{note}</p>}
+              <p className="text-sm">{canSeePricing ? row.summary : withoutMoney(row.summary)}</p>
+              {note && <p className="text-sm text-muted-foreground whitespace-pre-wrap">{canSeePricing ? note : withoutMoney(note)}</p>}
             </div>
           );
         })}

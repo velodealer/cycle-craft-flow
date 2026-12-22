@@ -3,8 +3,12 @@ import PartList from '@/components/management/PartList';
 import PartForm from '@/components/management/PartForm';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { PageHeader, Panel } from '@/components/velo/PageShell';
+import { useAuth } from '@/hooks/useAuth';
+import { hidesFinancials } from '@/lib/staffRoles';
 
 export default function PartsPage() {
+  const { roles } = useAuth();
+  const financialsHidden = hidesFinancials(roles);
   const [selectedPart, setSelectedPart] = useState<any>(null);
   const [showForm, setShowForm] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
@@ -34,7 +38,7 @@ export default function PartsPage() {
     <div>
       <PageHeader
         title="Parts"
-        description="Parts stock, suppliers and cost — what's on the shelf and what's fitted."
+        description={financialsHidden ? "Parts stock and suppliers — what's on the shelf and what's fitted." : "Parts stock, suppliers and cost — what's on the shelf and what's fitted."}
       />
 
       <PartList key={refreshKey} onEdit={handleEdit} onAdd={handleAdd} />

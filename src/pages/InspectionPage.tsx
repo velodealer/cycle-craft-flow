@@ -46,7 +46,7 @@ export default function InspectionPage() {
     try {
       const { data, error } = await supabase
         .from('bikes')
-        .select('*')
+        .select('id, reference, make, model, year, status, frame_number, created_at, updated_at, photos, listing_photos, storage_bay_id, bike_type, size, colour, condition')
         .eq('status', 'inspection')
         .order('updated_at', { ascending: false });
 

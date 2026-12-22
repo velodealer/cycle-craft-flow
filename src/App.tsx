@@ -7,6 +7,7 @@ import { BrowserRouter, Routes, Route } from "react-router-dom";
 import { AuthProvider } from "@/hooks/useAuth";
 import Layout from "@/components/Layout";
 import InvestorGuard from "@/components/InvestorGuard";
+import FinancialAccessGuard from "@/components/FinancialAccessGuard";
 import { RouteErrorBoundary } from "@/components/RouteErrorBoundary";
 import BPSDashboard from "@/components/BPSDashboard";
 import LandingPage from "./pages/LandingPage";
@@ -85,6 +86,7 @@ const PageFallback = () => (
 );
 
 const guarded = (node: React.ReactNode) => <InvestorGuard>{node}</InvestorGuard>;
+const financeGuarded = (node: React.ReactNode) => guarded(<FinancialAccessGuard>{node}</FinancialAccessGuard>);
 
 const App = () => (
   <QueryClientProvider client={queryClient}>
@@ -123,25 +125,25 @@ const App = () => (
             <Route path="/intake" element={guarded(<Layout><IntakePage /></Layout>)} />
             <Route path="/cleaning" element={guarded(<Layout><CleaningPage /></Layout>)} />
             <Route path="/inspection" element={guarded(<Layout><InspectionPage /></Layout>)} />
-            <Route path="/repairs" element={guarded(<Layout><RepairsPage /></Layout>)} />
+            <Route path="/repairs" element={financeGuarded(<Layout><RepairsPage /></Layout>)} />
             <Route path="/submissions" element={guarded(<Layout><SubmissionsPage /></Layout>)} />
 
             <Route path="/logistics" element={guarded(<Layout><LogisticsPage /></Layout>)} />
             <Route path="/parts" element={guarded(<Layout><PartsPage /></Layout>)} />
-            <Route path="/owners" element={guarded(<Layout><OwnersPage /></Layout>)} />
-            <Route path="/customers" element={guarded(<Layout><CustomersPage /></Layout>)} />
-            <Route path="/customers/:id" element={guarded(<Layout><CustomerDetailPage /></Layout>)} />
+            <Route path="/owners" element={financeGuarded(<Layout><OwnersPage /></Layout>)} />
+            <Route path="/customers" element={financeGuarded(<Layout><CustomersPage /></Layout>)} />
+            <Route path="/customers/:id" element={financeGuarded(<Layout><CustomerDetailPage /></Layout>)} />
             <Route path="/components" element={guarded(<Layout><ComponentsPage /></Layout>)} />
             <Route path="/jobs" element={guarded(<Layout><JobsPage /></Layout>)} />
 
-            <Route path="/invoices" element={guarded(<Layout><InvoicesPage /></Layout>)} />
-            <Route path="/invoices/:id" element={guarded(<Layout><InvoiceDetailPage /></Layout>)} />
-            <Route path="/reports" element={guarded(<Layout><ReportsPage /></Layout>)} />
-            <Route path="/investors" element={guarded(<Layout><InvestorsPage /></Layout>)} />
-            <Route path="/investors/:id" element={guarded(<Layout><InvestorDetailPage /></Layout>)} />
-            <Route path="/quote-builder" element={guarded(<Layout><QuoteListPage /></Layout>)} />
-            <Route path="/quote-builder/new" element={guarded(<Layout><QuoteBuilderPage /></Layout>)} />
-            <Route path="/quote-builder/:id" element={guarded(<Layout><QuoteBuilderPage /></Layout>)} />
+            <Route path="/invoices" element={financeGuarded(<Layout><InvoicesPage /></Layout>)} />
+            <Route path="/invoices/:id" element={financeGuarded(<Layout><InvoiceDetailPage /></Layout>)} />
+            <Route path="/reports" element={financeGuarded(<Layout><ReportsPage /></Layout>)} />
+            <Route path="/investors" element={financeGuarded(<Layout><InvestorsPage /></Layout>)} />
+            <Route path="/investors/:id" element={financeGuarded(<Layout><InvestorDetailPage /></Layout>)} />
+            <Route path="/quote-builder" element={financeGuarded(<Layout><QuoteListPage /></Layout>)} />
+            <Route path="/quote-builder/new" element={financeGuarded(<Layout><QuoteBuilderPage /></Layout>)} />
+            <Route path="/quote-builder/:id" element={financeGuarded(<Layout><QuoteBuilderPage /></Layout>)} />
             <Route path="/settings" element={guarded(<Layout><SettingsPage /></Layout>)} />
             <Route path="/social" element={guarded(<Layout><SocialDashboardPage /></Layout>)} />
             <Route path="/social/calendar" element={guarded(<Layout><SocialCalendarPage /></Layout>)} />
