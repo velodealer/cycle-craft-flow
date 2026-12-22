@@ -28,6 +28,7 @@ import { effectiveListingImages } from '@/lib/listingImages';
 import PhotoUpload from '@/components/PhotoUpload';
 import BikeActivity from './BikeActivity';
 import { logActivity, priceChangeSummaries } from '@/lib/activity';
+import { removeGuidedPhotosDropped } from '@/lib/photoGuide';
 import AdminStatusSelect from './AdminStatusSelect';
 import HandoverButton from './HandoverButton';
 import ShopifyListingCard from './ShopifyListingCard';
@@ -175,6 +176,13 @@ export default function BikeDetailView({
       summary: `Listing images updated (${prev.length} → ${next.length})`,
       detail: { before: prev.length, after: next.length },
     } as any);
+    // A guided photo deleted here is deleted from Guided photos too, so its step needs taking again.
+    try {
+      const removed = await removeGuidedPhotosDropped(bike, prev, next);
+      if (removed) toast({ title: `${removed} guided photo${removed === 1 ? '' : 's'} deleted`, description: 'Those steps now need taking again in Guided photos.' });
+    } catch (e: any) {
+      toast({ title: 'Removed from the listing, but not from Guided photos', description: e?.message || 'Please try again.', variant: 'destructive' });
+    }
     onUpdate();
   };
 

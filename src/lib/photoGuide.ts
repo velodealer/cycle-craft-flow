@@ -1,6 +1,6 @@
 import { supabase } from '@/integrations/supabase/client';
 import { toWebSafeImage } from '@/utils/photoUpload';
-import { photoPath, sectionExtraShotId, squareCrop } from './photoGuideRules';
+import { photoPath, removedGuidedPaths, sectionExtraShotId, squareCrop } from './photoGuideRules';
 
 export interface GuideSection { id: string; title: string; hint: string }
 export interface GuideShot {
@@ -107,4 +107,18 @@ export async function deletePhotoRow(row: BikePhotoRow) {
   if (row.storage_path) await supabase.storage.from('bike-photos').remove([row.storage_path]);
   const { error } = await supabase.from('bike_photos' as any).delete().eq('bike_id', row.bike_id).eq('shot_id', row.shot_id);
   if (error) throw error;
+}
+
+/**
+ * Deleting a guided photo from the bike's listing images also deletes the stored photo,
+ * so its step in Guided photos goes back to "needs taking". Returns how many were removed.
+ */
+export async function removeGuidedPhotosDropped(bike: { id: string; business_id: string }, before: string[], after: string[]) {
+  const paths = removedGuidedPaths(before, after, bike.business_id, bike.id);
+  if (!paths.length) return 0;
+  const { data, error } = await supabase.from('bike_photos' as any).delete().eq('bike_id', bike.id).in('storage_path', paths).select('shot_id');
+  if (error) throw error;
+  const gone = await supabase.storage.from('bike-photos').remove(paths);
+  if (gone.error) throw gone.error;
+  return data?.length ?? 0;
 }

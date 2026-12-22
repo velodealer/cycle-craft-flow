@@ -1,5 +1,5 @@
 import { assertEquals } from 'https://deno.land/std@0.224.0/assert/mod.ts';
-import { canContinueToListing, firstMissingIndex, isSectionExtraShot, orderedCaptured, photoPath, sectionExtraShotId, skipReasonsFor, squareCrop, uploadBlocksListing } from '../../../src/lib/photoGuideRules.ts';
+import { canContinueToListing, firstMissingIndex, isSectionExtraShot, orderedCaptured, photoPath, removedGuidedPaths, sectionExtraShotId, skipReasonsFor, squareCrop, uploadBlocksListing } from '../../../src/lib/photoGuideRules.ts';
 
 const shots = Array.from({ length: 18 }, (_, i) => ({ n: i + 1, id: `s${i + 1}` }));
 const all = (status: 'captured' | 'skipped') => shots.map((s) => ({ shot_id: s.id, status }));
@@ -78,4 +78,17 @@ Deno.test('section extras stay after their section and before general extras', (
   assertEquals(orderedCaptured(rows, guide).map((r) => r.shot_id), [
     'side-profile', 'top-down', 'extra.full.101.a', 'drivetrain', 'extra.drive.102.b', 'misc-103-x',
   ]);
+});
+
+Deno.test('deleting a guided photo from the listing marks that stored photo for deletion', () => {
+  const base = 'https://x.test/storage/v1/object/public/bike-photos/';
+  const one = `${base}biz/bike/01-side-profile.jpg?v=1`, two = `${base}biz/bike/02-front-three-quarter.jpg?v=1`;
+  assertEquals(removedGuidedPaths([one, two], [two], 'biz', 'bike'), ['biz/bike/01-side-profile.jpg']);
+});
+
+Deno.test('reordering, retakes, uploaded images and other bikes are never deleted', () => {
+  const base = 'https://x.test/storage/v1/object/public/bike-photos/';
+  const one = `${base}biz/bike/01-side-profile.jpg`, two = `${base}biz/bike/02-front-three-quarter.jpg?v=1`;
+  assertEquals(removedGuidedPaths([`${one}?v=1`, two], [two, `${one}?v=2`], 'biz', 'bike'), []);
+  assertEquals(removedGuidedPaths([`${base}bike-bike/123.jpg`, `${base}biz/other/01-side-profile.jpg`, `${base}other/bike/01-side-profile.jpg`, `${base}biz/bike/../other/01.jpg`], [], 'biz', 'bike'), []);
 });

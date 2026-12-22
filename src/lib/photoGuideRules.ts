@@ -71,3 +71,20 @@ export function squareCrop(width: number, height: number, cap = 2048) {
   const side = Math.min(width, height);
   return { sx: Math.round((width - side) / 2), sy: Math.round((height - side) / 2), side, out: Math.min(side, cap) };
 }
+
+/**
+ * Storage paths of guided photos that were in `before` but are gone from `after`.
+ * Only this bike's own guided folder counts, so a reorder or an uploaded listing image is never touched.
+ */
+export function removedGuidedPaths(before: string[], after: string[], businessId: string, bikeId: string) {
+  const prefix = `${businessId}/${bikeId}/`;
+  const pathOf = (url: string) => {
+    const at = url.indexOf('/bike-photos/');
+    if (at < 0) return null;
+    let path = url.slice(at + '/bike-photos/'.length).split(/[?#]/)[0];
+    try { path = decodeURIComponent(path); } catch { return null; }
+    return path.startsWith(prefix) && path.length > prefix.length && !path.includes('..') ? path : null;
+  };
+  const kept = new Set(after.map(pathOf).filter(Boolean));
+  return Array.from(new Set(before.map(pathOf).filter((p): p is string => !!p && !kept.has(p))));
+}
