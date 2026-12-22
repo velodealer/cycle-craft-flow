@@ -96,6 +96,11 @@ export function walkthroughState(f: WalkthroughFacts): WalkthroughState {
   };
 }
 
+/** Finish a completed first run before removal deletes its practice invoice. */
+export function finishesBeforeDemoRemoval(s: Pick<WalkthroughState, 'active' | 'mode' | 'mandatoryDone'>): boolean {
+  return s.active && s.mode === 'first' && s.mandatoryDone;
+}
+
 function currentStage(f: WalkthroughFacts, mode: WalkthroughMode, flags: Record<string, boolean>): StageId {
   // A replay runs on a dealership that is already set up, so it starts at the demo bike.
   if (mode === 'first') {

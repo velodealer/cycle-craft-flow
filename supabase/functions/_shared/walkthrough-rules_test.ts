@@ -1,5 +1,5 @@
 import { assertEquals } from 'https://deno.land/std@0.224.0/assert/mod.ts';
-import { needsWelcome, practiceBalance, walkthroughState, withoutDemo, type WalkthroughFacts } from '../../../src/lib/walkthroughRules.ts';
+import { finishesBeforeDemoRemoval, needsWelcome, practiceBalance, walkthroughState, withoutDemo, type WalkthroughFacts } from '../../../src/lib/walkthroughRules.ts';
 
 const base: WalkthroughFacts = {
   setting: { completed: true, walkthrough: { mode: 'first', started_by: 'u1', finished: false, flags: {} } },
@@ -43,6 +43,20 @@ Deno.test('a replay can always be closed and skips the setup screens', () => {
   const s = walkthroughState({ ...base, address: false, setting: { completed: true, walkthrough: { mode: 'replay', started_by: 'u1', finished: false } } });
   assertEquals(s.stage, 'add_bike');
   assertEquals(s.canDismiss, true);
+});
+
+Deno.test('only a completed first run finishes before demo removal', () => {
+  const firstDone = walkthroughState({ ...base, demoBike: bike('ready'), faults: ['repaired'], saleRecorded: true });
+  const firstIncomplete = walkthroughState({ ...base, demoBike: bike('ready'), faults: ['repaired'] });
+  const replayDone = walkthroughState({
+    ...base,
+    setting: { completed: true, walkthrough: { mode: 'replay', started_by: 'u1', finished: false } },
+    demoBike: bike('ready'), faults: ['repaired'], saleRecorded: true,
+  });
+  assertEquals(finishesBeforeDemoRemoval(firstDone), true);
+  assertEquals(finishesBeforeDemoRemoval(firstIncomplete), false);
+  assertEquals(finishesBeforeDemoRemoval(replayDone), false);
+  assertEquals(finishesBeforeDemoRemoval(walkthroughState({ ...base, setting: { completed: true } })), false);
 });
 
 Deno.test('the steps follow the real records in order', () => {

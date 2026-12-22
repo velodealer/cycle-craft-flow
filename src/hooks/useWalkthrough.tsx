@@ -2,7 +2,7 @@ import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
-import { walkthroughState, type WalkthroughFacts, type WalkthroughSetting, type WalkthroughState } from '@/lib/walkthroughRules';
+import { finishesBeforeDemoRemoval, walkthroughState, type WalkthroughFacts, type WalkthroughSetting, type WalkthroughState } from '@/lib/walkthroughRules';
 import type { TourSpot } from '@/lib/walkthroughContent';
 
 interface DemoBikeRow { id: string; status: string; storage_bay_id: string | null; catalog_source: string | null; acquired_via: string | null }
@@ -108,11 +108,16 @@ export function WalkthroughProvider({ children }: { children: ReactNode }) {
   }, [refresh]);
 
   const removeDemo = useCallback(async () => {
+    // Removing the practice invoice would otherwise send a first run back to step 4.
+    if (finishesBeforeDemoRemoval(state)) {
+      const finishError = await save('finish');
+      if (finishError) return finishError;
+    }
     const { data: result, error } = await supabase.functions.invoke('walkthrough-demo', { body: { action: 'remove' } });
     await refresh();
     if (error || (result as any)?.error) return ((result as any)?.error as string) ?? error?.message ?? 'Could not remove the demo bike';
     return null;
-  }, [refresh]);
+  }, [refresh, save, state]);
 
   // Steps 1 to 3 are done: record it once so the setup screens are not offered again.
   const marking = useRef(false);
