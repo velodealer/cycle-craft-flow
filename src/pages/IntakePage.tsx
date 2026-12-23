@@ -41,7 +41,7 @@ export default function IntakePage() {
     setLoading(true);
     const pendingRes = await supabase
       .from('bikes')
-      .select('id, reference, make, model, frame_number, source, status, intake_date, photos, listing_photos, storage_bay_id')
+      .select('id, reference, make, model, size, colour, frame_number, source, status, intake_date, photos, listing_photos, storage_bay_id')
       .in('status', ['pending_intake', 'intake'])
       .order('intake_date', { ascending: true });
 

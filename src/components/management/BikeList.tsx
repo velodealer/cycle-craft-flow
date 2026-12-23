@@ -131,8 +131,8 @@ export default function BikeList({ onEdit, onAdd }: BikeListProps) {
       const data = await fetchAllRows<Bike>((from, to) => {
         let query = (supabase.from('bikes') as any)
           .select(financialsHidden
-            ? 'id, is_demo, reference, make, model, year, status, source, asking_price, created_at, photos, listing_photos, storage_bay_id, frame_number, serial_number, size, purchase_date, consigned_on, sold_at, intake_date'
-            : 'id, is_demo, reference, make, model, year, status, source, asking_price, purchase_price, purchase_cost, sale_price, created_at, photos, listing_photos, storage_bay_id, frame_number, serial_number, size, purchase_date, consigned_on, sold_at, purchase_price_from_components, component_parts_cost, collection_cost, delivery_cost, profit_share_pct, finance_scheme, purchase_vat_treatment, is_export, intake_date')
+            ? 'id, is_demo, reference, make, model, year, status, source, asking_price, created_at, photos, listing_photos, storage_bay_id, frame_number, serial_number, size, colour, purchase_date, consigned_on, sold_at, intake_date'
+            : 'id, is_demo, reference, make, model, year, status, source, asking_price, purchase_price, purchase_cost, sale_price, created_at, photos, listing_photos, storage_bay_id, frame_number, serial_number, size, colour, purchase_date, consigned_on, sold_at, purchase_price_from_components, component_parts_cost, collection_cost, delivery_cost, profit_share_pct, finance_scheme, purchase_vat_treatment, is_export, intake_date')
           .order('created_at', { ascending: false })
           .order('id');
         const filter = bikeStatusFilter(statusFilter);
