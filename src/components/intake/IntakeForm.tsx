@@ -12,6 +12,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Badge } from '@/components/ui/badge';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import PhotoUpload from '@/components/PhotoUpload';
+import { usePhotoUploading } from '@/utils/photoUpload';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from '@/hooks/use-toast';
 import { useWalkthrough } from '@/hooks/useWalkthrough';
@@ -61,6 +62,7 @@ export default function IntakeForm({ onSuccess, onCancel, preselectedBikeId, emb
   const [serialPhotos, setSerialPhotos] = useState<string[]>([]);
   const [registerPhotos, setRegisterPhotos] = useState<string[]>([]);
   const [submitting, setSubmitting] = useState(false);
+  const uploadingPhoto = usePhotoUploading();
   const [bikes, setBikes] = useState<Bike[]>([]);
   const [selectedBike, setSelectedBike] = useState<Bike | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
@@ -664,7 +666,7 @@ export default function IntakeForm({ onSuccess, onCancel, preselectedBikeId, emb
 
             <Button 
               type="submit" 
-              disabled={submitting || !isChecklistComplete}
+              disabled={submitting || uploadingPhoto || !isChecklistComplete}
               data-tour={selectedBike && isChecklistComplete ? walkthrough.mark(selectedBike.id, 'complete-intake') : undefined}
             >
               {submitting ? 'Processing...' : 'Complete Intake'}

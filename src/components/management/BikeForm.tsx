@@ -22,6 +22,7 @@ import { Calendar } from '@/components/ui/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import PhotoUpload from '@/components/PhotoUpload';
+import { usePhotoUploading } from '@/utils/photoUpload';
 import { tryPostPurchase } from '@/lib/quickbooks';
 import { tryPostXeroPurchase } from '@/lib/xero';
 import OwnerForm from '@/components/management/OwnerForm';
@@ -140,6 +141,7 @@ export default function BikeForm({ bike, onSuccess, onCancel }: BikeFormProps) {
   const [listingPhotosDirty, setListingPhotosDirty] = useState(false);
   const [uploadPath] = useState(() => `bike-${bike?.id || `new-${crypto.randomUUID()}`}`);
   const [submitting, setSubmitting] = useState(false);
+  const uploadingPhoto = usePhotoUploading();
   const { bays: storageBays } = useStorageBays();
   const [owners, setOwners] = useState<Array<{ id: string; name: string; email: string | null; phone: string | null; address: string | null }>>([]);
   const [investors, setInvestors] = useState<Array<{ user_id: string; name: string; email: string }>>([]);
@@ -1236,8 +1238,8 @@ export default function BikeForm({ bike, onSuccess, onCancel }: BikeFormProps) {
             <Button type="button" variant="outline" onClick={onCancel}>
               Cancel
             </Button>
-            <Button type="submit" disabled={submitting} data-tour={demo && spokesFill ? 'create-bike' : undefined}>
-              {submitting ? 'Saving...' : bike ? 'Update Bike' : 'Create Bike'}
+            <Button type="submit" disabled={submitting || uploadingPhoto} data-tour={demo && spokesFill ? 'create-bike' : undefined}>
+              {submitting ? 'Saving...' : uploadingPhoto ? 'Uploading photo…' : bike ? 'Update Bike' : 'Create Bike'}
             </Button>
           </div>
         </form>

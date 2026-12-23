@@ -9,6 +9,7 @@ import { Switch } from '@/components/ui/switch';
 import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import PhotoUpload from '@/components/PhotoUpload';
+import { usePhotoUploading } from '@/utils/photoUpload';
 import { toast } from 'sonner';
 import { ExternalLink, Loader2 } from 'lucide-react';
 import { partReadiness, partTitle } from '../../../supabase/functions/_shared/part-listing-rules';
@@ -37,6 +38,7 @@ async function invokeErr(error: any) {
 export default function PartListingDialog({ partId, open, onOpenChange, onChanged }: Props) {
   const [part, setPart] = useState<any>(null);
   const [saving, setSaving] = useState(false);
+  const uploadingPhoto = usePhotoUploading();
   const [busy, setBusy] = useState<string | null>(null);
 
   const load = async () => {
@@ -198,7 +200,7 @@ export default function PartListingDialog({ partId, open, onOpenChange, onChange
 
             <div className="flex justify-end gap-2">
               <Button variant="outline" onClick={() => onOpenChange(false)}>Close</Button>
-              <Button disabled={saving} onClick={async () => { if (await save()) toast.success('Saved'); }}>
+              <Button disabled={saving || uploadingPhoto} onClick={async () => { if (await save()) toast.success('Saved'); }}>
                 {saving && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}Save
               </Button>
             </div>

@@ -10,6 +10,7 @@ import { Loader2, XCircle, AlertTriangle, CheckCircle2, Settings as SettingsIcon
 import { toast } from 'sonner';
 import { effectiveListingImages } from '@/lib/listingImages';
 import PhotoUpload from '@/components/PhotoUpload';
+import { usePhotoUploading } from '@/utils/photoUpload';
 import { supabase } from '@/integrations/supabase/client';
 import { logActivity } from '@/lib/activity';
 import { useAuth } from '@/hooks/useAuth';
@@ -51,6 +52,7 @@ export default function FixListingProblemsDialog({ bikeId, open, onOpenChange, o
   const canManageSettings = hasRole('admin', 'owner');
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
+  const uploadingPhoto = usePhotoUploading();
   const [bike, setBike] = useState<Record<string, any> | null>(null);
   const [preview, setPreview] = useState<EbayPreview | null>(null);
   const [previewError, setPreviewError] = useState<string | null>(null);
@@ -293,7 +295,7 @@ export default function FixListingProblemsDialog({ bikeId, open, onOpenChange, o
 
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={saving}>Cancel</Button>
-          <Button onClick={save} disabled={saving || loading || !bike || (!saveOnly && settingsProblems.length > 0)}>
+          <Button onClick={save} disabled={saving || uploadingPhoto || loading || !bike || (!saveOnly && settingsProblems.length > 0)}>
             {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
             {saveOnly ? 'Save details' : 'Save & retry on eBay'}
           </Button>

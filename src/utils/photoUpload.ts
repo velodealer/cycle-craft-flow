@@ -1,4 +1,12 @@
+import { useSyncExternalStore } from 'react';
 import { supabase } from '@/integrations/supabase/client';
+
+// Uploads still in flight, so a form can hold its Save button until the photo is really attached.
+let active = 0;
+const listeners = new Set<() => void>();
+const bump = (by: number) => { active += by; listeners.forEach((l) => l()); };
+export const usePhotoUploading = () =>
+  useSyncExternalStore((l) => { listeners.add(l); return () => listeners.delete(l); }, () => active > 0);
 
 const isHeic = (file: File) =>
   /image\/hei[cf]/i.test(file.type) || /\.hei[cf]$/i.test(file.name);
@@ -34,6 +42,7 @@ export const uploadPhoto = async (
   bucket: string,
   path: string
 ): Promise<string | null> => {
+  bump(1);
   try {
     const file = await toWebSafeImage(original);
     const fileExt = file.name.split('.').pop();
@@ -53,6 +62,8 @@ export const uploadPhoto = async (
   } catch (error) {
     console.error('Upload error:', error);
     return null;
+  } finally {
+    bump(-1);
   }
 };
 

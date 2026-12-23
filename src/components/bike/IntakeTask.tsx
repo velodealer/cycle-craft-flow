@@ -8,6 +8,7 @@ import { Badge } from '@/components/ui/badge';
 import { PackageCheck, Save } from 'lucide-react';
 import IntakeForm from '@/components/intake/IntakeForm';
 import PhotoUpload from '@/components/PhotoUpload';
+import { usePhotoUploading } from '@/utils/photoUpload';
 
 import LocationSelect from './LocationSelect';
 import { supabase } from '@/integrations/supabase/client';
@@ -26,6 +27,7 @@ export default function IntakeTask({ bike, onUpdate }: IntakeTaskProps) {
 
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
+  const uploadingPhoto = usePhotoUploading();
   const [frameNumber, setFrameNumber] = useState(bike.frame_number || '');
   const [accessories, setAccessories] = useState(bike.accessories_included || '');
   const [photos, setPhotos] = useState<string[]>([]);
@@ -172,7 +174,7 @@ export default function IntakeTask({ bike, onUpdate }: IntakeTaskProps) {
               />
             </div>
             <div className="flex gap-2">
-              <Button onClick={handleSave} disabled={saving} className="flex-1">
+              <Button onClick={handleSave} disabled={saving || uploadingPhoto} className="flex-1">
                 <Save className="h-4 w-4 mr-2" />
                 Save
               </Button>

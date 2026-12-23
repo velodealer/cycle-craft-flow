@@ -9,6 +9,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import PhotoUpload from '@/components/PhotoUpload';
+import { usePhotoUploading } from '@/utils/photoUpload';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { toast } from '@/hooks/use-toast';
@@ -40,6 +41,7 @@ export default function AdvanceStageDialog({
 }: AdvanceStageDialogProps) {
   const [photos, setPhotos] = useState<string[]>([]);
   const [submitting, setSubmitting] = useState(false);
+  const uploadingPhoto = usePhotoUploading();
   const { profile } = useAuth();
   const gated = nextStage === 'photos' || nextStage === 'ready' || nextStage === 'listed';
   const [jobs, setJobs] = useState<{ blocking: OpenJob[]; deferred: OpenJob[] } | null>(null);
@@ -179,7 +181,7 @@ export default function AdvanceStageDialog({
               <Button type="button" variant="outline" onClick={handleClose}>
                 Cancel
               </Button>
-              <Button type="submit" disabled={submitting || blocked}>
+              <Button type="submit" disabled={submitting || uploadingPhoto || blocked}>
                 {submitting ? 'Updating...' : `Move to ${nextStageLabel}`}
               </Button>
             </div>
