@@ -12,6 +12,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { toast } from '@/hooks/use-toast';
 import ComponentPicker from '@/components/components/ComponentPicker';
 import ComponentAttributes from '@/components/components/ComponentAttributes';
+import ComponentSizeEditor from './ComponentSizeEditor';
 import { BIKE_COMPONENTS_SELECT, fetchBikeComponents, resolvePart } from '../../../supabase/functions/_shared/bike-components';
 
 import StripComponentDialog from './StripComponentDialog';
@@ -555,6 +556,11 @@ export default function BikeSpecificationSection({ bike, onUpdate, canSeeCosts =
                                   </p>
                                 )}
                                 <ComponentAttributes attributes={detail.attributes} />
+                                <ComponentSizeEditor key={`${bike.id}-${detail.id}-${linkedId}`} bikeId={bike.id} part={detail}
+                                  onSaved={(attributes) => {
+                                    setComponentDetails((current) => ({ ...current, [slot.slot]: { ...current[slot.slot], attributes } }));
+                                    onUpdate();
+                                  }} />
                                 {canSeeCosts && detail.id && s.id !== 'drivetrain' && (
                                   <div className="pt-2">
                                     <Label htmlFor={`component-cost-${slot.slot}`}>Build cost (£)</Label>

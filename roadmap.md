@@ -1,5 +1,9 @@
 # Roadmap
 
+Bike-specific part sizes
+- [x] Show editable crank, chain and cassette sizes beside the selected part, without changing shared catalogue records
+- [x] Browser checks with stubbed data: save, reload, clearing, retry, replacement parts, phone and mechanic views; four size-rule tests passed
+
 Combined drivetrain cost
 - [x] Store one drivetrain cost without replacing individual fitted parts or double-counting costs
 - [x] Show the box on the specification page and support both Save drivetrain and Save build costs
