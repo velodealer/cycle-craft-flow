@@ -1,5 +1,9 @@
 # Roadmap
 
+Cycle Courier numeric bike-type IDs
+- [x] Use documented IDs in collections, deliveries and linked part exchanges
+- [x] Mapping/payload/retry tests: 12 passed; both booking functions deployed; independent review requested
+
 First-login walkthrough with a demo bike (plan: .lovable/plan/first-login-walkthrough-with-a-demo-bike-2026-12-22.md)
 
 - [x] Database: is_demo columns, guards, DEMO- invoice numbers, no staff time, walkthrough functions, remove-demo action

@@ -4,23 +4,23 @@ export interface CourierBikeTypeSource {
   weight_kg?: number | string | null;
 }
 
-/** Maps VeloDealer's bike type onto Cycle Courier's accepted type names. */
-export function cycleCourierBikeType(bike: CourierBikeTypeSource): string | null {
+/** Numeric IDs from https://booking.cyclecourierco.com/api-docs. */
+export function cycleCourierBikeType(bike: CourierBikeTypeSource): number | null {
   const type = String(bike.bike_type ?? '').trim().toLowerCase();
   const weight = Number(bike.weight_kg);
   if (bike.is_electric || type === 'electric') {
     return Number.isFinite(weight) && weight >= 25
-      ? 'Electric Bike - Over 25kg'
-      : 'Electric Bike - Under 25kg';
+      ? 5
+      : 4;
   }
-  if (['mtb_hardtail', 'mtb_full_sus'].includes(type)) return 'Non-Electric - Mountain Bike';
-  if (['road', 'gravel', 'tt', 'touring', 'cyclocross', 'track', 'recumbent'].includes(type)) return 'Non-Electric - Road Bike';
-  if (['hybrid', 'city'].includes(type)) return 'Non-Electric - Hybrid';
-  if (type === 'cargo') return 'Cargo Bike';
-  if (type === 'folding') return 'Folding Bikes';
-  if (type === 'kids') return 'Kids Bikes';
-  if (type === 'bmx') return 'BMX Bikes';
-  if (type === 'tandem') return 'Tandem';
+  if (['mtb_hardtail', 'mtb_full_sus'].includes(type)) return 1;
+  if (['road', 'gravel', 'tt', 'touring', 'cyclocross', 'track', 'recumbent'].includes(type)) return 2;
+  if (['hybrid', 'city'].includes(type)) return 3;
+  if (type === 'cargo') return 6;
+  if (type === 'folding') return 12;
+  if (type === 'kids') return 9;
+  if (type === 'bmx') return 10;
+  if (type === 'tandem') return 13;
   return null;
 }
 
@@ -34,13 +34,13 @@ export interface PartExchangeBike extends CourierBikeTypeSource {
 export function cycleCourierPartExchange(bike: PartExchangeBike, typeOverride?: string | null) {
   const brand = String(bike.make ?? '').trim();
   const model = String(bike.model ?? '').trim();
-  const type = cycleCourierBikeType({ ...bike, bike_type: typeOverride || bike.bike_type });
-  if (!brand || !model || !type) return null;
+  const type_id = cycleCourierBikeType({ ...bike, bike_type: typeOverride || bike.bike_type });
+  if (!brand || !model || !type_id) return null;
   const value = Number(bike.purchase_price);
   return {
     brand,
     model,
-    type,
+    type_id,
     ...(Number.isFinite(value) && value >= 0 ? { value } : {}),
   };
 }

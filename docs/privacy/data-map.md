@@ -30,6 +30,8 @@ Only the investor and authorised owner/admin/accountant roles in the same dealer
 
 ## Linked courier booking recovery
 
+Courier bookings use Cycle Courier's numeric bike-type IDs for collections, deliveries and linked part exchanges. Purpose and lawful basis remain fulfilment of the booking contract. Existing contact/address fields, recipients, permissions and retention are unchanged; no new personal-data fields are collected.
+
 Existing buyer names, contact details and delivery addresses are reused in `bike_collections` for the outbound delivery and linked inbound part exchange. Purpose: fulfil the sale and collection contract; lawful basis: contract. No new personal fields, recipients or tracking are introduced. Dates remain unset until chosen separately. Booking-request reasons remain in dealership-scoped activity; only an authenticated manager can approve an override when submitting to Cycle Courier.
 
 Cycle Courier receives the existing booking contact/address details through the dealership's existing connection. Pending entries are not presented as accepted courier orders. Existing export, erasure and retention rules remain unchanged. The owner must confirm the Cycle Courier data-processing agreement and retention policy as part of the full-app privacy review; this minimal map does not establish either.

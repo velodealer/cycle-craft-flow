@@ -110,7 +110,7 @@ serve(async (req) => {
           frameNumber: bike.frame_number || 'N/A',
           year: bike.year || new Date().getFullYear(),
           value: bikeValue,
-          ...(courierBikeType ? { type: courierBikeType } : {}),
+          ...(courierBikeType ? { type_id: courierBikeType } : {}),
         }
       ],
       deliveryInstructions: delivery_instructions || '',

@@ -4,7 +4,7 @@ import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { notifyLogistics } from '../_shared/email.ts';
 import { cycleCourierFetch, extractCourierStatus, extractTrackingNumber, extractParty, friendlyCourierError } from '../_shared/cycle-courier.ts';
-import { cycleCourierPartExchange, extractPartExchangeReturn } from '../_shared/cycle-courier-part-exchange.ts';
+import { cycleCourierBikeType, cycleCourierPartExchange, extractPartExchangeReturn } from '../_shared/cycle-courier-part-exchange.ts';
 import { logBikeActivity } from '../_shared/activity.ts';
 import { assertTenantRow } from '../_shared/tenant.ts';
 import { handoverAllowed } from '../_shared/handover.ts';
@@ -66,7 +66,7 @@ Deno.serve(async (req) => {
 
     const { data: bike, error: bikeError } = await supabase
       .from('bikes')
-      .select('id, reference, make, model, frame_number, year, sale_price, asking_price, business_id')
+      .select('id, reference, make, model, frame_number, year, sale_price, asking_price, business_id, bike_type, is_electric, weight_kg')
       .eq('id', bikeId)
       .maybeSingle();
     if (bikeError) throw new Error(bikeError.message);
@@ -149,6 +149,7 @@ Deno.serve(async (req) => {
     if (createError) throw new Error(createError.message);
 
 
+    const courierBikeType = cycleCourierBikeType(bike);
     const orderPayload = {
       customerOrderNumber: bike.reference || bike.id,
       customer_side: 'sender',
@@ -166,6 +167,7 @@ Deno.serve(async (req) => {
           frameNumber: bike.frame_number || 'N/A',
           year: bike.year || new Date().getFullYear(),
           value: bike.sale_price || bike.asking_price || 1000,
+          ...(courierBikeType ? { type_id: courierBikeType } : {}),
         },
       ],
       deliveryInstructions: instructions,
