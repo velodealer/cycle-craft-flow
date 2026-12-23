@@ -13,6 +13,7 @@ import { Badge } from '@/components/ui/badge';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import PhotoUpload from '@/components/PhotoUpload';
 import { usePhotoUploading } from '@/utils/photoUpload';
+import { splitIntakePhotos } from '@/lib/intakePhotos';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from '@/hooks/use-toast';
 import { useWalkthrough } from '@/hooks/useWalkthrough';
@@ -184,7 +185,22 @@ export default function IntakeForm({ onSuccess, onCancel, preselectedBikeId, emb
       form.setValue('bike_id', selectedBike.id);
       form.setValue('frame_number', selectedBike.frame_number || '');
     }
+    // Pick up photos taken in an earlier, unfinished intake of this bike.
+    const saved = splitIntakePhotos(selectedBike?.id || '', selectedBike?.photos);
+    setPhotos(saved.intake);
+    setSerialPhotos(saved.serial);
+    setRegisterPhotos(saved.register);
   }, [selectedBike, form]);
+
+  // Photos attach to the bike as soon as they're taken, so leaving before "Complete Intake" never loses them.
+  const keep = (section: 'intake' | 'serial' | 'register', set: (p: string[]) => void) => async (next: string[]) => {
+    set(next);
+    if (!selectedBike) return;
+    const lists = { intake: photos, serial: serialPhotos, register: registerPhotos, [section]: next };
+    const all = [...splitIntakePhotos(selectedBike.id, selectedBike.photos).other, ...lists.intake, ...lists.serial, ...lists.register];
+    const { error } = await supabase.from('bikes').update({ photos: all }).eq('id', selectedBike.id);
+    if (error) toast({ title: 'Photo not saved yet', description: 'It will be saved when you complete intake.', variant: 'destructive' });
+  };
 
   const filteredBikes = bikes.filter(bike =>
     searchTerm === '' ||
@@ -265,7 +281,7 @@ export default function IntakeForm({ onSuccess, onCancel, preselectedBikeId, emb
       const updateData = {
         frame_number: values.frame_number,
         accessories_included: values.accessories_included,
-        photos: [...(selectedBike.photos || []), ...photos, ...serialPhotos, ...registerPhotos],
+        photos: [...splitIntakePhotos(selectedBike.id, selectedBike.photos).other, ...photos, ...serialPhotos, ...registerPhotos],
         status: 'cleaning' as const,
         intake_date: new Date().toISOString(),
       };
@@ -522,7 +538,7 @@ export default function IntakeForm({ onSuccess, onCancel, preselectedBikeId, emb
                 bucket="bike-photos"
                 path={`intake-${selectedBike.id}`}
                 photos={photos}
-                onChange={setPhotos}
+                onChange={keep('intake', setPhotos)}
                 maxPhotos={10}
               />
             </CardContent>
@@ -541,7 +557,7 @@ export default function IntakeForm({ onSuccess, onCancel, preselectedBikeId, emb
                 bucket="bike-photos"
                 path={`serial-${selectedBike.id}`}
                 photos={serialPhotos}
-                onChange={setSerialPhotos}
+                onChange={keep('serial', setSerialPhotos)}
                 maxPhotos={3}
               />
             </CardContent>
@@ -560,7 +576,7 @@ export default function IntakeForm({ onSuccess, onCancel, preselectedBikeId, emb
                 bucket="bike-photos"
                 path={`register-check-${selectedBike.id}`}
                 photos={registerPhotos}
-                onChange={setRegisterPhotos}
+                onChange={keep('register', setRegisterPhotos)}
                 maxPhotos={2}
               />
             </CardContent>
