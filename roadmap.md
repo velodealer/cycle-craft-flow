@@ -1,5 +1,10 @@
 # Roadmap
 
+Combined drivetrain cost
+- [ ] Store one drivetrain cost without replacing individual fitted parts or double-counting costs
+- [ ] Show the box on the specification page and support both Save drivetrain and Save build costs
+- [ ] Check saving, reload, clearing and permissions; review the change
+
 Cycle Courier numeric bike-type IDs
 - [x] Use documented IDs in collections, deliveries and linked part exchanges
 - [x] Mapping/payload/retry tests: 12 passed; both booking functions deployed; independent review requested

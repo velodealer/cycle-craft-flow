@@ -12,7 +12,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { toast } from '@/hooks/use-toast';
 import ComponentPicker from '@/components/components/ComponentPicker';
 import ComponentAttributes from '@/components/components/ComponentAttributes';
-import { fetchBikeComponents } from '../../../supabase/functions/_shared/bike-components';
+import { BIKE_COMPONENTS_SELECT, fetchBikeComponents, resolvePart } from '../../../supabase/functions/_shared/bike-components';
 
 import StripComponentDialog from './StripComponentDialog';
 import RemoveSlotPartDialog from './RemoveSlotPartDialog';
@@ -242,7 +242,7 @@ export default function BikeSpecificationSection({ bike, onUpdate, canSeeCosts =
     // Swapping to a different component: clear the per-bike override fields left by the
     // previous part so the new component's own library details show through.
     const isSwap = bikeComponents[slot.slot] !== componentId;
-    const { error } = await supabase
+    const { data: fitted, error } = await supabase
       .from('bike_components')
       .upsert(
         {
@@ -253,9 +253,12 @@ export default function BikeSpecificationSection({ bike, onUpdate, canSeeCosts =
           ...(isSwap ? { brand: null, model: null, mpn: null, attributes: null, spec_overrides: null, notes: null } : {}),
         },
         { onConflict: 'bike_id,slot' },
-      );
+      )
+      .select(BIKE_COMPONENTS_SELECT)
+      .single();
     if (error) { toast({ title: 'Could not link component', description: error.message, variant: 'destructive' }); return; }
     setBikeComponents((m) => ({ ...m, [slot.slot]: componentId }));
+    setComponentDetails((details) => ({ ...details, [slot.slot]: resolvePart(fitted) }));
     if (isSwap) {
       // The database clears the old component's cost; reflect that immediately.
       setCostDrafts((drafts) => ({ ...drafts, [slot.slot]: '' }));
