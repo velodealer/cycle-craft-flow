@@ -5,7 +5,7 @@ DECLARE
   tenant uuid;
   manager uuid;
   mechanic uuid;
-  other_bike uuid;
+  other_manager uuid;
   crank uuid;
   baseline numeric;
   before_parts jsonb;
@@ -17,7 +17,7 @@ BEGIN
   SELECT user_id INTO STRICT manager FROM public.profiles WHERE business_id=tenant AND role='admin' AND deleted_at IS NULL LIMIT 1;
   SELECT p.user_id INTO STRICT mechanic FROM public.profiles p WHERE p.business_id=tenant AND p.role='mechanic' AND p.deleted_at IS NULL
     AND NOT EXISTS (SELECT 1 FROM public.staff_roles s WHERE s.profile_id=p.id AND s.role IN ('admin','owner','accountant')) LIMIT 1;
-  SELECT id INTO STRICT other_bike FROM public.bikes WHERE business_id<>tenant LIMIT 1;
+  SELECT user_id INTO STRICT other_manager FROM public.profiles WHERE business_id<>tenant AND role='admin' AND deleted_at IS NULL LIMIT 1;
   SELECT id INTO STRICT crank FROM public.bike_components WHERE bike_id=bike AND slot='crank';
   SELECT jsonb_agg(to_jsonb(bc) ORDER BY bc.id) INTO before_parts FROM public.bike_components bc WHERE bc.bike_id=bike;
   BEGIN
@@ -45,7 +45,8 @@ BEGIN
     EXCEPTION WHEN raise_exception THEN blocked:=SQLERRM LIKE '%finite number%'; END;
     IF NOT blocked THEN RAISE EXCEPTION 'Negative cost accepted'; END IF;
     blocked:=false;
-    BEGIN PERFORM public.save_bike_component_costs(other_bike,'{"drivetrain":500}');
+    PERFORM set_config('request.jwt.claim.sub',other_manager::text,true);
+    BEGIN PERFORM public.save_bike_component_costs(bike,'{"drivetrain":500}');
     EXCEPTION WHEN raise_exception THEN blocked:=SQLERRM LIKE '%Bike not found%'; END;
     IF NOT blocked THEN RAISE EXCEPTION 'Another dealership cost accepted'; END IF;
     PERFORM set_config('request.jwt.claim.sub',mechanic::text,true);
