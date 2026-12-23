@@ -56,7 +56,8 @@ Deno.serve(async (req) => {
       .order('id', { ascending: true })
       .range(offset, offset + limit - 1);
     const caller = await callerBusiness(supabase, req);
-    if (caller && !caller.superAdmin) query = query.eq('business_id', caller.businessId ?? '00000000-0000-0000-0000-000000000000');
+    // Always the caller's own dealership, super admins included.
+    if (caller) query = query.eq('business_id', caller.businessId ?? '00000000-0000-0000-0000-000000000000');
 
     const { data: bikes, count, error } = await query;
     if (error) throw new Error(error.message);
@@ -147,7 +148,7 @@ Deno.serve(async (req) => {
         const local = new Map((before || []).map((f: any) => [f.external_fault_id, f]));
 
         const rows = faults
-          .map((f, i) => normaliseFault(f, inspection.id, inspection.bike_id, undefined, (inspection as any).business_id, `${externalId ?? inspection.id}:${i}`))
+          .map((f, i) => normaliseFault(f, inspection.id, inspection.bike_id, undefined, (inspection as any).business_id, `${inspection.external_inspection_id ?? externalId ?? inspection.id}:${i}`))
           .filter((r) => r.external_fault_id);
         // Keeps decisions made here; a remote "repaired" wins and completes its job.
         await upsertFaults(supabase, rows);
@@ -175,6 +176,7 @@ Deno.serve(async (req) => {
           .in('status', ['approved', 'awaiting_part'])
           .is('job_id', null);
         for (const fault of jobless || []) {
+          if (isManualFault(fault)) continue; // hand-added issues are never touched
           const { jobId, created } = await ensureFaultJob(supabase, fault);
           const { error: linkError } = await supabase.from('inspection_faults').update({ job_id: jobId }).eq('id', fault.id);
           if (linkError) throw new Error(linkError.message);
