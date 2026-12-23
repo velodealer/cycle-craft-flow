@@ -1,8 +1,11 @@
-// Retrospectively links existing inspections to InspectABike and pulls faults.
+// Resyncs every unsold bike's inspection with InspectABike: refreshes issues,
+// completes repaired jobs and makes sure each approved issue has its workshop job.
 import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
 import {
-  serviceClient, requireRole, iabFetch, normaliseFault, syncBikeStatusFromFaults,
+  serviceClient, requireRole, iabFetch, normaliseFault, syncBikeStatusFromFaults, upsertFaults, mergeFaultStatus,
 } from '../_shared/inspectabike.ts';
+import { ensureFaultJob } from '../_shared/fault-decision.ts';
+import { isManualFault } from '../_shared/manual-fault.ts';
 import { callerBusiness } from '../_shared/tenant.ts';
 
 const json = (body: unknown, status = 200) =>
@@ -43,42 +46,53 @@ Deno.serve(async (req) => {
     const body = await req.json().catch(() => ({}));
     const offset = Number.isFinite(body.offset) ? Math.max(0, Number(body.offset)) : 0;
     const limit = Number.isFinite(body.limit) ? Math.min(25, Math.max(1, Number(body.limit))) : 8;
-    const bikeIds: string[] | null = Array.isArray(body.bike_ids) ? body.bike_ids : null;
-
+    // Only bikes still in the business: never sold, handed over, broken for parts or demo.
     let query = supabase
-      .from('inspections')
-      .select('*', { count: 'exact' })
-      .order('created_at', { ascending: true })
+      .from('bikes')
+      .select('id, reference, frame_number, serial_number, business_id', { count: 'exact' })
+      .is('sold_at', null)
+      .not('status', 'in', '(sold,collected,delivered,split_for_parts)')
+      .not('is_demo', 'is', true)
+      .order('id', { ascending: true })
       .range(offset, offset + limit - 1);
-    if (bikeIds?.length) query = query.in('bike_id', bikeIds);
     const caller = await callerBusiness(supabase, req);
     if (caller && !caller.superAdmin) query = query.eq('business_id', caller.businessId ?? '00000000-0000-0000-0000-000000000000');
 
-    const { data: inspections, count, error } = await query;
+    const { data: bikes, count, error } = await query;
     if (error) throw new Error(error.message);
+
+    // Dealerships without their own connection inspect by hand; never look them up on the shared account.
+    const { data: connections } = await supabase
+      .from('inspectabike_connections').select('business_id').eq('status', 'connected');
+    const connected = new Set((connections || []).map((c: any) => c.business_id));
 
     const summary = {
       processed: 0,
       linked: 0,
-      already_linked: 0,
-      faults_imported: 0,
+      faults_updated: 0,
+      jobs_created: 0,
+      jobs_completed: 0,
       not_found: [] as string[],
+      missing_remotely: [] as string[],
       failed: [] as { reference: string; error: string }[],
     };
 
-    for (const inspection of inspections || []) {
+    for (const bike of bikes || []) {
       summary.processed++;
-
-      const { data: bike } = await supabase
-        .from('bikes')
-        .select('id, reference, frame_number, serial_number')
-        .eq('id', inspection.bike_id)
-        .maybeSingle();
-      const label = bike?.reference || inspection.bike_id;
+      const label = bike.reference || bike.id;
 
       try {
+        const { data: inspection } = await supabase
+          .from('inspections')
+          .select('*')
+          .eq('bike_id', bike.id)
+          .order('created_at', { ascending: false })
+          .limit(1)
+          .maybeSingle();
+        if (!inspection || !connected.has(inspection.business_id)) continue;
+
         let result: any = null;
-        let wasLinked = !!inspection.external_inspection_id;
+        const wasLinked = !!inspection.external_inspection_id;
 
         const ctx = { supabase, businessId: (inspection as any).business_id };
         const knownId = inspection.external_inspection_id || idFromReportUrl(inspection.report_url);
@@ -124,18 +138,47 @@ Deno.serve(async (req) => {
           .eq('id', inspection.id);
         if (updateError) throw new Error(updateError.message);
 
-        if (wasLinked) summary.already_linked++;
-        else if (externalId) summary.linked++;
+        if (!wasLinked && externalId) summary.linked++;
+
+        const { data: before } = await supabase
+          .from('inspection_faults')
+          .select('external_fault_id, title, status, job_id')
+          .eq('inspection_id', inspection.id);
+        const local = new Map((before || []).map((f: any) => [f.external_fault_id, f]));
 
         const rows = faults
-          .map((f) => normaliseFault(f, inspection.id, inspection.bike_id, undefined, (inspection as any).business_id))
+          .map((f, i) => normaliseFault(f, inspection.id, inspection.bike_id, undefined, (inspection as any).business_id, `${externalId ?? inspection.id}:${i}`))
           .filter((r) => r.external_fault_id);
-        if (rows.length) {
-          const { error: faultError } = await supabase
-            .from('inspection_faults')
-            .upsert(rows, { onConflict: 'external_fault_id' });
-          if (faultError) throw new Error(faultError.message);
-          summary.faults_imported += rows.length;
+        // Keeps decisions made here; a remote "repaired" wins and completes its job.
+        await upsertFaults(supabase, rows);
+        summary.faults_updated += rows.length;
+        for (const row of rows) {
+          const was: any = local.get(row.external_fault_id);
+          if (was?.job_id && was.status !== 'repaired' && mergeFaultStatus(was.status, row.status) === 'repaired') {
+            summary.jobs_completed++;
+          }
+        }
+
+        // Undecided issues InspectABike no longer lists: reported, never deleted here.
+        const remoteIds = new Set(rows.map((r) => r.external_fault_id));
+        for (const f of before || []) {
+          if (f.status === 'reported' && !isManualFault(f) && !remoteIds.has(f.external_fault_id)) {
+            summary.missing_remotely.push(`${label}: ${f.title}`);
+          }
+        }
+
+        // Same rule as approving in the app: every approved issue has one workshop job.
+        const { data: jobless } = await supabase
+          .from('inspection_faults')
+          .select('*')
+          .eq('inspection_id', inspection.id)
+          .in('status', ['approved', 'awaiting_part'])
+          .is('job_id', null);
+        for (const fault of jobless || []) {
+          const { jobId, created } = await ensureFaultJob(supabase, fault);
+          const { error: linkError } = await supabase.from('inspection_faults').update({ job_id: jobId }).eq('id', fault.id);
+          if (linkError) throw new Error(linkError.message);
+          if (created) summary.jobs_created++;
         }
 
         await syncBikeStatusFromFaults(supabase, inspection.bike_id, completed);
@@ -144,8 +187,8 @@ Deno.serve(async (req) => {
       }
     }
 
-    const nextOffset = offset + (inspections?.length || 0);
-    const done = !inspections?.length || nextOffset >= (count ?? nextOffset);
+    const nextOffset = offset + (bikes?.length || 0);
+    const done = !bikes?.length || nextOffset >= (count ?? nextOffset);
 
     return json({ success: true, ...summary, total: count ?? nextOffset, next_offset: nextOffset, done });
   } catch (e) {

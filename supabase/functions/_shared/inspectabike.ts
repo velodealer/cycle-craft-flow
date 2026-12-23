@@ -1,6 +1,7 @@
 // Shared helpers for the InspectABike partner API.
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.57.4';
 import { renewedElsewhere, tokenStillValid } from './inspectabike-token.ts';
+import { stageFromFaults } from './fault-stage.ts';
 
 export const INSPECTABIKE_BASE_URL =
   (Deno.env.get('INSPECTABIKE_BASE_URL') || 'https://api.inspectabike.com/functions/v1')
@@ -466,17 +467,19 @@ export async function syncBikeStatusFromFaults(
 
   const { data: faults } = await supabase
     .from('inspection_faults')
-    .select('status')
+    .select('status, job_id')
     .eq('bike_id', bikeId);
-
   const list = faults || [];
-  const undecided = list.some((f: any) => needsDecision(f.status));
-  const inProgress = list.some((f: any) => f.status === 'approved' || f.status === 'awaiting_part');
+  const jobIds = list.map((f: any) => f.job_id).filter(Boolean);
+  const { data: deferredJobs } = jobIds.length
+    ? await supabase.from('jobs').select('id').in('id', jobIds).eq('deferred', true)
+    : { data: [] };
+  const deferred = new Set((deferredJobs || []).map((j: any) => j.id));
 
-  let next: string | null = null;
-  if (undecided) next = 'pending_approval';
-  else if (inProgress) next = 'repair';
-  else if (inspectionCompleted) next = 'ready';
+  const next = stageFromFaults(
+    list.map((f: any) => ({ status: f.status, deferred: deferred.has(f.job_id) })),
+    inspectionCompleted,
+  );
 
   if (next && next !== bike.status) {
     await supabase.from('bikes').update({ status: next }).eq('id', bikeId);

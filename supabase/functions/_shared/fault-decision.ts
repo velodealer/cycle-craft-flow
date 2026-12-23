@@ -6,6 +6,43 @@ import { logBikeActivity } from './activity.ts';
 import { isManualFault } from './manual-fault.ts';
 import { isDemo } from './demo.ts';
 
+/**
+ * Makes sure an approved issue has exactly one workshop job (never a duplicate).
+ * Every approved repair is actionable work, including parts-only and zero-cost
+ * faults, so every approval must produce a workshop job.
+ */
+// deno-lint-ignore no-explicit-any
+export async function ensureFaultJob(supabase: any, fault: any): Promise<{ jobId: string; created: boolean }> {
+  if (fault.job_id) {
+    const { error } = await supabase.from('jobs').update({ inspection_fault_id: fault.id }).eq('id', fault.job_id);
+    if (error) throw new Error(`Could not link the approved repair job: ${error.message}`);
+    return { jobId: fault.job_id, created: false };
+  }
+  const { data: existing, error: existingError } = await supabase
+    .from('jobs').select('id').eq('inspection_fault_id', fault.id).maybeSingle();
+  if (existingError) throw new Error(`Could not check the approved repair job: ${existingError.message}`);
+  if (existing) return { jobId: existing.id, created: false };
+
+  const label = fault.component ? `${fault.component} — ${fault.title}` : fault.title;
+  const { data: job, error: jobError } = await supabase
+    .from('jobs')
+    .insert({
+      bike_id: fault.bike_id,
+      type: 'workshop',
+      title: `${label} (inspection)`,
+      description: fault.description,
+      estimated_cost: Number(fault.labour_cost || 0),
+      actual_cost: Number(fault.labour_cost || 0),
+      status: 'pending',
+      business_id: fault.business_id,
+      inspection_fault_id: fault.id,
+    })
+    .select('id')
+    .single();
+  if (jobError || !job) throw new Error(`Could not create the approved repair job: ${jobError?.message || 'no row returned'}`);
+  return { jobId: job.id, created: true };
+}
+
 // deno-lint-ignore no-explicit-any
 export async function applyFaultDecision(supabase: any, fault: any, decision: 'approved' | 'declined', note: string | undefined, actorName: string, actorId: string | null) {
     // Tell InspectABike first — they own the pricing and fault state.
@@ -61,45 +98,9 @@ export async function applyFaultDecision(supabase: any, fault: any, decision: 'a
           update.part_id = part.id;
         }
 
-        if (fault.job_id) {
-          const { error: linkError } = await supabase
-            .from('jobs')
-            .update({ inspection_fault_id: fault.id })
-            .eq('id', fault.job_id);
-          if (linkError) throw new Error(`Could not link the approved repair job: ${linkError.message}`);
-        } else {
-          const { data: existingJob, error: existingError } = await supabase
-            .from('jobs')
-            .select('id')
-            .eq('inspection_fault_id', fault.id)
-            .maybeSingle();
-          if (existingError) throw new Error(`Could not check the approved repair job: ${existingError.message}`);
-
-          if (existingJob) {
-            update.job_id = existingJob.id;
-          } else {
-            // Every approved repair is actionable work, including parts-only and
-            // zero-cost faults, so every approval must produce a workshop job.
-            const { data: job, error: jobError } = await supabase
-              .from('jobs')
-              .insert({
-                bike_id: fault.bike_id,
-                type: 'workshop',
-                title: `${label} (inspection)`,
-                description: fault.description,
-                estimated_cost: Number(fault.labour_cost || 0),
-                actual_cost: Number(fault.labour_cost || 0),
-                status: 'pending',
-                business_id: (fault as any).business_id,
-                inspection_fault_id: fault.id,
-              })
-              .select('id')
-              .single();
-            if (jobError || !job) throw new Error(`Could not create the approved repair job: ${jobError?.message || 'no row returned'}`);
-            createdJobId = job.id;
-            update.job_id = job.id;
-          }
-        }
+        const ensured = await ensureFaultJob(supabase, fault);
+        if (ensured.created) createdJobId = ensured.jobId;
+        if (!fault.job_id) update.job_id = ensured.jobId;
       } catch (localError) {
         // Avoid leaving unlinked cost rows behind when a later local write fails.
         if (createdJobId) {

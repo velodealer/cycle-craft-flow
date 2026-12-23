@@ -1,3 +1,4 @@
+import InspectABikeBackfill from '@/components/settings/InspectABikeBackfill';
 import { useEffect, useRef, useState } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -190,6 +191,8 @@ export default function InspectABikeIntegration() {
               )}
             </div>
           ))}
+
+        {canManage && status?.connected && <InspectABikeBackfill />}
 
         {isSuperAdmin && status && (
           <div className="space-y-2 pt-2">
