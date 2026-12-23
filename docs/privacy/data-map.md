@@ -47,6 +47,7 @@ This is a minimal feature entry, not a complete application data map. Run a whol
 Parts and bikes retain purchase VAT treatment alongside their existing customer-linked exchange and stock records. Purpose: accurate acquisition costs, VAT reclaim and tax reporting; lawful basis: legal obligation and contract. No new identity/contact data, processor or retention period is introduced. QuickBooks/Xero receive the recorded tax amounts through existing connections. Existing dealership access, export, erasure and accounting-record retention rules apply.
 
 ## Purchased-bike component cost separation
+The combined drivetrain amount is stored in `bike_component_costs` with `cost_scope = drivetrain`, linked to the bike rather than a single fitted component. Purpose: accurate build and financial records (legal obligation and legitimate interests). Existing dealership and financial-role access, retention and bike-deletion cascades apply. No new personal details or external recipients are added.
 The calculated `bikes.component_parts_cost` separates fitted-component additions from original acquisition prices, using existing dealership-scoped component-cost records. Purpose: accurate stock cost and profitability records; lawful basis: legal obligation and legitimate interests. No new personal details, recipients, access permissions or retention changes are introduced. Existing bike export and financial-retention rules continue to apply; the derived total is not an extra customer or staff record.
 
 ## Legacy investor investment imports

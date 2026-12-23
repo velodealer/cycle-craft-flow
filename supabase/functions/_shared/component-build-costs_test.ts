@@ -19,6 +19,11 @@ Deno.test('saving sends a null for a blank cost so its saved value is cleared', 
   ]), { 'frame-id': 1200.25, 'fork-id': null });
 });
 
+Deno.test('one drivetrain cost saves independently of the individual fitted component IDs', () => {
+  assertEquals(componentBuildCostPayload([{ bikeComponentId: 'drivetrain', value: '500' }]), { drivetrain: 500 });
+  assertEquals(componentBuildCostPayload([{ bikeComponentId: 'drivetrain', value: '' }]), { drivetrain: null });
+});
+
 Deno.test('negative component costs are rejected', () => {
   assertThrows(() => componentBuildCostPayload([{ bikeComponentId: 'frame-id', value: '-0.01' }]));
 });

@@ -213,29 +213,32 @@ export type Database = {
       }
       bike_component_costs: {
         Row: {
-          bike_component_id: string
+          bike_component_id: string | null
           bike_id: string
           business_id: string
           cost_price: number
+          cost_scope: string | null
           created_at: string
           id: string
           updated_at: string
         }
         ComputedFields: never
         Insert: {
-          bike_component_id: string
+          bike_component_id?: string | null
           bike_id: string
           business_id?: string
           cost_price: number
+          cost_scope?: string | null
           created_at?: string
           id?: string
           updated_at?: string
         }
         Update: {
-          bike_component_id?: string
+          bike_component_id?: string | null
           bike_id?: string
           business_id?: string
           cost_price?: number
+          cost_scope?: string | null
           created_at?: string
           id?: string
           updated_at?: string

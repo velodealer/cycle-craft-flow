@@ -22,12 +22,14 @@ import SpokesApplyDialog from './SpokesApplyDialog';
 import SpokesFullSpec from './SpokesFullSpec';
 import { mapSpokesBike, upsertComponentsForBike, describeLinkResult } from '@/lib/spokes';
 import { logActivity } from '@/lib/activity';
-import { componentBuildCostsForSlots, summariseComponentBuildCosts } from '@/lib/componentBuildCosts';
+import { componentBuildCostPayload, componentBuildCostsForSlots, summariseComponentBuildCosts } from '@/lib/componentBuildCosts';
 import {
   BIKE_TYPES, FRAME_MATERIALS, GENDERS, CONDITIONS,
   SPEC_SECTIONS, applyTypeDefaults, getAtPath, setAtPath,
   type FieldDef, type SlotDef,
 } from '@/lib/bikeSpec';
+
+const drivetrainSlots = SPEC_SECTIONS.find((section) => section.id === 'drivetrain')!.slots!.map((slot) => slot.slot);
 
 interface Props {
   bike: any;
@@ -43,6 +45,8 @@ export default function BikeSpecificationSection({ bike, onUpdate, canSeeCosts =
   const [componentDetails, setComponentDetails] = useState<Record<string, any>>({}); // slot -> component row
   const [costDrafts, setCostDrafts] = useState<Record<string, string>>({}); // slot -> entered build cost
   const [savingCosts, setSavingCosts] = useState(false);
+  const [loadingCosts, setLoadingCosts] = useState(true);
+  const [costsLoaded, setCostsLoaded] = useState(false);
 
   const [stripping, setStripping] = useState<{ slot: string; label: string; componentId: string } | null>(null);
   const [removing, setRemoving] = useState<{ slot: string; label: string; componentId: string } | null>(null);
@@ -51,6 +55,8 @@ export default function BikeSpecificationSection({ bike, onUpdate, canSeeCosts =
 
   const reloadComponents = async () => {
     if (!bike?.id) return;
+    setLoadingCosts(true);
+    setCostsLoaded(false);
     try {
       const parts = await fetchBikeComponents(supabase, bike.id);
       const map: Record<string, string> = {};
@@ -66,21 +72,25 @@ export default function BikeSpecificationSection({ bike, onUpdate, canSeeCosts =
         return;
       }
       const nextCosts: Record<string, string> = Object.fromEntries(parts.map((p) => [p.slot, '']));
-      const fittedIds = parts.map((p) => p.id).filter((id): id is string => !!id);
-      if (fittedIds.length) {
-        const { data: savedCosts, error: costsError } = await supabase
-          .from('bike_component_costs')
-          .select('bike_component_id, cost_price')
-          .in('bike_component_id', fittedIds);
-        if (costsError) throw costsError;
-        savedCosts?.forEach((cost) => {
-          const slot = parts.find((p) => p.id === cost.bike_component_id)?.slot;
-          if (slot) nextCosts[slot] = String(cost.cost_price);
-        });
-      }
+      const { data: savedCosts, error: costsError } = await supabase
+        .from('bike_component_costs')
+        .select('bike_component_id, cost_price, cost_scope')
+        .eq('bike_id', bike.id);
+      if (costsError) throw costsError;
+      const drivetrainCosts = savedCosts?.filter((cost) => drivetrainSlots.includes(parts.find((p) => p.id === cost.bike_component_id)?.slot));
+      const combined = savedCosts?.find((cost) => cost.cost_scope === 'drivetrain');
+      nextCosts.drivetrain = combined ? String(combined.cost_price)
+        : drivetrainCosts?.length ? String(drivetrainCosts.reduce((total, cost) => total + Number(cost.cost_price), 0)) : '';
+      savedCosts?.forEach((cost) => {
+        const slot = parts.find((p) => p.id === cost.bike_component_id)?.slot;
+        if (slot && !drivetrainSlots.includes(slot)) nextCosts[slot] = String(cost.cost_price);
+      });
       setCostDrafts(nextCosts);
+      setCostsLoaded(true);
     } catch (e) {
       toast({ title: 'Fitted parts could not be loaded', description: (e as Error).message, variant: 'destructive' });
+    } finally {
+      setLoadingCosts(false);
     }
   };
 
@@ -150,7 +160,9 @@ export default function BikeSpecificationSection({ bike, onUpdate, canSeeCosts =
     try {
       if (canSeeCosts) {
         const slots = SPEC_SECTIONS.find((section) => section.id === sectionId)?.slots || [];
-        costs = componentBuildCostsForSlots(costDrafts, componentDetails, slots.map((slot) => slot.slot));
+        costs = sectionId === 'drivetrain'
+          ? componentBuildCostPayload([{ bikeComponentId: 'drivetrain', value: costDrafts.drivetrain ?? '' }])
+          : componentBuildCostsForSlots(costDrafts, componentDetails, slots.map((slot) => slot.slot));
       }
     } catch (error) {
       toast({ title: 'Check the component costs', description: (error as Error).message, variant: 'destructive' });
@@ -211,7 +223,10 @@ export default function BikeSpecificationSection({ bike, onUpdate, canSeeCosts =
   const saveBuildCosts = async () => {
     let costs: Record<string, number | null>;
     try {
-      costs = componentBuildCostsForSlots(costDrafts, componentDetails, Object.keys(costDrafts));
+      costs = {
+        ...componentBuildCostsForSlots(costDrafts, componentDetails, Object.keys(costDrafts).filter((slot) => !drivetrainSlots.includes(slot))),
+        ...componentBuildCostPayload([{ bikeComponentId: 'drivetrain', value: costDrafts.drivetrain ?? '' }]),
+      };
     } catch (error) {
       toast({ title: 'Check the component costs', description: (error as Error).message, variant: 'destructive' });
       return;
@@ -357,18 +372,19 @@ export default function BikeSpecificationSection({ bike, onUpdate, canSeeCosts =
                 type="button"
                 size="sm"
                 onClick={saveBuildCosts}
-                disabled={savingCosts || savingSection !== null || !Object.keys(componentDetails).length}
+                disabled={!costsLoaded || loadingCosts || savingCosts || savingSection !== null}
               >
                 {savingCosts ? 'Saving…' : 'Save build costs'}
               </Button>
             </div>
             <p className="text-xs text-muted-foreground">
-              Enter costs against the fitted components below. Save each section to save its costs too, or use Save build costs to save all costs. {bike.source === 'customer_consignment'
+              Enter one cost for the whole drivetrain and separate costs for other fitted components below. Save each section to save its costs too, or use Save build costs to save all costs. {bike.source === 'customer_consignment'
                 ? 'Saved costs are deducted when calculating the consignment cost price.'
                 : !bike.purchase_price_from_components && (bike.purchase_price ?? bike.purchase_cost) != null
                   ? 'Saved costs add to parts costs; the original purchase price stays unchanged.'
                   : 'For this component-only build, saved costs automatically set the bike’s purchase price.'}
             </p>
+            {!loadingCosts && !costsLoaded && <Button variant="outline" size="sm" onClick={reloadComponents}>Retry loading costs</Button>}
           </div>
         )}
 
@@ -539,7 +555,7 @@ export default function BikeSpecificationSection({ bike, onUpdate, canSeeCosts =
                                   </p>
                                 )}
                                 <ComponentAttributes attributes={detail.attributes} />
-                                {canSeeCosts && detail.id && (
+                                {canSeeCosts && detail.id && s.id !== 'drivetrain' && (
                                   <div className="pt-2">
                                     <Label htmlFor={`component-cost-${slot.slot}`}>Build cost (£)</Label>
                                     <Input
@@ -550,7 +566,7 @@ export default function BikeSpecificationSection({ bike, onUpdate, canSeeCosts =
                                       step="0.01"
                                       placeholder="Not entered"
                                       value={costDrafts[slot.slot] ?? ''}
-                                      disabled={savingCosts || savingSection !== null}
+                                      disabled={!costsLoaded || loadingCosts || savingCosts || savingSection !== null}
                                       onChange={(event) => setCostDrafts((drafts) => ({
                                         ...drafts,
                                         [slot.slot]: event.target.value,
@@ -571,8 +587,25 @@ export default function BikeSpecificationSection({ bike, onUpdate, canSeeCosts =
                       {s.fields.map((f) => <div key={f.key}>{renderField(s.path, f)}</div>)}
                     </div>
                   )}
+                  {s.id === 'drivetrain' && canSeeCosts && (
+                    <div>
+                      <Label htmlFor="drivetrain-build-cost">Drivetrain build cost (£)</Label>
+                      <Input
+                        id="drivetrain-build-cost"
+                        type="number"
+                        inputMode="decimal"
+                        min="0"
+                        step="0.01"
+                        placeholder="Not entered"
+                        value={costDrafts.drivetrain ?? ''}
+                        disabled={!costsLoaded || loadingCosts || savingCosts || savingSection !== null}
+                        onChange={(event) => setCostDrafts((drafts) => ({ ...drafts, drivetrain: event.target.value }))}
+                      />
+                      <p className="mt-1 text-xs text-muted-foreground">One cost for the whole drivetrain, counted once. Saving replaces separate drivetrain build costs without changing the fitted parts. Brakes have their own cost in the Brakes section.</p>
+                    </div>
+                  )}
                   <div className="flex justify-end">
-                    <Button onClick={() => saveSection(s.id)} disabled={savingSection !== null || savingCosts}>
+                    <Button onClick={() => saveSection(s.id)} disabled={(canSeeCosts && (!costsLoaded || loadingCosts)) || savingSection !== null || savingCosts}>
                       {savingSection === s.id ? 'Saving…' : `Save ${s.title.toLowerCase()}`}
                     </Button>
                   </div>
