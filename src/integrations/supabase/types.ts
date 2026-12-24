@@ -4841,6 +4841,10 @@ export type Database = {
         Returns: undefined
       }
       remove_slot_part: { Args: { p: Json }; Returns: Json }
+      reserve_shopify_handle: {
+        Args: { _bike_id: string; _handle: string }
+        Returns: string
+      }
       save_bike_component_costs: {
         Args: { _bike_id: string; _costs: Json }
         Returns: number

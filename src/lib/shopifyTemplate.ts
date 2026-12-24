@@ -1,3 +1,4 @@
+import { isNewCondition, conditionText, brandName, materialText } from '../../supabase/functions/_shared/shopify-standards';
 import { partName } from '../../supabase/functions/_shared/part-tokens';
 import { specValue } from '@/lib/ebayTitle';
 
@@ -100,7 +101,7 @@ export function slotValue(b: any, parts: any[], slot: string): string {
 }
 
 /** Resolve a mapping source for one bike. */
-export function resolveSource(src: string, b: any, parts: any[]): string {
+export function resolveSource(src: string, b: any, parts: any[], useStandards = false): string {
   if (!src) return '';
   const [kind, ...rest] = src.split(':'); const k = rest.join(':');
   if (kind === 'text') return k;
@@ -112,7 +113,10 @@ export function resolveSource(src: string, b: any, parts: any[]): string {
   }
   if (kind === 'part') return slotValue(b, parts, k);
   if (kind === 'field') {
-    if (k === 'is_new') return /new/i.test(txt(b.condition)) && !/like/i.test(txt(b.condition)) ? 'TRUE' : 'FALSE';
+    if (k === 'is_new') return isNewCondition(b.condition) ? 'TRUE' : 'FALSE';
+    if (useStandards && k === 'condition') return conditionText(b.condition);
+    if (useStandards && k === 'make') return brandName(b.make);
+    if (useStandards && k === 'frame_material') return materialText(b.frame_material);
     if (k === 'rrp') return txt(b.rrp ?? specVal(b, 'rrp') ?? specVal(b, 'msrp'));
     if (k === 'accessories_included') return b.has_accessories ? txt(b.accessories_included) : '';
     return txt(b[k]);

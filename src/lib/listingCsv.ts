@@ -1,3 +1,6 @@
+import { shopifyPreview, standardMetafields, isNewCondition, costHeaders, type ShopifyPreview } from '../../supabase/functions/_shared/shopify-standards';
+import { loadShopifyStandards, loadShopifyCosts, reserveCsvHandle } from '../../supabase/functions/_shared/shopify-data';
+import { ebayConditionId } from '../../supabase/functions/_shared/ebay-condition';
 import { metafieldOf, isShopifyListField, resolveSource, partText, type ShopifyCsvTemplate } from '@/lib/shopifyTemplate';
 import { supabase } from '@/integrations/supabase/client';
 import { fetchBikeComponents } from '../../supabase/functions/_shared/bike-components';
@@ -56,12 +59,6 @@ function fallbackHtml(b: any, components: any[], bikeTitle: string): string {
   return `<h2>${bikeTitle}</h2>${txt(b.description) ? `<p>${txt(b.description)}</p>` : ''}<ul>${list}</ul>${partsHtml(components)}${notes}`;
 }
 
-const ebayCondition = (c: unknown) => {
-  const s = txt(c).toLowerCase();
-  if (s.includes('new') && !s.includes('like')) return 1000;
-  return 3000;
-};
-
 const label = (k: string) => k.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
 
 /** Every spec value and fitted part on a bike, as label -> value. */
@@ -81,7 +78,7 @@ function coerce(type: string, value: string): string {
 }
 const plain = (h: string) => h.replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').replace(/[ \t]+/g, ' ').trim();
 
-export interface CsvResult { csv: string; filename: string; warnings: string[] }
+export interface CsvResult { csv: string; filename: string; warnings: string[]; preview: ShopifyPreview[] }
 
 export async function buildListingCsv(channel: CsvChannel, bikeIds: string[], markup: MarkupRule, affix?: TitleAffix, shopifyTemplate?: ShopifyCsvTemplate | null): Promise<CsvResult> {
   if (!bikeIds.length) throw new Error('Choose at least one bike to export.');
@@ -89,7 +86,7 @@ export async function buildListingCsv(channel: CsvChannel, bikeIds: string[], ma
     supabase.from('bikes').select('*').in('id', bikeIds),
     supabase.from('listing_templates' as any).select('*').eq('platform', channel),
     supabase.from('listing_templates' as any).select('title_format, business_id').eq('platform', 'ebay'),
-    supabase.from('ebay_listings' as any).select('bike_id, title_override').in('bike_id', bikeIds),
+    supabase.from('ebay_listings' as any).select('bike_id, title_override, condition').in('bike_id', bikeIds),
   ]);
   if (error) throw new Error(`Could not load bikes: ${error.message}`);
   const tplRows = ((tplData as any[]) ?? []);
@@ -102,7 +99,10 @@ export async function buildListingCsv(channel: CsvChannel, bikeIds: string[], ma
   );
   const warnings: string[] = [];
   const list = (bikes as any[]) ?? [];
-  const withParts = await Promise.all(list.map(async (b) => ({ b, parts: await fetchBikeComponents(supabase as any, b.id).catch(() => [] as any[]) })));
+  if (!list.length || list.some(b => b.business_id !== bizId)) throw new Error('Choose bikes from your own dealership.');
+  if (list.some(b => b.is_demo)) throw new Error('Demo bikes cannot be exported.');
+  const withParts = await Promise.all(list.map(async (b) => ({ b, parts: await fetchBikeComponents(supabase as any, b.id) })));
+  const preview: ShopifyPreview[] = [];
 
   const describe = (b: any, parts: any[]) => {
     const body = (tpl as any)?.body as string | undefined;
@@ -123,75 +123,81 @@ export async function buildListingCsv(channel: CsvChannel, bikeIds: string[], ma
     if (miss.length) warnings.push(`${b.reference || `${b.make} ${b.model}`}: no ${miss.join(', ')}`);
   }
 
+  let ebayAccountCondition: string | null = null;
+  if (channel === 'ebay') {
+    const { data, error: settingsError } = await supabase.rpc('get_integration_settings', { _name: 'ebay' });
+    if (settingsError) throw new Error(`Could not load eBay condition: ${settingsError.message}`);
+    ebayAccountCondition = (data as any)?.settings?.condition ?? (data as any)?.condition ?? null;
+  }
   const rows: unknown[][] = [];
-  if (channel === 'shopify' && shopifyTemplate?.headers?.length) {
-    const H = shopifyTemplate.headers;
-    rows.push([...H]);
-    for (const { b, parts } of withParts) {
+  if (channel === 'shopify') {
+    const settings = await loadShopifyStandards(supabase, bizId);
+    const { data: allowed, error: roleError } = await supabase.rpc('has_any_role', { roles: ['admin', 'owner', 'accountant'] });
+    if (roleError) throw new Error('Could not check permission to export cost.');
+    const showCost = allowed === true;
+    const costs = showCost && settings.cost_basis === 'total' ? await loadShopifyCosts(supabase, bizId, bikeIds) : {};
+    const defaultHeaders = ['Handle', 'Title', 'Body (HTML)', 'Vendor', 'Product Category', 'Type', 'Tags', 'Published', 'Option1 Name', 'Option1 Value',
+      'Variant SKU', 'Variant Grams', 'Variant Inventory Tracker', 'Variant Inventory Qty', 'Variant Inventory Policy', 'Variant Fulfillment Service',
+      'Variant Price', 'Variant Compare At Price', 'Variant Requires Shipping', 'Variant Taxable', 'Image Src', 'Image Position', 'Image Alt Text',
+      'SEO Title', 'SEO Description', 'Status', 'Google Shopping / Google Product Category', 'Google Shopping / Condition'];
+    const uploaded = !!shopifyTemplate?.headers?.length;
+    const mapped = (Array.isArray((tpl as any)?.field_map) ? (tpl as any).field_map : [])
+      .map((r: any) => { const [ns, ...rest] = String(r?.key ?? '').split('.'); return { ns, key: rest.join('.'), type: METAFIELD_TYPES.has(r?.type) ? r.type : 'single_line_text_field', value: String(r?.value ?? '') }; })
+      .filter((r: any) => r.ns && r.key);
+    const H = costHeaders(uploaded ? shopifyTemplate!.headers : defaultHeaders, showCost);
+    const specs = withParts.map(({ b, parts }) => specColumns(b, parts));
+    const specLabels = [...new Set(specs.flatMap(m => [...m.keys()]))];
+    if (!uploaded) {
+      for (const r of mapped) H.push(`${label(r.key)} (product.metafields.${r.ns}.${r.key})`);
+      const used = new Set(mapped.map((r: any) => `${r.ns}.${r.key}`));
+      for (const l of specLabels) if (!used.has(`specs.${slug(l).replace(/-/g, '_')}`)) H.push(`${l} (product.metafields.specs.${slug(l).replace(/-/g, '_')})`);
+    }
+    if (settings.enabled) {
+      for (const [k, name] of Object.entries({ 'custom.brand': 'Brand', 'custom.condition': 'Condition', 'custom.material': 'Material', 'custom.brand_new_bike_': 'Brand new bike?' }))
+        if (!H.some(h => { const m = metafieldOf(h); return m && `${m.ns}.${m.key}` === k; })) H.push(`${name} (product.metafields.${k})`);
+    }
+    rows.push(H);
+    for (const [i, { b, parts }] of withParts.entries()) {
       const t = applyTitleAffixes(title(b, titleFormat, titleOverrides), affix, 255);
-      const handle = slug(`${t}-${b.reference || b.id.slice(0, 8)}`);
-      const imgs = effectiveListingImages(b);
-      const price = applyChannelMarkup(b.asking_price, markup);
-      const html = describeShopify(b, parts);
-      const isNew = /new/i.test(txt(b.condition)) && !/like/i.test(txt(b.condition));
-      const tags = [b.bike_type, b.make, b.frame_material, b.size && `Size ${b.size}`, b.year].map(txt).filter(Boolean).join(', ');
+      const p = shopifyPreview(b, parts, t, settings, costs[b.id], showCost);
+      const missing = [!b.asking_price && 'Price is blank', !effectiveListingImages(b).length && 'Listing photos are blank'].filter(Boolean) as string[];
+      p.warnings.push(...missing);
+      preview.push(p);
+      warnings.push(...p.warnings.map(w => `${p.reference}: ${w}`));
+      const handle = await reserveCsvHandle(supabase, b, t);
+      const imgs = effectiveListingImages(b), price = applyChannelMarkup(b.asking_price, markup), html = describeShopify(b, parts);
       const std: Record<string, unknown> = {
-        'handle': handle, 'title': t, 'body (html)': html, 'vendor': b.make, 'product category': 'Sporting Goods > Outdoor Recreation > Cycling > Bicycles',
-        'type': b.bike_type || 'Bicycle', 'tags': tags, 'published': 'TRUE', 'option1 name': 'Size', 'option1 value': txt(b.size) || 'Default Title',
+        'handle': handle, 'title': t, 'body (html)': html, 'vendor': p.brand, 'product category': p.category,
+        'type': p.type, 'tags': p.tags.join(', '), 'cost per item': p.cost ?? '', 'published': 'TRUE', 'option1 name': 'Size', 'option1 value': txt(b.size) || 'Default Title',
         'variant sku': b.reference || b.id, 'variant grams': b.weight_kg ? Math.round(Number(b.weight_kg) * 1000) : '', 'variant inventory tracker': 'shopify',
         'variant inventory qty': 1, 'variant inventory policy': 'deny', 'variant fulfillment service': 'manual', 'variant price': price ?? '',
         'variant requires shipping': 'TRUE', 'variant taxable': 'TRUE', 'variant weight unit': 'kg', 'image src': imgs[0] ?? '', 'image position': imgs[0] ? 1 : '',
         'image alt text': imgs[0] ? t : '', 'gift card': 'FALSE', 'seo title': t.slice(0, 70), 'seo description': plain(html).replace(/\s+/g, ' ').slice(0, 320),
-        'google shopping / google product category': 'Sporting Goods > Outdoor Recreation > Cycling > Bicycles', 'google shopping / gender': txt(b.gender) ? (/women|female|lad/i.test(b.gender) ? 'female' : /men|male/i.test(b.gender) ? 'male' : 'unisex') : 'unisex',
-        'google shopping / age group': 'adult', 'google shopping / condition': isNew ? 'new' : 'used', 'google shopping / custom product': 'TRUE',
+        'google shopping / google product category': p.category, 'google shopping / gender': txt(b.gender) ? (/women|female|lad/i.test(b.gender) ? 'female' : /men|male/i.test(b.gender) ? 'male' : 'unisex') : 'unisex',
+        'google shopping / age group': 'adult', 'google shopping / condition': isNewCondition(b.condition) ? 'new' : 'used', 'google shopping / custom product': 'TRUE',
         'included / united kingdom': 'TRUE', 'price / united kingdom': price ?? '', 'status': price ? 'active' : 'draft',
       };
-      rows.push(H.map((h) => {
-        if (metafieldOf(h)) { if (isShopifyListField(h)) return ''; const v = plain(resolveSource(shopifyTemplate.mapping?.[h] ?? '', b, parts)); return v; }
-        return std[h.toLowerCase()] ?? '';
+      const mfValues: Record<string, string> = {};
+      if (!uploaded) {
+        const standardBike = settings.enabled ? { ...b, make: p.brand, condition: p.condition, frame_material: p.material } : b;
+        for (const r of mapped) { const raw = plain(renderTemplate(r.value, standardBike, parts)); mfValues[`${r.ns}.${r.key}`] = raw ? coerce(r.type, raw) : ''; }
+        for (const l of specLabels) { const k = `specs.${slug(l).replace(/-/g, '_')}`; if (!(k in mfValues)) mfValues[k] = specs[i].get(l) ?? ''; }
+      }
+      if (settings.enabled) Object.assign(mfValues, standardMetafields(p, b));
+      rows.push(H.map(h => {
+        const mf = metafieldOf(h);
+        if (mf) {
+          if (isShopifyListField(h)) return '';
+          const k = `${mf.ns}.${mf.key}`;
+          if (k in mfValues) return mfValues[k];
+          return plain(resolveSource(shopifyTemplate?.mapping?.[h] ?? '', b, parts, settings.enabled));
+        }
+        return std[h.trim().toLowerCase()] ?? '';
       }));
-      imgs.slice(1).forEach((src, i) => rows.push(H.map((h) => {
-        const k = h.toLowerCase();
-        return k === 'handle' ? handle : k === 'image src' ? src : k === 'image position' ? i + 2 : k === 'image alt text' ? t : '';
+      imgs.slice(1).forEach((src, n) => rows.push(H.map(h => {
+        const k = h.trim().toLowerCase();
+        return k === 'handle' ? handle : k === 'image src' ? src : k === 'image position' ? n + 2 : k === 'image alt text' ? t : '';
       })));
-    }
-  } else if (channel === 'shopify') {
-    rows.push(['Handle', 'Title', 'Body (HTML)', 'Vendor', 'Product Category', 'Type', 'Tags', 'Published', 'Option1 Name', 'Option1 Value',
-      'Variant SKU', 'Variant Grams', 'Variant Inventory Tracker', 'Variant Inventory Qty', 'Variant Inventory Policy', 'Variant Fulfillment Service',
-      'Variant Price', 'Variant Compare At Price', 'Variant Requires Shipping', 'Variant Taxable', 'Image Src', 'Image Position', 'Image Alt Text',
-      'SEO Title', 'SEO Description', 'Status']);
-    const baseLen = rows[0].length;
-    // Dealer's metafield mapping (Settings -> Listing Formats), same as the live Shopify sync.
-    const mapped = (Array.isArray((tpl as any)?.field_map) ? (tpl as any).field_map : [])
-      .map((r: any) => { const [ns, ...rest] = String(r?.key ?? '').split('.'); return { ns, key: rest.join('.'), type: METAFIELD_TYPES.has(r?.type) ? r.type : 'single_line_text_field', value: String(r?.value ?? '') }; })
-      .filter((r: any) => r.ns && r.key);
-    const mappedKeys = new Set(mapped.map((r: any) => `${r.ns}.${r.key}`));
-    // Plus every spec / fitted part as a specs.* metafield so nothing is lost.
-    const specs = withParts.map(({ b, parts }) => specColumns(b, parts));
-    const specLabels = [...new Set(specs.flatMap((m) => [...m.keys()]))].filter((l) => !mappedKeys.has(`specs.${slug(l).replace(/-/g, '_')}`));
-    for (const r of mapped) rows[0].push(`${label(r.key)} (product.metafields.${r.ns}.${r.key})`);
-    for (const l of specLabels) rows[0].push(`${l} (product.metafields.specs.${slug(l).replace(/-/g, '_')})`);
-    withParts.forEach((wp, i) => ((wp as any).extra = [
-      ...mapped.map((r: any) => { const raw = plain(renderTemplate(r.value, wp.b, wp.parts)); return raw ? coerce(r.type, raw) : ''; }),
-      ...specLabels.map((l) => specs[i].get(l) ?? ''),
-    ]));
-    for (const { b, parts, extra } of withParts as any[]) {
-      const t = applyTitleAffixes(title(b, titleFormat, titleOverrides), affix, 255);
-      const handle = slug(`${t}-${b.reference || b.id.slice(0, 8)}`);
-      const imgs = effectiveListingImages(b);
-      const price = applyChannelMarkup(b.asking_price, markup);
-      const tags = [b.bike_type, b.make, b.frame_material, b.size && `Size ${b.size}`, b.year].map(txt).filter(Boolean).join(', ');
-      const html = describeShopify(b, parts);
-      rows.push([handle, t, html, b.make, 'Sporting Goods > Outdoor Recreation > Cycling > Bicycles', b.bike_type || 'Bicycle', tags, 'TRUE',
-        'Size', txt(b.size) || 'Default Title', b.reference || b.id, b.weight_kg ? Math.round(Number(b.weight_kg) * 1000) : '', 'shopify', 1, 'deny', 'manual',
-        price ?? '', '', 'TRUE', 'TRUE', imgs[0] ?? '', imgs[0] ? 1 : '', imgs[0] ? t : '',
-        t.slice(0, 70), html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 320), price ? 'active' : 'draft', ...extra]);
-      void baseLen;
-      imgs.slice(1).forEach((src, i) => {
-        const r = new Array(rows[0].length).fill('');
-        r[0] = handle; r[20] = src; r[21] = i + 2; r[22] = t;
-        rows.push(r);
-      });
     }
   } else {
     rows.push(['*Action(SiteID=UK|Country=GB|Currency=GBP|Version=1193|CC=UTF-8)', 'CustomLabel', '*Category', '*Title', '*ConditionID', 'ConditionDescription',
@@ -204,7 +210,7 @@ export async function buildListingCsv(channel: CsvChannel, bikeIds: string[], ma
     for (const l of specLabels) rows[0].push(`C:${l}`);
     for (const [i, { b, parts }] of withParts.entries()) {
       const price = applyChannelMarkup(b.asking_price, markup);
-      rows.push(['Add', b.reference || b.id, 177831, applyTitleAffixes(title(b, titleFormat, titleOverrides), affix, 80), ebayCondition(b.condition), txt(b.condition_notes).slice(0, 1000),
+      rows.push(['Add', b.reference || b.id, 177831, applyTitleAffixes(title(b, titleFormat, titleOverrides), affix, 80), ebayConditionId(((exData as any[]) ?? []).find(r => r.bike_id === b.id)?.condition, ebayAccountCondition), txt(b.condition_notes).slice(0, 1000),
         describe(b, parts), 'FixedPrice', 'GTC', price ?? '', 1, effectiveListingImages(b).slice(0, 24).join('|'), 1, '',
         b.make, b.model, b.bike_type, b.size, b.colour, b.frame_material, sv(b, 'wheel_size', 'wheels_size'), sv(b, 'brake_type', 'brakes'),
         sv(b, 'groupset', 'gear_change_mechanism', 'shifters'), sv(b, 'suspension_type', 'suspension'), sv(b, 'number_of_gears', 'gears', 'speeds'), b.year, b.gender || 'Unisex Adults',
@@ -215,7 +221,7 @@ export async function buildListingCsv(channel: CsvChannel, bikeIds: string[], ma
   const date = new Date().toISOString().slice(0, 10);
   const single = bikes.length === 1 ? (bikes[0] as any) : null;
   const ref = single ? String(single.reference || single.id).replace(/[^A-Za-z0-9_-]+/g, '-') : '';
-  return { csv: toCsv(rows), filename: single ? `${channel}-${ref}.csv` : `velodealer-${channel}-${date}.csv`, warnings };
+  return { preview, csv: toCsv(rows), filename: single ? `${channel}-${ref}.csv` : `velodealer-${channel}-${date}.csv`, warnings };
 }
 
 export function downloadCsv(csv: string, filename: string) {
