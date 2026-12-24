@@ -57,3 +57,15 @@ BEGIN
    RAISE EXCEPTION USING ERRCODE='ZX001', MESSAGE='rollback successful';
  EXCEPTION WHEN SQLSTATE 'ZX001' THEN RAISE NOTICE 'Invoice cancellation checks passed; all fixtures rolled back'; END;
 END $$;
+
+-- The same check for a part-sale invoice; also rolls back every write.
+DO $$ DECLARE actor uuid; biz uuid; part uuid; inv uuid; r jsonb; BEGIN
+ SELECT p.id,p.business_id INTO STRICT actor,biz FROM public.profiles p JOIN public.businesses b ON b.id=p.business_id WHERE p.role='admin' AND p.deleted_at IS NULL AND b.status='active' LIMIT 1;
+ BEGIN
+ INSERT INTO public.parts(type,description,business_id,stock_status,sale_price) VALUES('secondhand_bought','Cancellation outgoing part test',biz,'sold',150) RETURNING id INTO part;
+ INSERT INTO public.invoices(invoice_number,part_id,type,total,net,gross,status,business_id) VALUES('CANCEL-PART',part,'part_sale',150,150,150,'issued',biz) RETURNING id INTO inv;
+ PERFORM public.cancel_invoice_state(inv,actor,false); PERFORM public.cancel_invoice_state(inv,actor,true);
+ IF NOT EXISTS(SELECT 1 FROM public.parts WHERE id=part AND stock_status='in_stock' AND sale_price IS NULL) OR NOT EXISTS(SELECT 1 FROM public.invoices WHERE id=inv AND status='cancelled') THEN RAISE EXCEPTION 'Part-sale cancellation failed'; END IF;
+ RAISE EXCEPTION USING ERRCODE='ZX001', MESSAGE='rollback';
+ EXCEPTION WHEN SQLSTATE 'ZX001' THEN RAISE NOTICE 'Part-sale cancellation passed; all test records rolled back'; END;
+END $$;
