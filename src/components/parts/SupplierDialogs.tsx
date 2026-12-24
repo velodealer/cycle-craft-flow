@@ -82,9 +82,9 @@ const NONE = "__none__";
 type Loaded = { name: string; table: string[][] };
 type Step =
   | { at: "pick" }
-  | { at: "columns"; fileName: string; table: string[][]; map: ColumnMap; remembered: boolean; priceOnly: boolean; base: Loaded; joined?: { matched: number; noPrice: number; noCatalogue: number } }
+  | { at: "columns"; fileName: string; table: string[][]; map: ColumnMap; remembered: boolean; priceOnly: boolean; base: Loaded; error?: string; joined?: { matched: number; noPrice: number; noCatalogue: number } }
   | { at: "sending"; fileName: string; total: number; sent: number }
-  | { at: "summary"; fileName: string; importId: string; counts: ImportCounts; rows: number; skipped: SkippedRow[]; priceOnly: boolean };
+  | { at: "summary"; fileName: string; importId: string; counts: ImportCounts; rows: number; skipped: SkippedRow[]; priceOnly: boolean; error?: string };
 
 /** Upload a supplier's price list: choose file, confirm columns, check the summary, then replace the list. */
 export function UploadPriceListDialog({ supplier, open, onOpenChange, onSaved }: Done & { supplier: PartsSupplier | null; onSaved: () => void }) {
@@ -149,21 +149,21 @@ export function UploadPriceListDialog({ supplier, open, onOpenChange, onSaved }:
       const { importId, counts } = await stageImport(supplier.id, fileName, step.map, rows as PriceListRow[], (sent) => setStep({ at: "sending", fileName, total: rows.length, sent }), priceOnly);
       setStep({ at: "summary", fileName, importId, counts, rows: rows.length, skipped, priceOnly });
     } catch (e) {
-      toast.error(`The file wasn't checked: ${(e as Error).message}. Nothing was changed.`);
-      setStep({ ...step });
+      setStep({ ...step, error: `The upload stopped: ${(e as Error).message}. Nothing was changed.` });
     }
   };
 
   const confirm = async () => {
     if (step.at !== "summary") return;
     setBusy(true);
+    setStep({ ...step, error: undefined });
     try {
       await finishImport(step.importId);
       toast.success(step.priceOnly
         ? `${supplier?.name} prices updated — ${(step.counts.changed ?? 0).toLocaleString("en-GB")} changed`
         : `${supplier?.name} price list updated — ${step.rows.toLocaleString("en-GB")} parts`);
       onSaved(); onOpenChange(false);
-    } catch (e) { toast.error((e as Error).message); } finally { setBusy(false); }
+    } catch (e) { setStep({ ...step, error: `The list wasn't saved: ${(e as Error).message}. Nothing was changed.` }); } finally { setBusy(false); }
   };
 
   const n = (v: number) => v.toLocaleString("en-GB");
@@ -176,7 +176,10 @@ export function UploadPriceListDialog({ supplier, open, onOpenChange, onSaved }:
   };
   return (
     <Dialog open={open} onOpenChange={(o) => !o && close()}>
-      <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
+      {/* A stray click or Escape must not throw away an upload that is being sent or waiting to be confirmed. */}
+      <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto"
+        onInteractOutside={(e) => (step.at === "sending" || step.at === "summary") && e.preventDefault()}
+        onEscapeKeyDown={(e) => (step.at === "sending" || step.at === "summary") && e.preventDefault()}>
         <DialogHeader><DialogTitle>Upload {supplier?.name} price list</DialogTitle>
           <DialogDescription>A full price list replaces this supplier's current list; a file of just part codes and prices only updates prices. Nothing changes until you confirm the summary.</DialogDescription></DialogHeader>
 
@@ -227,7 +230,8 @@ export function UploadPriceListDialog({ supplier, open, onOpenChange, onSaved }:
             {namesOnly(step) && (
               <p className="rounded-md border border-border p-2 text-sm" role="status">This file lists picture file names, not full links, so pictures won't show yet. Add the supplier's picture web address under Edit supplier, then upload again.</p>
             )}
-            <DialogFooter><Button variant="outline" onClick={() => setStep({ at: "pick" })}>Choose another file</Button><Button onClick={send}>Check file</Button></DialogFooter>
+            {step.error && <p className="flex gap-2 rounded-md border border-destructive p-2 text-sm text-destructive" role="alert"><AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />{step.error}</p>}
+            <DialogFooter><Button variant="outline" onClick={() => setStep({ at: "pick" })}>Choose another file</Button><Button onClick={send}>{step.error ? "Try again" : "Check file"}</Button></DialogFooter>
           </div>
         )}
 
@@ -269,8 +273,10 @@ export function UploadPriceListDialog({ supplier, open, onOpenChange, onSaved }:
             <p className="text-xs text-muted-foreground">{step.priceOnly
               ? "Only trade and retail prices change. Parts not in this file keep their current prices, and codes not in your list are left out — upload the catalogue with the price file to add new parts."
               : 'Parts no longer in the file are kept as "no longer listed" so stock already received keeps its details.'}</p>
+            {step.error && <p className="flex gap-2 rounded-md border border-destructive p-2 text-sm text-destructive" role="alert"><AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />{step.error}</p>}
+            {busy && <p className="text-sm" role="status">Saving the list… a big list can take up to a minute. Keep this window open.</p>}
             <DialogFooter><Button variant="outline" disabled={busy} onClick={close}>{step.priceOnly ? "Cancel — keep current prices" : "Cancel — keep current list"}</Button>
-              <Busy busy={busy} disabled={step.priceOnly && (step.counts.matched ?? 0) === 0} onClick={confirm}>{step.priceOnly ? "Update prices" : "Update price list"}</Busy></DialogFooter>
+              <Busy busy={busy} disabled={step.priceOnly && (step.counts.matched ?? 0) === 0} onClick={confirm}>{step.error ? "Try again" : step.priceOnly ? "Update prices" : "Update price list"}</Busy></DialogFooter>
           </div>
         )}
       </DialogContent>

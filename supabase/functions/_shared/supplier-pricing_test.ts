@@ -1,5 +1,5 @@
 import { assertEquals } from 'https://deno.land/std@0.224.0/assert/mod.ts';
-import { customerPrice, guessColumns, isPriceOnlyFile, joinPriceFiles, looksTruncated, nearest99p, parseCsv, pictureUrl, priceProblem, readPriceList, stockLabel } from '../../../src/lib/supplierPricing.ts';
+import { customerPrice, guessColumns, importChunks, isPriceOnlyFile, joinPriceFiles, looksTruncated, nearest99p, parseCsv, pictureUrl, priceProblem, readPriceList, stockLabel, withRetry } from '../../../src/lib/supplierPricing.ts';
 
 const VAT = { trade_includes_vat: false, srp_includes_vat: true };
 
@@ -67,4 +67,23 @@ Deno.test("supplier stock reads as in or out", () => {
   assertEquals(stockLabel('12')?.out, false);
   assertEquals(stockLabel('No')?.out, true);
   assertEquals(stockLabel(''), null);
+});
+
+Deno.test('an upload is sent in groups of at most 250 parts and about 250k characters', () => {
+  assertEquals(importChunks(Array.from({ length: 600 }, (_, i) => ({ i }))).map((c) => c.length), [250, 250, 100]);
+  const big = { d: 'x'.repeat(100_000) };
+  assertEquals(importChunks([big, big, big, big, big]).map((c) => c.length), [2, 2, 1]);
+});
+
+Deno.test('a failed group is tried again up to three times, but a refusal is final', async () => {
+  let calls = 0;
+  assertEquals(await withRetry(() => (++calls < 3 ? Promise.reject(new Error('slow')) : Promise.resolve('ok')), [0, 0, 0]), 'ok');
+  assertEquals(calls, 3);
+  calls = 0;
+  let failed = '';
+  try { await withRetry(() => { calls++; return Promise.reject(new Error('down')); }, [0, 0, 0]); } catch (e) { failed = (e as Error).message; }
+  assertEquals([failed, calls], ['down', 4]);
+  calls = 0;
+  try { await withRetry(() => { calls++; return Promise.reject(Object.assign(new Error('no'), { final: true })); }, [0, 0, 0]); } catch { /* expected */ }
+  assertEquals(calls, 1);
 });

@@ -1,5 +1,5 @@
 import { supabase } from '@/integrations/supabase/client';
-import type { ColumnMap, PriceListRow, SupplierPart } from '@/lib/supplierPricing';
+import { importChunks, withRetry, type ColumnMap, type PriceListRow, type SupplierPart } from '@/lib/supplierPricing';
 import type { StockLot } from '@/lib/partsStock';
 
 const db = supabase as any;
@@ -56,26 +56,17 @@ export async function getSupplierPartDetails(priceId: string): Promise<Record<st
 }
 
 export interface ImportCounts { staged: number; new: number; changed: number; delisted: number; current: number; expected?: number; price_only?: boolean; matched?: number; unmatched?: number }
-const CHUNK = 1000, CHUNK_CHARS = 900_000;
-/** Split by count and by size: rows with long descriptions go up in smaller groups. */
-export function importChunks<T>(rows: T[]): T[][] {
-  const out: T[][] = [];
-  let cur: T[] = [], size = 0;
-  rows.forEach((r) => {
-    const len = JSON.stringify(r).length;
-    if (cur.length && (cur.length >= CHUNK || size + len > CHUNK_CHARS)) { out.push(cur); cur = []; size = 0; }
-    cur.push(r); size += len;
-  });
-  if (cur.length) out.push(cur);
-  return out;
-}
 /** Send the file's rows to the holding area. Nothing in the live list changes until finishImport. */
 export async function stageImport(supplierId: string, fileName: string, map: ColumnMap, rows: PriceListRow[], onProgress?: (sent: number) => void, priceOnly = false): Promise<{ importId: string; counts: ImportCounts }> {
   const importId: string = must(await db.rpc('parts_supplier_import_start', { p_supplier: supplierId, p_file_name: fileName, p_column_map: map, p_expected_rows: rows.length, p_price_only: priceOnly }));
   try {
     let sent = 0;
     for (const chunk of importChunks(rows)) {
-      must(await db.rpc('parts_supplier_import_rows', { p_import: importId, p_rows: chunk }));
+      // the call is an upsert, so sending a group again is safe; our own refusals (P0001, 42501) are final
+      await withRetry(async () => {
+        const r = await db.rpc('parts_supplier_import_rows', { p_import: importId, p_rows: chunk });
+        if (r.error) throw Object.assign(new Error(r.error.message), { final: ['P0001', '42501'].includes(r.error.code) });
+      });
       onProgress?.((sent += chunk.length));
     }
     return { importId, counts: must(await db.rpc('parts_supplier_import_preview', { p_import: importId })) };

@@ -340,3 +340,27 @@ export function highlightParts(text: string, query: string): { text: string; hit
   const pattern = new RegExp(`(${words.map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})`, "gi");
   return text.split(pattern).filter(Boolean).map((piece) => ({ text: piece, hit: words.includes(piece.toLowerCase()) }));
 }
+
+const CHUNK = 250, CHUNK_CHARS = 250_000;
+/** Split an upload by count and by size, so each group saves well inside the server's time limit. */
+export function importChunks<T>(rows: T[]): T[][] {
+  const out: T[][] = [];
+  let cur: T[] = [], size = 0;
+  rows.forEach((r) => {
+    const len = JSON.stringify(r).length;
+    if (cur.length && (cur.length >= CHUNK || size + len > CHUNK_CHARS)) { out.push(cur); cur = []; size = 0; }
+    cur.push(r); size += len;
+  });
+  if (cur.length) out.push(cur);
+  return out;
+}
+
+/** Try again after each wait before giving up; an error marked `final` is never retried. */
+export async function withRetry<T>(run: () => Promise<T>, waits: number[] = [1000, 3000, 8000]): Promise<T> {
+  for (let i = 0; ; i++) {
+    try { return await run(); } catch (e) {
+      if (i >= waits.length || (e as { final?: boolean }).final) throw e;
+      await new Promise((done) => setTimeout(done, waits[i]));
+    }
+  }
+}
