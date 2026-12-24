@@ -32,6 +32,8 @@ const partSchema = z.object({
   bike_id: z.string().optional(),
   stripped_from_bike_id: z.string().optional(),
   storage_bay_id: z.string().optional(),
+  barcode: z.string().trim().max(60).optional(),
+  low_stock_level: z.number().int().min(0).max(9999).nullable().optional(),
 });
 
 interface PartFormProps {
@@ -64,6 +66,8 @@ export default function PartForm({ part, onSuccess, onCancel }: PartFormProps) {
       bike_id: part?.bike_id || '',
       stripped_from_bike_id: part?.stripped_from_bike_id || '',
       storage_bay_id: part?.storage_bay_id || 'unassigned',
+      barcode: part?.barcode || '',
+      low_stock_level: part?.low_stock_level ?? null,
     },
   });
 
@@ -100,6 +104,8 @@ export default function PartForm({ part, onSuccess, onCancel }: PartFormProps) {
     try {
       if (!part && !financialsHidden && !values.purchase_vat_treatment) throw new Error('Choose the purchase VAT treatment');
       const payload: Record<string, unknown> = partFormValues(values);
+      payload.barcode = values.barcode?.trim() || null;
+      payload.low_stock_level = values.low_stock_level ?? null;
       if (financialsHidden) {
         for (const key of ['cost_price', 'sale_price', 'purchase_vat_treatment', 'finance_scheme', 'ebay_item_id']) delete payload[key];
       }
@@ -274,6 +280,16 @@ export default function PartForm({ part, onSuccess, onCancel }: PartFormProps) {
               />
 
               {!financialsHidden && <PurchaseVatFields value={form.watch('purchase_vat_treatment')} gross={Number(form.watch('cost_price') || 0)} disabled={!!part?.quickbooks_purchase_journal_id || !!part?.xero_purchase_journal_id} onChange={value => { form.setValue('purchase_vat_treatment', value); form.setValue('finance_scheme', value === 'margin_scheme' ? 'margin_scheme' : 'vat_qualifying'); }} />}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <FormField control={form.control} name="barcode" render={({ field }) => (
+                  <FormItem><FormLabel>Barcode</FormLabel><FormControl><Input inputMode="numeric" maxLength={60} placeholder="Scanned from the packet" {...field} /></FormControl><FormMessage /></FormItem>
+                )} />
+                <FormField control={form.control} name="low_stock_level" render={({ field }) => (
+                  <FormItem><FormLabel>Warn me when stock falls to</FormLabel><FormControl>
+                    <Input type="number" min="0" step="1" placeholder="No warning" value={field.value ?? ''} onChange={(e) => field.onChange(e.target.value === '' ? null : parseInt(e.target.value))} />
+                  </FormControl><FormMessage /></FormItem>
+                )} />
+              </div>
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <FormField
                   control={form.control}
