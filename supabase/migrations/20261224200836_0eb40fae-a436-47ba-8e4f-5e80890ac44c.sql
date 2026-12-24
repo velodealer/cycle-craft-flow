@@ -1,0 +1,1 @@
+UPDATE public.app_settings SET value = value || '{"stock_quantity":1,"inventory_location":"Birmingham"}'::jsonb WHERE key = 'shopify_standards:3eb6de56-eb88-4836-b854-6891f01dce67' AND business_id = '3eb6de56-eb88-4836-b854-6891f01dce67';
