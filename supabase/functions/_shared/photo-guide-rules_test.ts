@@ -1,8 +1,26 @@
 import { assertEquals } from 'https://deno.land/std@0.224.0/assert/mod.ts';
-import { canContinueToListing, firstMissingIndex, isSectionExtraShot, orderedCaptured, photoPath, removedGuidedPaths, sectionExtraShotId, skipReasonsFor, squareCrop, uploadBlocksListing } from '../../../src/lib/photoGuideRules.ts';
+import { canContinueToListing, firstMissingIndex, guidedPhotoProgress, isSectionExtraShot, orderedCaptured, photoPath, removedGuidedPaths, sectionExtraShotId, skipReasonsFor, squareCrop, uploadBlocksListing } from '../../../src/lib/photoGuideRules.ts';
 
 const shots = Array.from({ length: 18 }, (_, i) => ({ n: i + 1, id: `s${i + 1}` }));
 const all = (status: 'captured' | 'skipped') => shots.map((s) => ({ shot_id: s.id, status }));
+
+Deno.test('awaiting listing requires the complete current guide, not one photo or extras', () => {
+  assertEquals(guidedPhotoProgress(shots, all('captured').slice(0, 1)), { done: 1, total: 18, complete: false });
+  const partial = [...all('captured').slice(0, 17), { shot_id: 'extra.full.101.x', status: 'captured' as const }];
+  assertEquals(guidedPhotoProgress(shots, partial).complete, false);
+  assertEquals(guidedPhotoProgress(shots, all('captured')).complete, true);
+  assertEquals(guidedPhotoProgress([...shots, { id: 'new-step', n: 19 }], all('captured')).complete, false);
+  assertEquals(guidedPhotoProgress([], []).complete, false);
+});
+
+Deno.test('readiness permits applicable skips but loses readiness when a required photo is removed', () => {
+  const records = all('captured');
+  records[3].status = 'skipped';
+  assertEquals(guidedPhotoProgress(shots, records).complete, true);
+  records[0].status = 'skipped';
+  assertEquals(guidedPhotoProgress(shots, records).complete, false);
+  assertEquals(guidedPhotoProgress(shots, all('captured').slice(1)).complete, false);
+});
 
 Deno.test('continue needs every shot captured or skipped', () => {
   assertEquals(canContinueToListing(shots, all('captured').slice(0, 17)), false);

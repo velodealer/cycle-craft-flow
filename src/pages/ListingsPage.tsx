@@ -2,7 +2,8 @@ import ShopifyCsvPreview from '@/components/bike/ShopifyCsvPreview';
 import SaleDraftActions from '@/components/bike/SaleDraftActions';
 import { useSaleDrafts } from '@/hooks/useSaleDrafts';
 import { useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
+import { loadGuidedPhotoProgress } from '@/lib/photoGuide';
 import { supabase } from '@/integrations/supabase/client';
 import { PageHeader } from '@/components/velo/PageShell';
 import { StageFlap, stageLabel } from '@/components/velo/StageFlap';
@@ -76,6 +77,7 @@ export default function ListingsPage() {
   const navigate = useNavigate();
   const [loading, setLoading] = useState(true);
   const [bikes, setBikes] = useState<BikeWithPlatforms[]>([]);
+  const [incompletePhotos, setIncompletePhotos] = useState(0);
   const [ebayStatus, setEbayStatus] = useState<EbayStatus | null>(null);
   const [shopifyStatus, setShopifyStatus] = useState<ShopifyStatus | null>(null);
   const [sqsStatus, setSqsStatus] = useState<SquarespaceStatus | null>(null);
@@ -168,6 +170,8 @@ export default function ListingsPage() {
           .then(({ data }) => { if (!cancelled) setToRemove((data as any) ?? []); });
 
         const ids = rows.map((b) => b.id);
+        const progress = await loadGuidedPhotoProgress(rows.filter((b) => b.status === 'ready').map((b) => b.id));
+        const incomplete = rows.filter((b) => b.status === 'ready' && !progress.get(b.id)?.complete);
         const [ebayRows, shopifyRows, ebaySt, shopifySt, sqsRows, sqsSt] = await Promise.all([
           ids.length
             ? supabase
@@ -222,13 +226,14 @@ export default function ListingsPage() {
         ((sqsRows?.data as any[]) || []).forEach((r) => sqsById.set(r.bike_id, r as PlatformRow));
 
         setBikes(
-          rows.map((b) => ({
+          rows.filter((b) => b.status !== 'ready' || progress.get(b.id)?.complete).map((b) => ({
             ...b,
             ebay: ebayById.get(b.id) ?? null,
             shopify: shopifyById.get(b.id) ?? null,
             squarespace: sqsById.get(b.id) ?? null,
           })),
         );
+        setIncompletePhotos(incomplete.length);
         setEbayStatus(ebaySt);
         setShopifyStatus(shopifySt);
         setSqsStatus(sqsSt);
@@ -528,6 +533,13 @@ export default function ListingsPage() {
     <div>
       {csvPreview && <ShopifyCsvPreview key={csvPreview.result.filename} result={csvPreview.result} onCancel={() => setCsvPreview(null)} onDownload={confirmCsvDownload} />}
       <PageHeader title="Listings" description="Bikes ready to go live, and what they're listed on." />
+
+      {incompletePhotos > 0 && (
+        <p className="mb-4 rounded-md border p-3 text-sm">
+          {incompletePhotos} bike{incompletePhotos === 1 ? ' needs' : 's need'} all guided photo steps completed before listing.{' '}
+          <Link to="/photos" className="font-medium underline">Complete guided photos</Link>
+        </p>
+      )}
 
       <div className="mb-4 flex flex-col gap-3 sm:flex-row">
         <Button

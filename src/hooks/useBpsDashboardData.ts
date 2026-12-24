@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { hidesFinancials } from '@/lib/staffRoles';
+import { loadGuidedPhotoProgress } from '@/lib/photoGuide';
 
 export type BpsDashboardData = {
   statusCounts: Record<string, number>;
@@ -64,12 +65,8 @@ export function useBpsDashboardData() {
       ]);
 
       const readyIds = ((bikesRes.data || []) as any[]).filter((b) => b.status === 'ready').map((b) => b.id);
-      let photoBikes = new Set<string>();
-      if (readyIds.length) {
-        const { data: ph } = await supabase.from('bike_photos' as any).select('bike_id').in('bike_id', readyIds);
-        photoBikes = new Set(((ph || []) as any[]).map((p) => p.bike_id));
-      }
-      const readyNoPhotos = readyIds.filter((id) => !photoBikes.has(id)).length;
+      const photoProgress = await loadGuidedPhotoProgress(readyIds);
+      const readyNoPhotos = readyIds.filter((id) => !photoProgress.get(id)?.complete).length;
 
       const firstError = bikesRes.error || jobsRes.error || eventsRes.error || invoicesRes.error || faultsRes.error || submissionsRes.error;
       if (firstError) throw firstError;

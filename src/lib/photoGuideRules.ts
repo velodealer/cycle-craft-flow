@@ -34,6 +34,12 @@ export function canContinueToListing(shots: GuideShotLite[], records: ShotRecord
   });
 }
 
+/** Count current guide steps only, using the same permitted skips as the camera. */
+export function guidedPhotoProgress(shots: GuideShotLite[], records: ShotRecord[]) {
+  const done = shots.filter((s) => canContinueToListing([s], records)).length;
+  return { done, total: shots.length, complete: shots.length > 0 && done === shots.length };
+}
+
 export function firstMissingIndex(shots: GuideShotLite[], records: ShotRecord[], from = 0) {
   for (let i = 0; i < shots.length; i++) {
     const idx = (from + i) % shots.length;

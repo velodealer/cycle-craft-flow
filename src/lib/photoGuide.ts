@@ -1,6 +1,7 @@
 import { supabase } from '@/integrations/supabase/client';
 import { toWebSafeImage } from '@/utils/photoUpload';
-import { photoPath, removedGuidedPaths, sectionExtraShotId, squareCrop } from './photoGuideRules';
+import { guidedPhotoProgress, photoPath, removedGuidedPaths, sectionExtraShotId, squareCrop } from './photoGuideRules';
+import { fetchAllRows } from './fetchAll';
 
 export interface GuideSection { id: string; title: string; hint: string }
 export interface GuideShot {
@@ -24,6 +25,20 @@ export function loadPhotoGuide() {
     return r.json();
   });
   return cached;
+}
+
+export async function loadGuidedPhotoProgress(bikeIds: string[]) {
+  const guide = await loadPhotoGuide();
+  const rows = bikeIds.length ? await fetchAllRows<any>((from, to) =>
+    supabase.from('bike_photos' as any).select('bike_id, shot_id, status')
+      .in('bike_id', bikeIds).order('id').range(from, to)) : [];
+  const byBike = new Map<string, any[]>();
+  for (const row of rows) {
+    const mine = byBike.get(row.bike_id) ?? [];
+    mine.push(row);
+    byBike.set(row.bike_id, mine);
+  }
+  return new Map(bikeIds.map((id) => [id, guidedPhotoProgress(guide.shots, byBike.get(id) ?? [])]));
 }
 
 /** Crop any image/video frame to the centred square and encode JPEG 0.9. */

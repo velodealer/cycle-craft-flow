@@ -19,6 +19,7 @@ import { Input } from '@/components/ui/input';
 import { formatHours, hoursToMinutes } from '@/lib/staffHours';
 import { isDeferrable, loadSafetyKeywords, DEFAULT_SAFETY_KEYWORDS } from '@/lib/deferredJobs';
 import { hidesFinancials } from '@/lib/staffRoles';
+import { loadGuidedPhotoProgress } from '@/lib/photoGuide';
 
 interface JobRow {
   id: string;
@@ -139,7 +140,7 @@ export default function JobsPage() {
   type ReadyBike = { id: string; reference: string | null; make: string; model: string; hasPhotos?: boolean; deferredCount: number };
 
   // Bikes in repair whose only open workshop jobs are deferred — they can go
-  // straight to Ready for Sale while the workshop catches up.
+  // move past Repair while the workshop catches up.
   const queryReadyBikes = async (): Promise<ReadyBike[] | null> => {
     const { data: bikes, error } = await supabase
       .from('bikes')
@@ -148,6 +149,9 @@ export default function JobsPage() {
     if (error) { toast.error('Could not check bikes.'); return null; }
     const ids = ((bikes as any[]) ?? []).map((b) => b.id);
     if (!ids.length) return [];
+    let photoProgress: Awaited<ReturnType<typeof loadGuidedPhotoProgress>>;
+    try { photoProgress = await loadGuidedPhotoProgress(ids); }
+    catch { toast.error('Could not check guided photos.'); return null; }
     const { data: jobRows, error: jErr } = await supabase
       .from('jobs')
       .select('bike_id, status, deferred')
@@ -163,13 +167,13 @@ export default function JobsPage() {
     }
     return ((bikes as any[]) ?? [])
       .filter((b) => { const c = byBike.get(b.id); return c && c.blocking === 0 && c.deferred > 0; })
-      .map((b) => ({ id: b.id, reference: b.reference, make: b.make, model: b.model, hasPhotos: Array.isArray(b.listing_photos) && b.listing_photos.length > 0, deferredCount: byBike.get(b.id)!.deferred }));
+      .map((b) => ({ id: b.id, reference: b.reference, make: b.make, model: b.model, hasPhotos: !!photoProgress.get(b.id)?.complete && !!b.listing_photos?.length, deferredCount: byBike.get(b.id)!.deferred }));
   };
 
   const moveBikesToReady = async (list: ReadyBike[]) => {
     if (!list.length) return 0;
     const ids = list.map((b) => b.id);
-    // Bikes that already have listing photos skip straight to Awaiting listing.
+    // Only a complete guided set can skip straight to Awaiting listing.
     for (const to of ['photos', 'ready'] as const) {
       const group = list.filter((b) => (to === 'ready') === !!b.hasPhotos);
       if (!group.length) continue;
@@ -199,7 +203,7 @@ export default function JobsPage() {
     const moved = await moveBikesToReady(readyBikes);
     setReadyBusy(false);
     if (moved < 0) return;
-    toast.success(`${moved} bike${moved === 1 ? '' : 's'} moved to Ready for Sale.`);
+    toast.success(`${moved} bike${moved === 1 ? '' : 's'} moved to Photos or Awaiting listing.`);
     setReadyOpen(false); setReadyBikes([]);
     await load();
   };
@@ -233,7 +237,7 @@ export default function JobsPage() {
     if (readyList && readyList.length) moved = await moveBikesToReady(readyList);
     toast.success(
       moved > 0
-        ? `${ids.length} job${ids.length === 1 ? '' : 's'} deferred, and ${moved} bike${moved === 1 ? '' : 's'} moved to Ready for Sale.`
+        ? `${ids.length} job${ids.length === 1 ? '' : 's'} deferred, and ${moved} bike${moved === 1 ? '' : 's'} moved to Photos or Awaiting listing.`
         : `${ids.length} job${ids.length === 1 ? '' : 's'} deferred.`,
     );
     setDeferAllOpen(false); setDeferAllReason('');
@@ -339,7 +343,7 @@ export default function JobsPage() {
             {canDefer && (
               <Button variant="outline" size="sm" disabled={readyBusy}
                 onClick={() => { setReadyOpen(true); setReadyBikes([]); findReadyBikes(); }}>
-                Move deferred bikes to Ready
+                Move deferred bikes forward
               </Button>
             )}
             <Tabs value={filter} onValueChange={setFilter}>
@@ -466,7 +470,7 @@ export default function JobsPage() {
           <DialogHeader>
             <DialogTitle>Defer all open jobs ({deferrableJobs.length})</DialogTitle>
             <DialogDescription>
-              Every open repair job will be deferred. Bikes whose only open jobs are deferred will automatically move to Ready for Sale. The jobs stay open and must be done before each bike is collected or delivered.
+              Every open repair job will be deferred. Bikes whose only open jobs are deferred will move to Photos, or Awaiting listing if their guided photos are complete. The jobs stay open and must be done before each bike is collected or delivered.
             </DialogDescription>
           </DialogHeader>
           {deferrableJobs.some((j) => !isDeferrable(j, keywords)) && (
@@ -487,9 +491,9 @@ export default function JobsPage() {
       <Dialog open={readyOpen} onOpenChange={(o) => !o && setReadyOpen(false)}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Move deferred bikes to Ready for Sale</DialogTitle>
+            <DialogTitle>Move deferred bikes to Photos or Awaiting listing</DialogTitle>
             <DialogDescription>
-              Bikes in Repair whose only open jobs are deferred can be listed now. The deferred jobs stay open and must be done before each bike is collected or delivered.
+              Bikes in Repair whose only open jobs are deferred can move forward. Only bikes with complete guided photos and listing images go to Awaiting listing; the rest go to Photos. The deferred jobs must still be done before handover.
             </DialogDescription>
           </DialogHeader>
           {readyBusy && readyBikes.length === 0 ? (
@@ -509,7 +513,7 @@ export default function JobsPage() {
           <DialogFooter>
             <Button variant="outline" onClick={() => setReadyOpen(false)}>Cancel</Button>
             <Button disabled={readyBusy || readyBikes.length === 0} onClick={moveAllToReady}>
-              {readyBusy ? 'Working…' : `Move ${readyBikes.length} bike${readyBikes.length === 1 ? '' : 's'} to Ready`}
+              {readyBusy ? 'Working…' : `Move ${readyBikes.length} bike${readyBikes.length === 1 ? '' : 's'} forward`}
             </Button>
           </DialogFooter>
         </DialogContent>

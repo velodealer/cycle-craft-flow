@@ -9,7 +9,8 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Progress } from '@/components/ui/progress';
 import { bikeRef } from '@/lib/bikeReference';
 import BikeThumbnail from '@/components/bike/BikeThumbnail';
-import { isMiscRow, loadPhotoGuide } from '@/lib/photoGuide';
+import { loadGuidedPhotoProgress } from '@/lib/photoGuide';
+import { toast } from '@/hooks/use-toast';
 
 
 export default function AwaitingPhotosPage() {
@@ -18,36 +19,45 @@ export default function AwaitingPhotosPage() {
   const [done, setDone] = useState<Record<string, number>>({});
   // Number of guided steps comes from the photo guide, so adding a step never needs a code change.
   const [total, setTotal] = useState(0);
-  useEffect(() => { loadPhotoGuide().then((g) => setTotal(g.shots.length)).catch(() => {}); }, []);
 
   const [readyNoPhotos, setReadyNoPhotos] = useState<any[]>([]);
   const [early, setEarly] = useState<any[]>([]);
 
   useEffect(() => {
     (async () => {
-      const { data } = await supabase.from('bikes')
-        .select('id, reference, make, model, year, colour, size, status, updated_at, photos, listing_photos')
-        .in('status', ['photos', 'inspection', 'pending_approval', 'repair', 'ready'] as any).order('updated_at', { ascending: true });
-      const all = data ?? [];
-      const ids = all.map((b: any) => b.id);
-      const [{ data: jobs }, { data: rows }] = ids.length ? await Promise.all([
-        supabase.from('jobs').select('bike_id, status, deferred').in('bike_id', ids),
-        supabase.from('bike_photos' as any).select('bike_id, shot_number').in('bike_id', ids),
-      ]) : [{ data: [] }, { data: [] }] as any;
-      const open = ((jobs as any[]) ?? []).filter((j) => !['complete', 'completed', 'cancelled'].includes(j.status));
-      // A repair bike can do photos once every open job left on it is deferred.
-      const repairDeferred = (b: any) => {
-        const mine = open.filter((j) => j.bike_id === b.id);
-        return mine.length > 0 && mine.every((j) => j.deferred);
-      };
-      const counts: Record<string, number> = {};
-      for (const r of (rows as any[]) ?? []) if (!isMiscRow(r)) counts[r.bike_id] = (counts[r.bike_id] || 0) + 1;
-      setDone(counts);
-      setBikes(all.filter((b: any) => b.status === 'photos' || (b.status === 'repair' && repairDeferred(b))));
-      const inList = (b: any) => b.status === 'photos' || (b.status === 'repair' && repairDeferred(b));
-      // Clean bikes still in the workshop can be photographed early.
-      setEarly(all.filter((b: any) => ['inspection', 'pending_approval', 'repair'].includes(b.status) && !inList(b) && !(b.listing_photos?.length)));
-      setReadyNoPhotos(all.filter((b: any) => b.status === 'ready' && !counts[b.id]));
+      try {
+        const { data, error } = await supabase.from('bikes')
+          .select('id, reference, make, model, year, colour, size, status, updated_at, photos, listing_photos')
+          .in('status', ['photos', 'inspection', 'pending_approval', 'repair', 'ready'] as any).order('updated_at', { ascending: true });
+        const all = data ?? [];
+        if (error) throw error;
+        const ids = all.map((b: any) => b.id);
+        const [jobsResult, progress] = await Promise.all([
+          ids.length ?
+          supabase.from('jobs').select('bike_id, status, deferred').in('bike_id', ids)
+            : Promise.resolve({ data: [], error: null }),
+          loadGuidedPhotoProgress(ids),
+        ]);
+        if (jobsResult.error) throw jobsResult.error;
+        const open = ((jobsResult.data as any[]) ?? []).filter((j) => !['complete', 'completed', 'cancelled'].includes(j.status));
+        // A repair bike can do photos once every open job left on it is deferred.
+        const repairDeferred = (b: any) => {
+          const mine = open.filter((j) => j.bike_id === b.id);
+          return mine.length > 0 && mine.every((j) => j.deferred);
+        };
+        const counts: Record<string, number> = {};
+        for (const [id, p] of progress) counts[id] = p.done;
+        setTotal(progress.values().next().value?.total ?? 0);
+        setDone(counts);
+        setBikes(all.filter((b: any) => b.status === 'photos' || (b.status === 'repair' && repairDeferred(b))));
+        const inList = (b: any) => b.status === 'photos' || (b.status === 'repair' && repairDeferred(b));
+        // Clean bikes still in the workshop can be photographed early.
+        setEarly(all.filter((b: any) => ['inspection', 'pending_approval', 'repair'].includes(b.status) && !inList(b) && !(b.listing_photos?.length)));
+        setReadyNoPhotos(all.filter((b: any) => b.status === 'ready' && !progress.get(b.id)?.complete));
+      } catch (e: any) {
+        toast({ title: 'Could not check guided photos', description: e.message, variant: 'destructive' });
+        setBikes([]);
+      }
     })();
   }, []);
 
@@ -84,7 +94,7 @@ export default function AwaitingPhotosPage() {
       ) : (
         <>
           {bikes.length ? <div className="space-y-2">{bikes.map(row)}</div>
-            : <Card><CardContent className="p-8 text-center text-sm text-muted-foreground">No bikes are waiting for photos.</CardContent></Card>}
+            : !readyNoPhotos.length && !early.length ? <Card><CardContent className="p-8 text-center text-sm text-muted-foreground">No bikes are waiting for photos.</CardContent></Card> : null}
           {early.length > 0 && (
             <section className="space-y-2 pt-4">
               <h2 className="label-text">Clean, still in workshop — can be photographed now ({early.length})</h2>
@@ -93,7 +103,7 @@ export default function AwaitingPhotosPage() {
           )}
           {readyNoPhotos.length > 0 && (
             <section className="space-y-2 pt-4">
-              <h2 className="label-text">Awaiting listing, no guided photos yet ({readyNoPhotos.length})</h2>
+              <h2 className="label-text">Guided photos incomplete ({readyNoPhotos.length})</h2>
               <div className="space-y-2">{readyNoPhotos.map(row)}</div>
             </section>
           )}

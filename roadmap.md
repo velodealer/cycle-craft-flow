@@ -1,5 +1,10 @@
 # Roadmap
 
+Guided-photo listing readiness
+- [x] Require every current guided step for awaiting-listing counts and the ready list; permitted skips count, optional extras do not
+- [x] Show incomplete sets in Awaiting photos and require completion before the Jobs bulk handoff skips Photos
+- [x] 13 photo-rule tests and isolated desktop/phone checks of Listings, Awaiting photos, Dashboard and Jobs handoff; live sign-in unavailable
+
 Bike-specific part sizes
 - [x] Show editable crank, chain and cassette sizes beside the selected part, without changing shared catalogue records
 - [x] Browser checks with stubbed data: save, reload, clearing, retry, replacement parts, phone and mechanic views; four size-rule tests passed
