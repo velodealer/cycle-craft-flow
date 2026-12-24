@@ -13,6 +13,7 @@ import { ListCard, ListCardRow, ListEmpty } from '@/components/ui/list-card';
 import { Badge } from '@/components/ui/badge';
 import FixListingProblemsDialog from '@/components/bike/FixListingProblemsDialog';
 import { missingListingFields } from '@/lib/listingReadiness';
+import { isPostCleaningListingStage, POST_CLEANING_LISTING_STAGES } from '@/lib/listingEligibility';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -160,7 +161,7 @@ export default function ListingsPage() {
         const { data: bikeRows, error } = await supabase
           .from('bikes')
           .select('id, reference, make, model, year, status, source, asking_price, photos, listing_photos, storage_bay_id, frame_number, serial_number, bike_type, size, colour, frame_material, condition, condition_notes, mpn, ' + SHOPIFY_MANUAL_FIELDS)
-          .in('status', ['ready', 'listed'])
+          .in('status', [...POST_CLEANING_LISTING_STAGES, 'listed'])
           // Walkthrough demo bikes are never listed anywhere.
           .eq('is_demo', false)
           .order('created_at', { ascending: false });
@@ -170,8 +171,9 @@ export default function ListingsPage() {
           .then(({ data }) => { if (!cancelled) setToRemove((data as any) ?? []); });
 
         const ids = rows.map((b) => b.id);
-        const progress = await loadGuidedPhotoProgress(rows.filter((b) => b.status === 'ready').map((b) => b.id));
-        const incomplete = rows.filter((b) => b.status === 'ready' && !progress.get(b.id)?.complete);
+        const candidates = rows.filter((b) => isPostCleaningListingStage(b.status));
+        const progress = await loadGuidedPhotoProgress(candidates.map((b) => b.id));
+        const incomplete = candidates.filter((b) => !progress.get(b.id)?.complete);
         const [ebayRows, shopifyRows, ebaySt, shopifySt, sqsRows, sqsSt] = await Promise.all([
           ids.length
             ? supabase
@@ -226,7 +228,7 @@ export default function ListingsPage() {
         ((sqsRows?.data as any[]) || []).forEach((r) => sqsById.set(r.bike_id, r as PlatformRow));
 
         setBikes(
-          rows.filter((b) => b.status !== 'ready' || progress.get(b.id)?.complete).map((b) => ({
+          rows.filter((b) => b.status === 'listed' || progress.get(b.id)?.complete).map((b) => ({
             ...b,
             ebay: ebayById.get(b.id) ?? null,
             shopify: shopifyById.get(b.id) ?? null,
@@ -266,7 +268,7 @@ export default function ListingsPage() {
         bike.serial_number?.toLowerCase().includes(term) ||
         bike.reference?.toLowerCase().includes(term) ||
         bike.id.toLowerCase().includes(term);
-      const matchesStatus = statusFilter === 'all' || bike.status === statusFilter;
+      const matchesStatus = statusFilter === 'all' || (statusFilter === 'ready' ? isPostCleaningListingStage(bike.status) : bike.status === statusFilter);
       const matchesShopify = !shopifyNeedsOnly || needsShopifyExport(bike as any);
       return matchesSearch && matchesStatus && matchesShopify;
     });
@@ -649,7 +651,7 @@ export default function ListingsPage() {
               </SelectTrigger>
               <SelectContent className="bg-popover z-50">
                 <SelectItem value="all">All statuses</SelectItem>
-                <SelectItem value="ready">Ready</SelectItem>
+                <SelectItem value="ready">Awaiting listing</SelectItem>
                 <SelectItem value="listed">Listed</SelectItem>
               </SelectContent>
             </Select>
@@ -674,7 +676,7 @@ export default function ListingsPage() {
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
             {visibleBikes.length === 0 ? (
               <div className="md:col-span-2 xl:col-span-3">
-                <ListEmpty message={bikes.length === 0 ? 'No bikes are Ready or Listed yet' : 'No bikes match your search'} />
+                <ListEmpty message={bikes.length === 0 ? 'No bikes are waiting to be listed or Listed yet' : 'No bikes match your search'} />
               </div>
             ) : (
               visibleBikes.map((bike) => {

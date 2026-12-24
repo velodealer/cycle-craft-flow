@@ -19,6 +19,7 @@ import {
   type BikePhotoRow, type GuideSection, type GuideShot, type PhotoGuide,
 } from '@/lib/photoGuide';
 import { canContinueToListing, firstMissingIndex, isSectionExtraShot, isSkippable, orderedCaptured, uploadBlocksListing } from '@/lib/photoGuideRules';
+import { isPostCleaningListingStage } from '@/lib/listingEligibility';
 import { syncShopifyQuietly } from '@/services/shopify';
 import { syncEbayQuietly } from '@/services/ebay';
 
@@ -68,6 +69,8 @@ export default function BikePhotosPage() {
   const doneCount = records.length;
   const anyUploading = Object.entries(uploads).some(([shotId, state]) => uploadBlocksListing(shotId, state));
   const ready = canContinueToListing(shots, records) && !anyUploading;
+  const stageCanList = !!bike && (isPostCleaningListingStage(bike.status) || bike.status === 'listed');
+  const canList = ready && stageCanList;
 
   const upload = useCallback(async (shot: GuideShot, p: Pending) => {
     if (!bike) return;
@@ -234,13 +237,13 @@ export default function BikePhotosPage() {
   };
 
   const continueToListing = async () => {
-    if (!bike || !ready) return;
+    if (!bike || !canList) return;
     setBusy(true);
     try {
       const urls = orderedCaptured(rows, guide?.shots).map((r) => publicPhotoUrl(r)).filter(Boolean) as string[];
       const { error } = await supabase.from('bikes').update({ listing_photos: urls } as any).eq('id', bike.id);
       if (error) throw error;
-      if (bike.status === 'photos') {
+      if (isPostCleaningListingStage(bike.status) && bike.status !== 'ready') {
         const { error: e2 } = await supabase.rpc('change_bike_stage' as any, {
           _bike_id: bike.id, _status: 'ready', _summary: 'Moved to Ready for Sale',
           _fulfilment_note: `${urls.length} guided photo(s) set as listing images.`,
@@ -429,7 +432,7 @@ export default function BikePhotosPage() {
       <div className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background/95 p-3 backdrop-blur">
         <div className="container mx-auto flex max-w-5xl gap-2">
           <Button className="flex-1" size="lg" onClick={start}>{doneCount > 0 ? 'Continue photos' : 'Start photos'}</Button>
-          <Button className="flex-1" size="lg" variant="outline" disabled={!ready || busy} onClick={continueToListing} data-tour={ready ? mark(bike.id, 'continue-to-listing') : undefined}>
+          <Button className="flex-1" size="lg" variant="outline" disabled={!canList || busy} onClick={continueToListing} data-tour={canList ? mark(bike.id, 'continue-to-listing') : undefined}>
             {bike.status === 'photos' ? 'Continue to listing' : 'Use as listing photos'}
           </Button>
         </div>

@@ -1,6 +1,11 @@
 // Which stage a bike's inspection issues call for. Pure, so it is tested as it runs.
 export type StageFault = { status: string; deferred?: boolean };
 
+// Inspection sync may update workshop stages, but never Ready, Photos or Listed.
+export function canSyncFaultStage(status: string): boolean {
+  return ['inspection', 'pending_approval', 'repair'].includes(status);
+}
+
 export function stageFromFaults(
   faults: StageFault[],
   inspectionCompleted: boolean,

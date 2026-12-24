@@ -1,5 +1,11 @@
 # Roadmap
 
+Listing after cleaning
+- [ ] Show fully photographed post-cleaning bikes in Listings, including Inspection, Approval, Repair and Photos
+- [ ] Remove workshop-job listing blocks while preserving handover protection
+- [ ] Update guided-photo, inspection and marketplace promotion paths; add tests and isolated browser checks
+
+
 Guided-photo listing readiness
 - [x] Require every current guided step for awaiting-listing counts and the ready list; permitted skips count, optional extras do not
 - [x] Show incomplete sets in Awaiting photos and require completion before the Jobs bulk handoff skips Photos

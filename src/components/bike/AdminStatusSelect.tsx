@@ -64,14 +64,12 @@ export default function AdminStatusSelect({ bike, onUpdate }: AdminStatusSelectP
   const [overrideReason, setOverrideReason] = useState('');
   useEffect(() => {
     setJobs(null); setOverrideReason('');
-    if (!pending) return;
+    if (!pending || !['collected', 'delivered'].includes(pending)) return;
     openWorkshopJobs(bike.id).then(setJobs).catch(() => setJobs({ blocking: [], deferred: [] }));
   }, [pending, bike.id]);
-  const listingGate = pending === 'ready' || pending === 'listed';
   const handoverGate = pending === 'collected' || pending === 'delivered';
-  const blockedListing = listingGate && !!jobs && jobs.blocking.length > 0;
   const needsOverride = handoverGate && !!jobs && jobs.deferred.length > 0;
-  const gateBlocked = (listingGate || handoverGate) && !jobs || blockedListing || (needsOverride && !overrideReason.trim());
+  const gateBlocked = handoverGate && !jobs || (needsOverride && !overrideReason.trim());
 
   const isReversal = bike.status === 'sold' && pending !== null && pending !== 'sold';
 
@@ -186,13 +184,6 @@ export default function AdminStatusSelect({ bike, onUpdate }: AdminStatusSelectP
               )}
             </AlertDialogDescription>
           </AlertDialogHeader>
-          {blockedListing && jobs && (
-            <div className="space-y-1 rounded-md border border-border p-3 text-sm">
-              <p className="font-medium text-destructive">{jobs.blocking.length} workshop job{jobs.blocking.length === 1 ? '' : 's'} still open</p>
-              <ul className="list-disc pl-5 text-muted-foreground">{jobs.blocking.map((j) => <li key={j.id}>{j.title}</li>)}</ul>
-              <p className="text-muted-foreground">Finish them or defer small ones on the Jobs page first.</p>
-            </div>
-          )}
           {needsOverride && jobs && (
             <div className="space-y-2 rounded-md border border-border p-3 text-sm">
               <p className="font-medium text-destructive">{jobs.deferred.length} deferred job{jobs.deferred.length === 1 ? '' : 's'} not done yet</p>

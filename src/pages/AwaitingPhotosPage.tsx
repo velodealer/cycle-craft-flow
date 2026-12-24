@@ -11,6 +11,7 @@ import { bikeRef } from '@/lib/bikeReference';
 import BikeThumbnail from '@/components/bike/BikeThumbnail';
 import { loadGuidedPhotoProgress } from '@/lib/photoGuide';
 import { toast } from '@/hooks/use-toast';
+import { POST_CLEANING_LISTING_STAGES } from '@/lib/listingEligibility';
 
 
 export default function AwaitingPhotosPage() {
@@ -28,32 +29,20 @@ export default function AwaitingPhotosPage() {
       try {
         const { data, error } = await supabase.from('bikes')
           .select('id, reference, make, model, year, colour, size, status, updated_at, photos, listing_photos')
-          .in('status', ['photos', 'inspection', 'pending_approval', 'repair', 'ready'] as any).order('updated_at', { ascending: true });
+          .in('status', [...POST_CLEANING_LISTING_STAGES] as any).order('updated_at', { ascending: true });
         const all = data ?? [];
         if (error) throw error;
         const ids = all.map((b: any) => b.id);
-        const [jobsResult, progress] = await Promise.all([
-          ids.length ?
-          supabase.from('jobs').select('bike_id, status, deferred').in('bike_id', ids)
-            : Promise.resolve({ data: [], error: null }),
-          loadGuidedPhotoProgress(ids),
-        ]);
-        if (jobsResult.error) throw jobsResult.error;
-        const open = ((jobsResult.data as any[]) ?? []).filter((j) => !['complete', 'completed', 'cancelled'].includes(j.status));
-        // A repair bike can do photos once every open job left on it is deferred.
-        const repairDeferred = (b: any) => {
-          const mine = open.filter((j) => j.bike_id === b.id);
-          return mine.length > 0 && mine.every((j) => j.deferred);
-        };
+        const progress = await loadGuidedPhotoProgress(ids);
+        const incomplete = all.filter((b: any) => !progress.get(b.id)?.complete);
         const counts: Record<string, number> = {};
         for (const [id, p] of progress) counts[id] = p.done;
         setTotal(progress.values().next().value?.total ?? 0);
         setDone(counts);
-        setBikes(all.filter((b: any) => b.status === 'photos' || (b.status === 'repair' && repairDeferred(b))));
-        const inList = (b: any) => b.status === 'photos' || (b.status === 'repair' && repairDeferred(b));
-        // Clean bikes still in the workshop can be photographed early.
-        setEarly(all.filter((b: any) => ['inspection', 'pending_approval', 'repair'].includes(b.status) && !inList(b) && !(b.listing_photos?.length)));
-        setReadyNoPhotos(all.filter((b: any) => b.status === 'ready' && !progress.get(b.id)?.complete));
+        setBikes(incomplete.filter((b: any) => b.status === 'photos'));
+        // Any clean bike with an incomplete set still belongs here, whatever work is open.
+        setEarly(incomplete.filter((b: any) => ['inspection', 'pending_approval', 'repair'].includes(b.status)));
+        setReadyNoPhotos(incomplete.filter((b: any) => b.status === 'ready'));
       } catch (e: any) {
         toast({ title: 'Could not check guided photos', description: e.message, variant: 'destructive' });
         setBikes([]);
@@ -87,7 +76,7 @@ export default function AwaitingPhotosPage() {
     <div className="container mx-auto max-w-4xl space-y-4 py-4">
       <div>
         <h1 className="text-xl font-semibold">Awaiting photos</h1>
-        <p className="text-sm text-muted-foreground">Bikes that have finished workshop and need their guided photos before listing.</p>
+        <p className="text-sm text-muted-foreground">Bikes that have finished cleaning and need their guided photos before listing.</p>
       </div>
       {!bikes ? (
         <div className="flex justify-center py-16"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" /></div>

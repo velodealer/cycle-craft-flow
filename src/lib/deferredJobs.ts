@@ -1,6 +1,6 @@
 import { supabase } from '@/integrations/supabase/client';
 
-/** Words that mark a job as safety work which must be done before listing. */
+/** Words that mark safety work for review before a job is deferred. */
 export const DEFAULT_SAFETY_KEYWORDS = [
   'brake', 'rotor', 'caliper', 'pad', 'steer', 'headset', 'stem', 'handlebar',
   'frame', 'fork', 'crack', 'rim', 'spoke', 'hub', 'axle', 'thru', 'tyre', 'tire', 'suspension', 'shock',

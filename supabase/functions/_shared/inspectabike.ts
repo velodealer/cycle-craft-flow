@@ -1,7 +1,7 @@
 // Shared helpers for the InspectABike partner API.
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.57.4';
 import { renewedElsewhere, tokenStillValid } from './inspectabike-token.ts';
-import { stageFromFaults } from './fault-stage.ts';
+import { canSyncFaultStage, stageFromFaults } from './fault-stage.ts';
 
 export const INSPECTABIKE_BASE_URL =
   (Deno.env.get('INSPECTABIKE_BASE_URL') || 'https://api.inspectabike.com/functions/v1')
@@ -448,8 +448,8 @@ export async function upsertFaults(
 }
 
 /**
- * Recalculate the bike's workflow status from its faults.
- * Any open fault keeps it in pending_approval; all repaired/declined releases it to ready.
+ * Recalculate the bike's workshop status from its faults.
+ * Ready/Listed bikes are never pulled back into inspection or repair.
  */
 export async function syncBikeStatusFromFaults(
   supabase: ReturnType<typeof serviceClient>,
@@ -462,8 +462,8 @@ export async function syncBikeStatusFromFaults(
     .eq('id', bikeId)
     .maybeSingle();
   if (!bike) return;
-  // Never override later lifecycle stages.
-  if (!['inspection', 'pending_approval', 'repair', 'ready'].includes(bike.status)) return;
+  // Never override later lifecycle stages, or pull Awaiting Listing backwards.
+  if (!canSyncFaultStage(bike.status)) return;
 
   const { data: faults } = await supabase
     .from('inspection_faults')

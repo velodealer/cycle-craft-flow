@@ -1,5 +1,5 @@
 import { assertEquals } from 'jsr:@std/assert';
-import { stageFromFaults } from './fault-stage.ts';
+import { canSyncFaultStage, stageFromFaults } from './fault-stage.ts';
 
 Deno.test('undecided issue waits for approval', () => {
   assertEquals(stageFromFaults([{ status: 'reported' }, { status: 'approved' }], true), 'pending_approval');
@@ -13,4 +13,13 @@ Deno.test('deferred approved issue does not pull a bike back to repair', () => {
 });
 Deno.test('all repaired or declined releases a completed inspection', () => {
   assertEquals(stageFromFaults([{ status: 'repaired' }, { status: 'declined' }], true), 'ready');
+});
+
+Deno.test('fault sync never pulls Ready, Photos or Listed backwards', () => {
+  assertEquals(canSyncFaultStage('ready'), false);
+  assertEquals(canSyncFaultStage('photos'), false);
+  assertEquals(canSyncFaultStage('listed'), false);
+  assertEquals(canSyncFaultStage('inspection'), true);
+  assertEquals(canSyncFaultStage('pending_approval'), true);
+  assertEquals(canSyncFaultStage('repair'), true);
 });

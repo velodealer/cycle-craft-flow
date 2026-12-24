@@ -245,8 +245,6 @@ export default function JobsPage() {
   };
 
   const setDeferred = async (job: JobRow, deferred: boolean, reason?: string) => {
-    if (!deferred && job.bikes && ['ready', 'listed'].includes(job.bikes.status)
-      && !window.confirm('This bike is already ready/listed. Un-deferring means this job now needs doing before listing. Continue?')) return;
     setBusyId(job.id);
     const { error } = await supabase.from('jobs').update({ deferred, deferred_reason: deferred ? reason : null } as any).eq('id', job.id);
     setBusyId(null);

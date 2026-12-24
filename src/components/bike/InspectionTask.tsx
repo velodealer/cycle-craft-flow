@@ -17,6 +17,7 @@ import EditInspectABikeLinkDialog from './EditInspectABikeLinkDialog';
 import { functionErrorMessage, functionFieldIssues, inspectionOpenUrl } from '@/services/inspectabike';
 import MissingBikeInfoDialog, { FieldIssue } from './MissingBikeInfoDialog';
 import { useInspectABikeLinked } from '@/hooks/useInspectABikeLinked';
+import { loadGuidedPhotoProgress } from '@/lib/photoGuide';
 
 
 interface InspectionTaskProps {
@@ -193,9 +194,13 @@ export default function InspectionTask({ bike, onUpdate }: InspectionTaskProps) 
       const undecided = statuses.includes('reported');
       const inRepair = statuses.some((s) => s === 'approved' || s === 'awaiting_part');
       const issuesFound = hasIssues || statuses.length > 0;
-      const nextStatus = undecided || (hasIssues && statuses.length === 0) ? 'pending_approval'
+      const needsApproval = undecided || (hasIssues && statuses.length === 0);
+      const photosComplete = !needsApproval && !inRepair
+        ? !!(await loadGuidedPhotoProgress([bike.id])).get(bike.id)?.complete
+        : false;
+      const nextStatus = needsApproval ? 'pending_approval'
         : inRepair ? 'repair'
-        : (Array.isArray(bike.listing_photos) && bike.listing_photos.length > 0) ? 'ready' : 'photos';
+        : photosComplete ? 'ready' : 'photos';
 
       const { data, error } = await supabase
         .from('inspections')
