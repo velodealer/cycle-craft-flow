@@ -1,5 +1,7 @@
 // Pulls new eBay orders for every connected dealership (runs every 5 minutes),
 // marks the bike sold, ends the Shopify listing and tells the dealer.
+// Hourly (and on every manual run) it also asks eBay whether each listing we
+// show as live still is, so listings ended on eBay itself are caught.
 // A signed-in admin/owner can also call it to sync just their own dealership.
 import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
 import { isScheduledCall } from '../_shared/scheduled.ts';
@@ -20,6 +22,7 @@ import { logBikeActivity } from '../_shared/activity.ts';
 import { sendNotification } from '../_shared/email.ts';
 import { logSystemError } from '../_shared/system-error.ts';
 import { recordPartSale } from '../_shared/part-sale.ts';
+import { failedStatus, offerState } from '../_shared/ebay-offer-state.ts';
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
@@ -142,6 +145,64 @@ async function syncBusiness(supabase: Client, businessId: string) {
   return { businessId, processed };
 }
 
+// Marks listings ended directly on eBay as ended here. Sold rows are never touched.
+async function checkListings(supabase: Client, businessId: string, force: boolean) {
+  const conn = await requireConnection(supabase, businessId);
+  const last = Date.parse(conn.settings.last_listing_check_at ?? '');
+  if (!force && Date.now() - last < 55 * 60_000) return null;
+
+  const look = async (offerId: string) => {
+    try {
+      return offerState(await ebayFetch<any>(conn, `/sell/inventory/v1/offer/${offerId}`));
+    } catch (e) {
+      return offerState(null, failedStatus((e as Error).message));
+    }
+  };
+  let ended = 0, unknown = 0;
+  const now = () => new Date().toISOString();
+
+  // shortcut: one request per listing and the 1,000-row cap; batch or page if a dealer nears 1,000 live listings.
+  const { data: listings, error } = await supabase
+    .from('ebay_listings').select('id, bike_id, offer_id')
+    .eq('business_id', businessId).eq('status', 'listed').eq('environment', conn.environment)
+    .not('offer_id', 'is', null);
+  if (error) throw new Error(`Could not load eBay listings: ${error.message}`);
+  for (const l of (listings ?? []) as any[]) {
+    const state = await look(l.offer_id);
+    if (state === 'unknown') unknown++;
+    if (state !== 'ended') continue;
+    // status guard: a sale recorded meanwhile must stay sold.
+    const { data: changed, error: uErr } = await supabase.from('ebay_listings')
+      .update({ status: 'ended', quantity: 0, listing_id: null, ad_id: null, last_synced_at: now(), last_error: null })
+      .eq('id', l.id).eq('status', 'listed').select('id');
+    if (uErr) throw new Error(`Could not mark eBay listing ended: ${uErr.message}`);
+    if (!changed?.length) continue;
+    ended++;
+    await logBikeActivity(l.bike_id, {
+      kind: 'listing', action: 'ebay_ended_on_ebay',
+      summary: 'eBay listing was ended on eBay', actorLabel: 'eBay',
+    }, businessId);
+  }
+
+  const { data: parts, error: pErr } = await supabase
+    .from('parts').select('id, ebay_offer_id')
+    .eq('business_id', businessId).eq('ebay_listing_status', 'listed').not('ebay_offer_id', 'is', null);
+  if (pErr) throw new Error(`Could not load eBay part listings: ${pErr.message}`);
+  for (const p of (parts ?? []) as any[]) {
+    const state = await look(p.ebay_offer_id);
+    if (state === 'unknown') unknown++;
+    if (state !== 'ended') continue;
+    const { data: changed, error: uErr } = await supabase.from('parts')
+      .update({ ebay_listing_status: 'ended', ebay_last_error: null })
+      .eq('id', p.id).eq('ebay_listing_status', 'listed').select('id');
+    if (uErr) throw new Error(`Could not mark eBay part listing ended: ${uErr.message}`);
+    if (changed?.length) ended++;
+  }
+
+  await saveSettings(supabase, businessId, { last_listing_check_at: now() }, true, conn.environment);
+  return { checked: (listings?.length ?? 0) + (parts?.length ?? 0), ended, unknown };
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
   const supabase = serviceClient();
@@ -177,6 +238,15 @@ Deno.serve(async (req) => {
       console.error(`eBay order sync failed for ${id}:`, (e as Error).message);
       await logSystemError(supabase, { source: 'ebay', message: `eBay order sync failed: ${(e as Error).message}`, businessId: id, detail: { operation: 'order_sync' } });
       results.push({ businessId: id, error: (e as Error).message });
+    }
+    // After orders, so a bike that sold is marked sold rather than ended.
+    try {
+      const listings = await checkListings(supabase, id, !scheduled);
+      if (listings) Object.assign(results[results.length - 1], { listings });
+    } catch (e) {
+      console.error(`eBay listing check failed for ${id}:`, (e as Error).message);
+      await logSystemError(supabase, { source: 'ebay', message: `eBay listing check failed: ${(e as Error).message}`, businessId: id, detail: { operation: 'listing_check' } });
+      Object.assign(results[results.length - 1], { listingsError: (e as Error).message });
     }
   }
   return json({ ok: true, results });

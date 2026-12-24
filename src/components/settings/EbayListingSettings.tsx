@@ -66,9 +66,17 @@ export default function EbayListingSettings({ status, onReconnect }: Props) {
     setSyncing(true);
     try {
       const r = await syncEbayOrders();
-      const res = (r.results?.[0] ?? {}) as { processed?: number; error?: string; skipped?: string };
+      const res = (r.results?.[0] ?? {}) as {
+        processed?: number; error?: string; skipped?: string; listingsError?: string;
+        listings?: { checked: number; ended: number; unknown: number };
+      };
       if (res.error) toast.error(res.error);
       else toast.success(`Checked eBay — ${res.processed ?? 0} new order(s)`);
+      if (res.listingsError) toast.error(`Could not check listings: ${res.listingsError}`);
+      else if (res.listings) {
+        const { checked, ended, unknown } = res.listings;
+        toast.success(`${checked} listing(s) checked — ${ended} ended on eBay${unknown ? `, ${unknown} could not be checked` : ''}`);
+      }
     } catch (e) {
       toast.error((e as Error).message);
     } finally {
@@ -161,11 +169,11 @@ export default function EbayListingSettings({ status, onReconnect }: Props) {
         </Button>
         <Button variant="outline" onClick={sync} disabled={syncing}>
           {syncing ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <RefreshCw className="mr-2 h-4 w-4" />}
-          Check for eBay sales now
+          Check eBay sales and listings now
         </Button>
       </div>
       <p className="text-xs text-muted-foreground">
-        eBay sales are checked every 5 minutes. A sold bike is marked sold here and taken off Shopify automatically.
+        eBay sales are checked every 5 minutes. A sold bike is marked sold here and taken off Shopify automatically. Listings are checked every hour, so one ended on eBay shows as ended here.
       </p>
     </div>
   );

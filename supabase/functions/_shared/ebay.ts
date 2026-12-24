@@ -61,6 +61,7 @@ export interface EbaySettings {
   ad_rate?: number;
   campaign_id?: string;
   last_order_sync_at?: string;
+  last_listing_check_at?: string;
 }
 
 export type Client = ReturnType<typeof serviceClient>;
