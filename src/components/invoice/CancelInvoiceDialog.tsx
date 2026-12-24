@@ -22,6 +22,7 @@ export default function CancelInvoiceDialog({ invoice, onCancelled }: { invoice:
       if (error) throw new Error(await functionErrorMessage(error));
       if (!data?.ok) throw new Error('Cancellation could not be confirmed. Refresh the invoice and retry.');
     },
+    onError: () => { onCancelled(); },
     onSuccess: () => { setOpen(false); toast.success('Invoice cancelled. Its record and deposit history have been kept.'); onCancelled(); },
   });
   if (!(hasRole('owner') || hasRole('admin')) || !canCancelInvoice(invoice)) return null;
@@ -30,7 +31,7 @@ export default function CancelInvoiceDialog({ invoice, onCancelled }: { invoice:
       <XCircle className="mr-1 h-4 w-4" />{invoice.cancellation_requested_at ? 'Retry cancellation' : 'Cancel invoice'}
     </Button>
     <AlertDialog open={open} onOpenChange={(value) => { if (!mutation.isPending) setOpen(value); }}>
-      <AlertDialogContent>
+      <AlertDialogContent className="max-h-[90dvh] overflow-y-auto">
         <AlertDialogHeader>
           <AlertDialogTitle>Cancel invoice {invoice.invoice_number}?</AlertDialogTitle>
           <AlertDialogDescription asChild><div className="space-y-2">

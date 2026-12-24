@@ -58,6 +58,6 @@ Supplier parts lists and stock room
 - [ ] Dealer uploads each supplier's real price file (data cannot be copied from courier-scheduler-ninja)
 
 Invoice cancellation
-- [ ] Retain cancelled invoices, restore eligible stock atomically and protect in-progress cancellation
-- [ ] Add confirmation to invoice details and list; hide cancelled invoice actions and totals
-- [ ] Test safeguards, screen flow and accounting failure retries; independent review
+- [x] Retain cancelled invoices, restore eligible stock atomically and protect in-progress cancellation
+- [x] Add confirmation to invoice details and list; hide cancelled invoice actions and totals
+- [x] Seven Deno checks, rollback-only stock/permissions tests, five isolated browser checks; independent review clean. Live accounting cancellation and own sign-in remain unchecked

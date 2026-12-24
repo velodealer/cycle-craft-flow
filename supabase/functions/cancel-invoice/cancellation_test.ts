@@ -5,7 +5,7 @@ Deno.serve = ((fn: typeof handler) => { handler=fn; return {} as any; }) as any;
 await import('./index.ts');
 Deno.serve = originalServe;
 const user='00000000-0000-4000-8000-000000000001', biz='00000000-0000-4000-8000-000000000002', id='00000000-0000-4000-8000-000000000003';
-async function run(opts: { paid?: boolean; role?: boolean; providerPaid?: boolean; fail?: boolean; deposit?: boolean; confirm?: boolean }) {
+async function run(opts: { paid?: boolean; role?: boolean; providerPaid?: boolean; fail?: boolean; deposit?: boolean; confirm?: boolean; xero?: boolean }) {
   const prev=globalThis.fetch;
   const keys=['SUPABASE_URL','SUPABASE_SERVICE_ROLE_KEY','SUPABASE_ANON_KEY','QUICKBOOKS_ENVIRONMENT'];
   const saved=keys.map(k=>Deno.env.get(k));
@@ -17,9 +17,11 @@ async function run(opts: { paid?: boolean; role?: boolean; providerPaid?: boolea
     if (url.pathname.endsWith('/auth/v1/user')) data={id:user};
     else if (url.pathname.endsWith('/rpc/has_any_role')) data=opts.role!==false;
     else if (url.pathname.endsWith('/profiles')) data={id:user,business_id:biz};
-    else if (url.pathname.endsWith('/invoices')) data={id,business_id:biz,status:opts.paid?'paid':'issued',paid_at:null,deposit_received_at:opts.deposit?'2026-12-24':null,quickbooks_invoice_id:'42',is_demo:false};
-    else if (url.pathname.endsWith('/integrations')) data={id:'integ',is_active:true,settings:{refresh_token:'dummy-refresh',access_token:'dummy',access_token_expires_at:'2099-01-01',realm_id:'dummy'}};
+    else if (url.pathname.endsWith('/invoices')) data={id,business_id:biz,status:opts.paid?'paid':'issued',paid_at:null,deposit_received_at:opts.deposit?'2026-12-24':null,quickbooks_invoice_id:opts.xero?null:'42',xero_invoice_id:opts.xero?'x42':null,is_demo:false};
+    else if (url.pathname.endsWith('/integrations')) data={id:'integ',is_active:true,settings:{refresh_token:'dummy-refresh',access_token:'dummy',access_token_expires_at:'2099-01-01',realm_id:'dummy',tenant_id:'dummy'}};
     else if (url.pathname.endsWith('/rpc/cancel_invoice_state')) { const body=JSON.parse(String(init?.body)); writes.push(body.p_finish?'finish':'start'); data={ok:true}; }
+    else if (url.pathname.includes('/Invoices/x42')) data={Invoices:[{InvoiceID:'x42',Status:opts.providerPaid?'PAID':'AUTHORISED',Total:1000,AmountDue:opts.providerPaid?0:500}]};
+    else if (url.pathname.endsWith('/Invoices')) {writes.push('xero-void');data={Invoices:[{Status:'VOIDED'}]};}
     else if (url.pathname.includes('/invoice/42')) data={Invoice:{Id:'42',SyncToken:'1',TotalAmt:1000,Balance:opts.providerPaid?0:500}};
     else if (url.pathname.endsWith('/invoice')) { writes.push('void'); if (opts.fail) return new Response('provider refused',{status:500}); data={Invoice:{Id:'42'}}; }
     return new Response(JSON.stringify(data),{headers:{'Content-Type':'application/json'}});
@@ -41,4 +43,9 @@ Deno.test('a deposit needs explicit confirmation and is not refunded',async()=>{
 });
 Deno.test('provider failure never finalizes stock cancellation',async()=>{
   const r=await run({fail:true});assert(r.status>=400);assertEquals(r.writes,['start','void']);
+});
+
+Deno.test('Xero fully paid invoices block cancellation and unpaid invoices void before stock is restored',async()=>{
+ const paid=await run({xero:true,providerPaid:true});assertEquals(paid.status,409);assertEquals(paid.writes,[]);
+ const unpaid=await run({xero:true});assertEquals(unpaid.status,200);assertEquals(unpaid.writes,['start','xero-void','finish']);
 });
