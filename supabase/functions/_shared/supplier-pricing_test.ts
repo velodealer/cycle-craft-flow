@@ -1,5 +1,5 @@
 import { assertEquals } from 'https://deno.land/std@0.224.0/assert/mod.ts';
-import { customerPrice, guessColumns, importChunks, isPriceOnlyFile, joinPriceFiles, looksTruncated, nearest99p, parseCsv, pictureUrl, priceProblem, readPriceList, stockLabel, withRetry } from '../../../src/lib/supplierPricing.ts';
+import { customerPrice, guessColumns, importChunks, isPriceOnlyFile, joinPriceFiles, looksTruncated, nearest99p, parseCsv, pictureUrl, priceProblem, readPriceList, stockLabel, withRetry, withShownExtras } from '../../../src/lib/supplierPricing.ts';
 
 const VAT = { trade_includes_vat: false, srp_includes_vat: true };
 
@@ -39,9 +39,24 @@ Deno.test('a supplier file is read by its columns and unreadable rows are listed
   assertEquals(skipped, [{ line: 4, reason: 'NOPRICE: no trade price' }, { line: 5, reason: 'No part code' }]);
 });
 
-Deno.test('a file of codes and prices without names only updates prices', () => {
+Deno.test('a lone price file protects catalogue details even with part names', () => {
   assertEquals(isPriceOnlyFile(['ProductCode', 'Your Price']), true);
-  assertEquals(isPriceOnlyFile(['ProductCode', 'Name', 'Your Price']), false);
+  assertEquals(isPriceOnlyFile(['ProductCode', 'Name', 'Your Price']), true);
+  assertEquals(isPriceOnlyFile(['ProductCode', 'Name', 'Price1', 'BarCode', 'BoxQuantity', 'QuantityBreak1']), true);
+  assertEquals(isPriceOnlyFile(['ProductCode', 'Name', 'Your Price', 'ImageUrl', 'StockIndicator']), false);
+  assertEquals(isPriceOnlyFile(['ProductCode', 'Name', 'Your Price', 'Brand'], { image: 'ImageUrl' }), true);
+  assertEquals(isPriceOnlyFile(['ProductCode', 'Name', 'Brand']), false);
+});
+
+Deno.test('Zyro stock is detected on first upload and remembered maps', () => {
+  const headers = ['ProductCode', 'Name', 'Price1', 'ImageUrl', 'StockIndicator'];
+  const map = guessColumns(headers);
+  assertEquals(map.stock, 'StockIndicator');
+  assertEquals(withShownExtras({ product_code: 'ProductCode', name: 'Name', trade_price: 'Price1' }, headers).stock, 'StockIndicator');
+  const { rows } = readPriceList([headers, ['A', 'Tyre', '10', 'https://example.com/tyre.jpg', 'IS'], ['B', 'Tube', '2', '', 'OOS']], map);
+  assertEquals(rows.map((r) => [r.stock, stockLabel(r.stock)?.out]), [['IS', false], ['OOS', true]]);
+  assertEquals(rows[0].image_url, 'https://example.com/tyre.jpg');
+  assertEquals(guessColumns(['BoxQuantity', 'QuantityBreak1']).stock, undefined);
 });
 
 Deno.test('a catalogue and a separate price file are matched by part code', () => {

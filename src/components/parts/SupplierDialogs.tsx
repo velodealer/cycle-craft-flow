@@ -117,8 +117,8 @@ export function UploadPriceListDialog({ supplier, open, onOpenChange, onSaved }:
       fileName = `${catalogue.name} + ${prices.name}`; table = j.table;
       joined = { matched: j.matched, noPrice: j.noPrice, noCatalogue: j.noCatalogue };
     }
-    // A lone file of codes and prices (no part names) updates the prices of the parts already saved.
-    const priceOnly = !second && !!supplier.last_import_at && isPriceOnlyFile(table[0]);
+    // A lone price file cannot wipe pictures or details from the saved catalogue.
+    const priceOnly = !second && !!supplier.last_import_at && isPriceOnlyFile(table[0], supplier.column_map);
     const saved = priceOnly ? supplier.price_column_map : supplier.column_map;
     const remembered = columnMapFits(saved, table[0], priceOnly);
     const map = remembered ? (priceOnly ? (saved as ColumnMap) : withShownExtras(saved as ColumnMap, table[0])) : guessColumns(table[0]);
@@ -197,7 +197,7 @@ export function UploadPriceListDialog({ supplier, open, onOpenChange, onSaved }:
               {step.remembered ? "Using the columns you chose last time." : "Check which column holds what. This is remembered for next time."}</p>
             {step.priceOnly && (
               <p className="rounded-md border border-border p-2 text-sm" role="status">
-                <span className="font-medium">Prices only.</span> This file has no part names, so it updates the prices of the parts already saved, matched by part code. Names, barcodes and which parts are listed stay as they are.
+                <span className="font-medium">Prices only.</span> This file has prices but is missing catalogue details. Only prices of existing parts are updated, matched by part code. Pictures, brands, stock, names, barcodes and which parts are listed stay as they are. To add new parts or refresh those details, add the catalogue file as well.
               </p>
             )}
             {step.joined ? (

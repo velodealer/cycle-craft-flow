@@ -87,7 +87,7 @@ const GUESSES: Record<PriceListField, RegExp[]> = {
   image: [/^(image|img|picture|photo) ?thumb(nail)? ?(url)? ?0?1?$/, /^(image|img|picture|photo) ?(url)? ?0?1$/, /^(image|img|picture|photo|thumbnail)( ?url)?$/],
   brand: [/^manufacturer$/, /^brand$/, /^make$/],
   category: [/^(product )?category$/, /^(product )?group$/],
-  stock: [/^stock( ?(level|qty|quantity))?$/, /^(qty|quantity) ?(available|in stock)$/, /^availability$/],
+  stock: [/^stock( ?(level|qty|quantity|indicator))?$/, /^(qty|quantity) ?(available|in stock)$/, /^availability$/],
 };
 const normHeader = (h: string) => h.toLowerCase().replace(/[_\-.]+/g, " ").replace(/\s+/g, " ").trim();
 
@@ -116,10 +116,14 @@ const PRICE_ONLY_FIELDS: PriceListField[] = ["product_code", "trade_price", "srp
 export const priceListFields = (priceOnly = false) => (priceOnly ? PRICE_LIST_FIELDS.filter((f) => PRICE_ONLY_FIELDS.includes(f.field)) : PRICE_LIST_FIELDS);
 /** Only the columns a prices-only update reads, so a stray guess can never rename a part. */
 export const priceOnlyMap = (map: ColumnMap): ColumnMap => Object.fromEntries(PRICE_ONLY_FIELDS.filter((f) => map[f]).map((f) => [f, map[f]]));
-/** A file with part codes and trade prices but no part names can only update the prices of parts already saved. */
-export function isPriceOnlyFile(headers: string[]): boolean {
+/** A lone price file must not clear catalogue details, even when it repeats part names. */
+export function isPriceOnlyFile(headers: string[], catalogueMap?: ColumnMap | null): boolean {
   const g = guessColumns(headers);
-  return !!g.product_code && !!g.trade_price && !g.name && !g.name_extra;
+  return !!g.product_code && !!g.trade_price && (
+    (!g.name && !g.name_extra) ||
+    SHOWN_EXTRA_FIELDS.every((f) => !g[f]) ||
+    SHOWN_EXTRA_FIELDS.some((f) => catalogueMap?.[f] && !g[f] && !headers.includes(catalogueMap[f]!))
+  );
 }
 
 /** A remembered column choice only applies while the file still has those columns. */
