@@ -28,7 +28,7 @@ import { effectiveListingImages } from '@/lib/listingImages';
 import PhotoUpload from '@/components/PhotoUpload';
 import BikeActivity from './BikeActivity';
 import { logActivity, priceChangeSummaries } from '@/lib/activity';
-import { removeGuidedPhotosDropped } from '@/lib/photoGuide';
+import { publicPhotoUrl, removeGuidedPhotosDropped } from '@/lib/photoGuide';
 import AdminStatusSelect from './AdminStatusSelect';
 import HandoverButton from './HandoverButton';
 import ShopifyListingCard from './ShopifyListingCard';
@@ -161,6 +161,17 @@ export default function BikeDetailView({
 
   const [listingPhotos, setListingPhotos] = useState<string[]>(() => effectiveListingImages(bike));
   useEffect(() => { setListingPhotos(effectiveListingImages(bike)); }, [bike.id, bike.listing_photos]);
+
+  // Guided photos reach listing_photos only on "Continue to listing"; show them here as soon as they're taken.
+  const [guidedPhotos, setGuidedPhotos] = useState<string[]>([]);
+  useEffect(() => {
+    let live = true;
+    setGuidedPhotos([]);
+    supabase.from('bike_photos' as any).select('shot_number, storage_path, updated_at')
+      .eq('bike_id', bike.id).eq('status', 'captured').order('shot_number')
+      .then(({ data }) => { if (live) setGuidedPhotos(((data ?? []) as any[]).map(publicPhotoUrl).filter(Boolean) as string[]); });
+    return () => { live = false; };
+  }, [bike.id, bike.updated_at]);
 
   const saveListingPhotos = async (next: string[]) => {
     const prev = listingPhotos;
@@ -532,7 +543,7 @@ export default function BikeDetailView({
           {/* Photos */}
           {showPhotos && (
             <BikePhotoGallery
-              photos={Array.from(new Set([...(bike.listing_photos ?? []), ...(bike.photos ?? [])]))}
+              photos={Array.from(new Set([...(bike.listing_photos?.length ? bike.listing_photos : guidedPhotos), ...(bike.photos ?? [])]))}
               alt={`${bike.make} ${bike.model}`}
             />
           )}
