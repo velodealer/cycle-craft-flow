@@ -3,9 +3,15 @@ import { bikeTotalCost, type CostBike, type PreparationCosts } from './bike-tota
 const text = (v: unknown): string => v == null ? '' : String(v).trim();
 const key = (v: unknown): string => text(v).toLowerCase().replace(/[\s_()-]+/g, '');
 const tagKey = (v: string): string => v.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
-export interface ShopifyStandardsSettings { enabled: boolean; cost_basis: 'total' | 'purchase' }
+export interface ShopifyStandardsSettings { enabled: boolean; cost_basis: 'total' | 'purchase'; stock_quantity?: number; inventory_location?: string }
 export const standardsKey = (businessId: string) => `shopify_standards:${businessId}`;
-export const standardsSettings = (raw: any): ShopifyStandardsSettings => ({ enabled: raw?.enabled === true, cost_basis: raw?.cost_basis === 'purchase' ? 'purchase' : 'total' });
+export const standardsSettings = (raw: any): ShopifyStandardsSettings => ({ enabled: raw?.enabled === true, cost_basis: raw?.cost_basis === 'purchase' ? 'purchase' : 'total', stock_quantity: Number.isInteger(raw?.stock_quantity) && raw.stock_quantity >= 0 && raw.stock_quantity <= 999 ? raw.stock_quantity : 1, inventory_location: text(raw?.inventory_location) });
+export function inventoryHeaders(headers: string[]): string[] {
+  const out = [...headers];
+  for (const name of ['Variant Inventory Tracker', 'Variant Inventory Qty', 'Variant Inventory Policy', 'Variant Fulfillment Service'])
+    if (!out.some(h => h.trim().toLowerCase() === name.toLowerCase())) out.push(name);
+  return out;
+}
 export const canExportCost = (roles: readonly string[]) => roles.some(r => ['admin', 'owner', 'accountant'].includes(r));
 export const isNewCondition = (value: unknown): boolean => text(value).toLowerCase().replace(/\s/g, '') === 'new';
 const CONDITIONS: Record<string, string> = { new: 'New', asnew: 'As new', likenew: 'As new', newother: 'As new', exdemo: 'Ex-demo', excellent: 'Used - Excellent', good: 'Used - Good', fair: 'Used - Fair', used: 'Used' };

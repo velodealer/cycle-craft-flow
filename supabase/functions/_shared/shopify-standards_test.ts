@@ -1,5 +1,5 @@
 import { assertEquals, assert, assertThrows } from 'jsr:@std/assert';
-import { shopifyPreview, shopifyType, standardMetafields, standardTags, groupsetText, costPerItem, costHeaders, handleFor, mergeTags, parseHandleExport, canExportCost, isNewCondition, conditionText, productCategory, brandName, materialText, standardsSettings } from './shopify-standards.ts';
+import { shopifyPreview, shopifyType, standardMetafields, standardTags, groupsetText, costPerItem, costHeaders, inventoryHeaders, handleFor, mergeTags, parseHandleExport, canExportCost, isNewCondition, conditionText, productCategory, brandName, materialText, standardsSettings } from './shopify-standards.ts';
 import { preparationCosts, bikeTotalCost } from './bike-total-cost.ts';
 import { ebayConditionId } from './ebay-condition.ts';
 const settings = { enabled: true, cost_basis: 'total' as const };
@@ -75,7 +75,15 @@ Deno.test('brand material category and fitted groupset win', () => {
 Deno.test('standards off retains existing CSV text and settings default off', () => {
   const p = shopifyPreview(bike, [], '', {enabled:false,cost_basis:'total'});
   assertEquals(p.brand,'TREK'); assertEquals(p.type,'road'); assertEquals(p.tags,['road','TREK','Size 54','2026']);
-  assertEquals(standardsSettings(null),{enabled:false,cost_basis:'total'});
+  assertEquals(standardsSettings(null),{enabled:false,cost_basis:'total',stock_quantity:1,inventory_location:''});
+});
+Deno.test('CSV stock defaults to one, preserves dealer settings and adds missing stock columns', () => {
+  assertEquals(standardsSettings({enabled:true,cost_basis:'purchase',stock_quantity:2,inventory_location:' Main Shop '}), {enabled:true,cost_basis:'purchase',stock_quantity:2,inventory_location:'Main Shop'});
+  for (const stock_quantity of [-1, 1.5, 1000, '2', null]) assertEquals(standardsSettings({stock_quantity}).stock_quantity, 1);
+  assertEquals(standardsSettings({stock_quantity:0}).stock_quantity, 0);
+  const headers = inventoryHeaders(['Handle','Variant Price']);
+  assertEquals(headers, ['Handle','Variant Price','Variant Inventory Tracker','Variant Inventory Qty','Variant Inventory Policy','Variant Fulfillment Service']);
+  assertEquals(inventoryHeaders(headers), headers);
 });
 Deno.test('eBay CSV respects the live selected/default condition', () => {
   assertEquals(ebayConditionId('NEW_OTHER','NEW'),'1500');

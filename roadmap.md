@@ -1,5 +1,10 @@
 # Roadmap
 
+Shopify CSV stock defaults
+- [ ] Save default quantity (1) and Shopify location per dealership; Broximo location is Birmingham
+- [ ] Include stock in both product CSV layouts and add Inventory CSV to every export confirmation
+- [ ] Check defaults, settings save and both download layouts
+
 Listing after cleaning
 - [x] Show fully photographed post-cleaning bikes in Listings, including Inspection, Approval, Repair and Photos
 - [x] Remove workshop-job listing blocks while preserving handover protection

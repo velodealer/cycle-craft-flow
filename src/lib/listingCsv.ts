@@ -1,4 +1,4 @@
-import { shopifyPreview, standardMetafields, isNewCondition, costHeaders, type ShopifyPreview } from '../../supabase/functions/_shared/shopify-standards';
+import { shopifyPreview, standardMetafields, isNewCondition, costHeaders, inventoryHeaders, type ShopifyPreview } from '../../supabase/functions/_shared/shopify-standards';
 import { loadShopifyStandards, loadShopifyCosts, reserveCsvHandle } from '../../supabase/functions/_shared/shopify-data';
 import { ebayConditionId } from '../../supabase/functions/_shared/ebay-condition';
 import { metafieldOf, isShopifyListField, resolveSource, partText, type ShopifyCsvTemplate } from '@/lib/shopifyTemplate';
@@ -9,6 +9,7 @@ import { effectiveListingImages } from '@/lib/listingImages';
 import { applyChannelMarkup, applyTitleAffixes, type MarkupRule, type TitleAffix } from '@/lib/channelPricing';
 import { finalEbayTitle } from '@/lib/ebayTitle';
 import { neutraliseFormula } from '@/lib/csvSafe';
+import { isBikeInStock } from '@/lib/bikeStockFilter';
 
 export type CsvChannel = 'ebay' | 'shopify';
 
@@ -78,7 +79,7 @@ function coerce(type: string, value: string): string {
 }
 const plain = (h: string) => h.replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').replace(/[ \t]+/g, ' ').trim();
 
-export interface CsvResult { csv: string; filename: string; warnings: string[]; preview: ShopifyPreview[] }
+export interface CsvResult { csv: string; filename: string; warnings: string[]; preview: ShopifyPreview[]; inventory?: { csv: string; filename: string; location: string; quantity: number } }
 
 export async function buildListingCsv(channel: CsvChannel, bikeIds: string[], markup: MarkupRule, affix?: TitleAffix, shopifyTemplate?: ShopifyCsvTemplate | null): Promise<CsvResult> {
   if (!bikeIds.length) throw new Error('Choose at least one bike to export.');
@@ -131,8 +132,11 @@ export async function buildListingCsv(channel: CsvChannel, bikeIds: string[], ma
     ebayAccountCondition = (data as any)?.settings?.condition ?? (data as any)?.condition ?? null;
   }
   const rows: unknown[][] = [];
+  let inventory: CsvResult['inventory'];
   if (channel === 'shopify') {
     const settings = await loadShopifyStandards(supabase, bizId);
+    const quantity = settings.stock_quantity ?? 1;
+    const inventoryRows: unknown[][] = [['Handle', 'Title', 'Option1 Name', 'Option1 Value', 'Option2 Name', 'Option2 Value', 'Option3 Name', 'Option3 Value', 'SKU', settings.inventory_location]];
     const { data: allowed, error: roleError } = await supabase.rpc('has_any_role', { roles: ['admin', 'owner', 'accountant'] });
     if (roleError) throw new Error('Could not check permission to export cost.');
     const showCost = allowed === true;
@@ -145,7 +149,7 @@ export async function buildListingCsv(channel: CsvChannel, bikeIds: string[], ma
     const mapped = (Array.isArray((tpl as any)?.field_map) ? (tpl as any).field_map : [])
       .map((r: any) => { const [ns, ...rest] = String(r?.key ?? '').split('.'); return { ns, key: rest.join('.'), type: METAFIELD_TYPES.has(r?.type) ? r.type : 'single_line_text_field', value: String(r?.value ?? '') }; })
       .filter((r: any) => r.ns && r.key);
-    const H = costHeaders(uploaded ? shopifyTemplate!.headers : defaultHeaders, showCost);
+    const H = inventoryHeaders(costHeaders(uploaded ? shopifyTemplate!.headers : defaultHeaders, showCost));
     const specs = withParts.map(({ b, parts }) => specColumns(b, parts));
     const specLabels = [...new Set(specs.flatMap(m => [...m.keys()]))];
     if (!uploaded) {
@@ -167,11 +171,13 @@ export async function buildListingCsv(channel: CsvChannel, bikeIds: string[], ma
       warnings.push(...p.warnings.map(w => `${p.reference}: ${w}`));
       const handle = await reserveCsvHandle(supabase, b, t);
       const imgs = effectiveListingImages(b), price = applyChannelMarkup(b.asking_price, markup), html = describeShopify(b, parts);
+      const stock = isBikeInStock(b) ? quantity : 0;
+      inventoryRows.push([handle, t, 'Size', txt(b.size) || 'Default Title', '', '', '', '', b.reference || b.id, stock]);
       const std: Record<string, unknown> = {
         'handle': handle, 'title': t, 'body (html)': html, 'vendor': p.brand, 'product category': p.category,
         'type': p.type, 'tags': p.tags.join(', '), 'cost per item': p.cost ?? '', 'published': 'TRUE', 'option1 name': 'Size', 'option1 value': txt(b.size) || 'Default Title',
         'variant sku': b.reference || b.id, 'variant grams': b.weight_kg ? Math.round(Number(b.weight_kg) * 1000) : '', 'variant inventory tracker': 'shopify',
-        'variant inventory qty': 1, 'variant inventory policy': 'deny', 'variant fulfillment service': 'manual', 'variant price': price ?? '',
+        'variant inventory qty': stock, 'variant inventory policy': 'deny', 'variant fulfillment service': 'manual', 'variant price': price ?? '',
         'variant requires shipping': 'TRUE', 'variant taxable': 'TRUE', 'variant weight unit': 'kg', 'image src': imgs[0] ?? '', 'image position': imgs[0] ? 1 : '',
         'image alt text': imgs[0] ? t : '', 'gift card': 'FALSE', 'seo title': t.slice(0, 70), 'seo description': plain(html).replace(/\s+/g, ' ').slice(0, 320),
         'google shopping / google product category': p.category, 'google shopping / gender': txt(b.gender) ? (/women|female|lad/i.test(b.gender) ? 'female' : /men|male/i.test(b.gender) ? 'male' : 'unisex') : 'unisex',
@@ -200,6 +206,7 @@ export async function buildListingCsv(channel: CsvChannel, bikeIds: string[], ma
         return k === 'handle' ? handle : k === 'image src' ? src : k === 'image position' ? n + 2 : k === 'image alt text' ? t : '';
       })));
     }
+    if (settings.inventory_location) inventory = { csv: toCsv(inventoryRows), filename: `velodealer-shopify-inventory-${new Date().toISOString().slice(0, 10)}.csv`, location: settings.inventory_location, quantity };
   } else {
     rows.push(['*Action(SiteID=UK|Country=GB|Currency=GBP|Version=1193|CC=UTF-8)', 'CustomLabel', '*Category', '*Title', '*ConditionID', 'ConditionDescription',
       '*Description', '*Format', '*Duration', '*StartPrice', '*Quantity', 'PicURL', 'BestOfferEnabled', '*Location',
@@ -222,7 +229,7 @@ export async function buildListingCsv(channel: CsvChannel, bikeIds: string[], ma
   const date = new Date().toISOString().slice(0, 10);
   const single = bikes.length === 1 ? (bikes[0] as any) : null;
   const ref = single ? String(single.reference || single.id).replace(/[^A-Za-z0-9_-]+/g, '-') : '';
-  return { preview, csv: toCsv(rows), filename: single ? `${channel}-${ref}.csv` : `velodealer-${channel}-${date}.csv`, warnings };
+  return { preview, csv: toCsv(rows), filename: single ? `${channel}-${ref}.csv` : `velodealer-${channel}-${date}.csv`, warnings, inventory };
 }
 
 export function downloadCsv(csv: string, filename: string) {

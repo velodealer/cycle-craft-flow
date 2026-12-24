@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -44,6 +45,18 @@ export default function ShopifyStandardsSettings() {
           <SelectTrigger id="shopify-cost-basis"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="total">Total cost (purchase, transport, parts and labour)</SelectItem><SelectItem value="purchase">Purchase price only</SelectItem></SelectContent>
         </Select>
         <p className="text-sm text-muted-foreground">Only admins, owners and accountants can export costs. Other staff get no cost column.</p>
+        <form key={`${data?.stock_quantity}:${data?.inventory_location}`} className="border-t pt-4 space-y-2" onSubmit={async e => {
+          e.preventDefault();
+          const fields = new FormData(e.currentTarget);
+          await change({ stock_quantity: Number(fields.get('quantity')), inventory_location: String(fields.get('location') ?? '').trim() });
+        }}>
+          <Label htmlFor="shopify-stock-quantity">Default CSV stock quantity per bike</Label>
+          <Input id="shopify-stock-quantity" name="quantity" type="number" min={0} max={999} step={1} required defaultValue={data?.stock_quantity ?? 1} disabled={isPending || saving || !canManage} />
+          <Label htmlFor="shopify-inventory-location">Shopify inventory location name</Label>
+          <Input id="shopify-inventory-location" name="location" maxLength={255} defaultValue={data?.inventory_location ?? ''} disabled={isPending || saving || !canManage} />
+          <p className="text-sm text-muted-foreground">Copy the exact name from Shopify → Settings → Locations. Product CSVs always include the stock quantity. Save a location to also download an Inventory CSV for existing products or stores with multiple locations. Sold bikes export zero stock.</p>
+          <Button type="submit" disabled={isPending || saving || !canManage}>{saving ? 'Saving…' : 'Save stock defaults'}</Button>
+        </form>
       </>}
       <div className="border-t pt-4 space-y-2">
         <p className="font-medium">Match existing Shopify products</p><p className="text-sm text-muted-foreground">Upload a Shopify product export to save existing handles by Variant SKU before re-exporting. This replaces the saved handle for matching bikes. Duplicate SKUs are skipped; no customer data is saved.</p>
