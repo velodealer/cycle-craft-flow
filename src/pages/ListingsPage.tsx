@@ -1,3 +1,4 @@
+import ShopifyCsvPreview from '@/components/bike/ShopifyCsvPreview';
 import SaleDraftActions from '@/components/bike/SaleDraftActions';
 import { useSaleDrafts } from '@/hooks/useSaleDrafts';
 import { useEffect, useMemo, useState } from 'react';
@@ -25,7 +26,7 @@ import { Download } from 'lucide-react';
 import { useListingChannels } from '@/hooks/useListingChannels';
 import { useShopifyTemplate } from '@/hooks/useShopifyTemplate';
 import { applyChannelMarkup } from '@/lib/channelPricing';
-import { buildListingCsv, downloadCsv, type CsvChannel } from '@/lib/listingCsv';
+import { buildListingCsv, downloadCsv, type CsvChannel, type CsvResult } from '@/lib/listingCsv';
 import { SHOPIFY_MANUAL_FIELDS, shopifyManualStatus, needsShopifyExport, markShopifyListed, unmarkShopifyListed, markShopifyRemoved } from '@/lib/shopifyManual';
 
 interface Bike {
@@ -110,17 +111,26 @@ export default function ListingsPage() {
     catch (e: any) { toast({ title: 'Could not update', description: e?.message, variant: 'destructive' }); }
   };
   const toggleCsv = (id: string, on: boolean) => setCsvSelected((prev) => { const n = new Set(prev); if (on) n.add(id); else n.delete(id); return n; });
+  const [csvPreview, setCsvPreview] = useState<{ result: CsvResult; ids: string[]; bulk: boolean } | null>(null);
+  const confirmCsvDownload = () => {
+    if (!csvPreview) return;
+    downloadCsv(csvPreview.result.csv, csvPreview.result.filename);
+    const { ids, bulk } = csvPreview;
+    setCsvPreview(null);
+    toast({ title: 'Shopify CSV downloaded', description: 'Import it in Shopify Admin → Products → Import.' });
+    if (bulk && manualShopify && window.confirm(`Tick ${ids.length === 1 ? 'this bike' : `all ${ids.length} bikes`} as listed on Shopify? Do this once the import has gone through.`)) {
+      markShopifyListed(ids).then(() => patchBike(ids, { shopify_manual_listed_at: new Date().toISOString(), shopify_manual_stale: false }))
+        .catch((e: Error) => toast({ title: 'Could not tick as listed', description: e.message, variant: 'destructive' }));
+    }
+  };
   const exportCsv = async (channel: CsvChannel) => {
     const ids = csvSelected.size ? Array.from(csvSelected) : filteredBikes.map((b) => b.id);
     const label = channel === 'ebay' ? 'eBay' : 'Shopify';
     setExporting(channel);
     try {
       const res = await buildListingCsv(channel, ids, channelSettings.markups[channel], channelSettings.affixes[channel], channel === 'shopify' ? shopifyTemplate : null);
+      if (channel === 'shopify') { setCsvPreview({ result: res, ids, bulk: true }); return; }
       downloadCsv(res.csv, res.filename);
-      if (channel === 'shopify' && manualShopify && window.confirm(`Tick ${ids.length === 1 ? 'this bike' : `all ${ids.length} bikes`} as listed on Shopify? Do this once the import has gone through.`)) {
-        await markShopifyListed(ids);
-        patchBike(ids, { shopify_manual_listed_at: new Date().toISOString(), shopify_manual_stale: false });
-      }
       toast({ title: `${label} CSV downloaded (${ids.length} bike${ids.length === 1 ? '' : 's'})`,
         description: res.warnings.length ? res.warnings.slice(0, 6).join(' · ') + (res.warnings.length > 6 ? ` · +${res.warnings.length - 6} more` : '') : `Upload it in ${channel === 'ebay' ? 'eBay Seller Hub → Reports → Uploads' : 'Shopify Admin → Products → Import'}.` });
     } catch (e: any) {
@@ -132,8 +142,7 @@ export default function ListingsPage() {
     setManualBusy(bikeId);
     try {
       const res = await buildListingCsv('shopify', [bikeId], channelSettings.markups.shopify, channelSettings.affixes.shopify, shopifyTemplate);
-      downloadCsv(res.csv, res.filename);
-      toast({ title: 'Shopify CSV downloaded', description: res.warnings.length ? res.warnings.join(' · ') : 'Upload it in Shopify Admin → Products → Import.' });
+      setCsvPreview({ result: res, ids: [bikeId], bulk: false });
     } catch (e: any) {
       toast({ title: 'Could not export Shopify CSV', description: e?.message || 'Unknown error', variant: 'destructive' });
     } finally { setManualBusy(null); }
@@ -517,6 +526,7 @@ export default function ListingsPage() {
 
   return (
     <div>
+      {csvPreview && <ShopifyCsvPreview key={csvPreview.result.filename} result={csvPreview.result} onCancel={() => setCsvPreview(null)} onDownload={confirmCsvDownload} />}
       <PageHeader title="Listings" description="Bikes ready to go live, and what they're listed on." />
 
       <div className="mb-4 flex flex-col gap-3 sm:flex-row">

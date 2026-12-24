@@ -4663,6 +4663,7 @@ export type Database = {
         }
         Returns: string
       }
+      import_shopify_handles: { Args: { _handles: Json }; Returns: Json }
       invoice_reprice_totals: {
         Args: {
           _delivery: number

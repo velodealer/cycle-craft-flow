@@ -17,7 +17,7 @@ export function bikeListPriceSummary(bike: BikePriceRecord, costs: InvestorBikeC
   const revenue = Number(revenueValue ?? 0);
   const vat = bikeVat({ scheme: bike.finance_scheme, purchaseTreatment: bike.purchase_vat_treatment, revenue, acquisition, vatRegistered, isExport: Boolean(bike.is_export) });
   const hasCost = bike.purchase_price != null || bike.purchase_cost != null;
-  const profit = rounded(rounded(revenue - totalCost) - vat.netVat);
+  const profit = rounded(rounded(revenue - (totalCost ?? 0)) - vat.netVat);
   return { totalCost: hasCost ? totalCost : null, profit: hasCost && revenueValue != null && bike.status !== 'split_for_parts' ? profit : null, sold };
 }
 

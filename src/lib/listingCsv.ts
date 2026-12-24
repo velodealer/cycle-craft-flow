@@ -82,13 +82,14 @@ export interface CsvResult { csv: string; filename: string; warnings: string[]; 
 
 export async function buildListingCsv(channel: CsvChannel, bikeIds: string[], markup: MarkupRule, affix?: TitleAffix, shopifyTemplate?: ShopifyCsvTemplate | null): Promise<CsvResult> {
   if (!bikeIds.length) throw new Error('Choose at least one bike to export.');
-  const [{ data: bikes, error }, { data: tplData }, { data: fmtData }, { data: exData }] = await Promise.all([
+  const [{ data: bikes, error }, { data: tplData }, { data: fmtData }, { data: exData, error: exError }] = await Promise.all([
     supabase.from('bikes').select('*').in('id', bikeIds),
     supabase.from('listing_templates' as any).select('*').eq('platform', channel),
     supabase.from('listing_templates' as any).select('title_format, business_id').eq('platform', 'ebay'),
     supabase.from('ebay_listings' as any).select('bike_id, title_override, condition').in('bike_id', bikeIds),
   ]);
   if (error) throw new Error(`Could not load bikes: ${error.message}`);
+  if (exError) throw new Error(`Could not load eBay listing details: ${exError.message}`);
   const tplRows = ((tplData as any[]) ?? []);
   const bizId = (bikes as any[])?.[0]?.business_id;
   const tpl = tplRows.find((r) => r.business_id === bizId) || tplRows.find((r) => !r.business_id) || null;

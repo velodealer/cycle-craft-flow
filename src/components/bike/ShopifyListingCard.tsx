@@ -1,3 +1,4 @@
+import ShopifyCsvPreview from './ShopifyCsvPreview';
 import { useCallback, useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -5,7 +6,7 @@ import { Badge } from '@/components/ui/badge';
 import { Loader2, ShoppingBag, ExternalLink, Download } from 'lucide-react';
 import { useListingChannels } from '@/hooks/useListingChannels';
 import { useShopifyTemplate } from '@/hooks/useShopifyTemplate';
-import { buildListingCsv, downloadCsv } from '@/lib/listingCsv';
+import { buildListingCsv, downloadCsv, type CsvResult } from '@/lib/listingCsv';
 import { toast } from 'sonner';
 import { Checkbox } from '@/components/ui/checkbox';
 import { supabase } from '@/integrations/supabase/client';
@@ -36,13 +37,12 @@ export default function ShopifyListingCard({ bikeId }: Props) {
   const [busy, setBusy] = useState<string | null>(null);
   const { settings: channelSettings } = useListingChannels();
   const { template: shopifyTemplate } = useShopifyTemplate();
+  const [csvPreview, setCsvPreview] = useState<CsvResult | null>(null);
   const exportManual = async () => {
     setBusy('csv');
     try {
       const res = await buildListingCsv('shopify', [bikeId], channelSettings.markups.shopify, channelSettings.affixes.shopify, shopifyTemplate);
-      downloadCsv(res.csv, res.filename);
-      if (res.warnings.length) toast.warning(res.warnings.join(' · '));
-      else toast.success('Shopify CSV downloaded — import it in Shopify Admin → Products → Import.');
+      setCsvPreview(res);
     } catch (e) {
       toast.error((e as Error).message);
     } finally {
@@ -97,6 +97,8 @@ export default function ShopifyListingCard({ bikeId }: Props) {
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-3">
+      {csvPreview && <ShopifyCsvPreview result={csvPreview} onCancel={() => setCsvPreview(null)} onDownload={() => { downloadCsv(csvPreview.csv, csvPreview.filename); setCsvPreview(null); toast.success('Shopify CSV downloaded'); }} />}
+
         <p className="text-sm text-muted-foreground">Shopify isn't connected — download this file and import it in Shopify admin → Products → Import.</p>
         <Button variant="outline" size="sm" disabled={busy === 'csv'} onClick={exportManual}>
           {busy === 'csv' ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Download className="h-4 w-4 mr-2" />}
@@ -136,6 +138,8 @@ export default function ShopifyListingCard({ bikeId }: Props) {
         </div>
       </CardHeader>
       <CardContent className="space-y-3">
+      {csvPreview && <ShopifyCsvPreview result={csvPreview} onCancel={() => setCsvPreview(null)} onDownload={() => { downloadCsv(csvPreview.csv, csvPreview.filename); setCsvPreview(null); toast.success('Shopify CSV downloaded'); }} />}
+
         {listing?.last_synced_at && (
           <p className="text-xs text-muted-foreground">
             Last updated {new Date(listing.last_synced_at).toLocaleString()}

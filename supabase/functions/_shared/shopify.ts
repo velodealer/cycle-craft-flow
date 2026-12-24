@@ -2,7 +2,7 @@
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
 export const SHOPIFY_INTEGRATION_NAME = 'shopify';
-export const SHOPIFY_API_VERSION = '2025-01';
+export const SHOPIFY_API_VERSION = '2025-04';
 export const SHOPIFY_SCOPES =
   'write_products,read_products,write_inventory,read_inventory,read_orders,read_locations';
 

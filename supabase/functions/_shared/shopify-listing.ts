@@ -1,3 +1,5 @@
+import { shopifyPreview, standardMetafields, handleFor, mergeTags, type ShopifyPreview, type StandardsBike } from './shopify-standards.ts';
+import { loadShopifyStandards, loadShopifyCosts } from './shopify-data.ts';
 import { channelPrice, loadChannelSettings } from './channel-price-loader.ts';
 import { applyTitleAffixes } from './channel-pricing.ts';
 import { finalEbayTitle } from './ebay-title.ts';
@@ -11,7 +13,7 @@ import {
 import { loadFieldMap, renderFieldValue, loadBikeComponents, isPublishBlockingError } from './listing-template.ts';
 import { effectiveListingImages } from './listing-images.ts';
 
-export interface BikeRow {
+export interface BikeRow extends StandardsBike {
   id: string;
   reference?: string | null;
   make: string;
@@ -32,8 +34,8 @@ export interface BikeRow {
 }
 
 const PRODUCT_SET = `
-mutation velodealerProductSet($input: ProductSetInput!) {
-  productSet(synchronous: true, input: $input) {
+mutation velodealerProductSet($input: ProductSetInput!, $identifier: ProductSetIdentifiers) {
+  productSet(synchronous: true, input: $input, identifier: $identifier) {
     product {
       id
       handle
@@ -167,6 +169,7 @@ async function buildMetafields(
   supabase: Client,
   settings: ShopifySettings & { shop_domain: string; access_token: string },
   bikeId: string,
+  standards?: ShopifyPreview,
 ): Promise<{ metafields: any[]; warnings: string[] }> {
   const warnings: string[] = [];
   try {
@@ -175,7 +178,7 @@ async function buildMetafields(
     if (!full) return { metafields: [], warnings };
     const map = await loadFieldMap(supabase, 'shopify', (full as any).business_id);
     const rows = Array.isArray(map) ? map : [];
-    if (!rows.length) return { metafields: [], warnings };
+
     const comps = await loadBikeComponents(supabase, bikeId);
     const metafields: any[] = [];
     for (const r of rows) {
@@ -183,11 +186,21 @@ async function buildMetafields(
       const key = rest.join('.');
       const type = METAFIELD_TYPES.has(r?.type) ? r.type : 'single_line_text_field';
       if (!namespace || !key) continue;
-      const raw = renderFieldValue(String(r?.value ?? ''), full, comps);
+      const standardBike = standards ? { ...full, make: standards.brand, condition: standards.condition, frame_material: standards.material } : full;
+      const raw = renderFieldValue(String(r?.value ?? ''), standardBike, comps);
       if (!raw) continue;
       const value = coerce(type, raw);
       if (value == null) { warnings.push(`${r.key}: "${raw}" isn't a valid ${type}`); continue; }
       metafields.push({ namespace, key, type, value });
+    }
+    if (standards) {
+      for (const [field, raw] of Object.entries(standardMetafields(standards, full))) {
+        const [namespace, key] = field.split('.');
+        const index = metafields.findIndex(m => m.namespace === namespace && m.key === key);
+        const type = field === 'custom.brand_new_bike_' ? 'boolean' : 'single_line_text_field';
+        const m = { namespace, key, type, value: type === 'boolean' ? raw.toLowerCase() : raw };
+        if (index >= 0) metafields[index] = m; else metafields.push(m);
+      }
     }
     for (const m of metafields) {
       try {
@@ -206,7 +219,7 @@ async function buildMetafields(
     }
     return { metafields, warnings };
   } catch (e) {
-    if (isPublishBlockingError(e) || e instanceof ListingReadError) throw e; // failed data load must stop the publish
+    if (standards || isPublishBlockingError(e) || e instanceof ListingReadError) throw e; // failed data load must stop the publish
     warnings.push(`Metafield mapping failed: ${(e as Error).message}`);
     return { metafields: [], warnings };
   }
@@ -221,12 +234,14 @@ export async function pushBikeToShopify(
   const settings = await requireConnection(supabase);
 
   const listing = await loadShopifyListing(supabase, bike.id);
-  const existingProductId = (listing as any)?.product_id as string | undefined;
+  let existingProductId = (listing as any)?.product_id as string | undefined;
 
   const images = effectiveListingImages(bike).slice(0, 10);
-  const { data: bizRow, error: bizErr } = await supabase.from('bikes').select('business_id').eq('id', bike.id).maybeSingle();
+  const { data: bizRow, error: bizErr } = await supabase.from('bikes').select('*').eq('id', bike.id).maybeSingle();
   if (bizErr || !(bizRow as any)?.business_id) throw new Error('Bike not found');
   const businessId = (bizRow as any).business_id;
+  bike = bizRow as BikeRow;
+  if ((bizRow as any).is_demo) throw new Error('Demo bikes cannot be sent to Shopify');
   const price = await channelPrice(supabase, businessId, 'shopify', bike.asking_price);
   const titleAffix = (await loadChannelSettings(supabase, businessId)).affixes.shopify;
 
@@ -240,42 +255,84 @@ export async function pushBikeToShopify(
   const titleFormat = (fmtRowsList.find((r) => r.business_id === businessId) ?? fmtRowsList.find((r) => !r.business_id))?.title_format ?? null;
   const baseTitle = finalEbayTitle(bike, titleFormat, (ex as any)?.title_override);
 
-  const { metafields, warnings } = await buildMetafields(supabase, settings, bike.id);
+  const standards = await loadShopifyStandards(supabase, businessId);
+  const [costs, parts] = await Promise.all([
+    standards.cost_basis === 'total' ? loadShopifyCosts(supabase, businessId, [bike.id]) : Promise.resolve({} as Record<string, { partsCost: number; jobsCost: number }>),
+    standards.enabled ? loadBikeComponents(supabase, bike.id) : Promise.resolve([]),
+  ]);
+  const productTitle = applyTitleAffixes(baseTitle, titleAffix, 255);
+  const preview = shopifyPreview(bike, parts, productTitle, standards, costs[bike.id]);
+  const { metafields, warnings } = await buildMetafields(supabase, settings, bike.id, standards.enabled ? preview : undefined);
+  warnings.push(...preview.warnings);
+  let remote: any = null;
+  if (existingProductId) {
+    const d = await shopifyGraphql(settings, `query ($id: ID!) { product(id: $id) { id handle tags variants(first: 1) { nodes { id sku } } } }`, { id: existingProductId });
+    remote = d.product;
+    if (!remote) throw new Error('The existing Shopify product could not be found; check it before syncing.');
+  } else if (bike.shopify_handle) {
+    const d = await shopifyGraphql(settings, `query ($handle: String!) { productByHandle(handle: $handle) { id handle tags variants(first: 1) { nodes { id sku } } } }`, { handle: bike.shopify_handle });
+    remote = d.productByHandle;
+    if (remote) existingProductId = remote.id;
+  }
+  const nextTags = standards.enabled ? preview.tags : bikeTags(bike);
+  // shortcut: older listings did not record tag ownership; recognise the prior generated tags from this bike on first sync.
+  const previousTags = (listing as any)?.managed_tags ?? bikeTags(bike);
+  const tags = remote ? mergeTags(remote.tags ?? [], previousTags, nextTags) : nextTags;
+  let handle = bike.shopify_handle || remote?.handle || handleFor(bike, productTitle).slice(0, 255);
+  if (!bike.shopify_handle) {
+    const { error } = await supabase.from('bikes').update({ shopify_handle: handle }).eq('id', bike.id).eq('business_id', businessId).is('shopify_handle', null);
+    if (error) throw new Error(`Could not reserve Shopify handle: ${error.message}`);
+    const { data: saved, error: readError } = await supabase.from('bikes').select('shopify_handle').eq('id', bike.id).eq('business_id', businessId).single();
+    if (readError || !saved?.shopify_handle) throw new Error('Could not read the reserved Shopify handle');
+    handle = saved.shopify_handle;
+  }
+  let category: string | undefined;
+  if (standards.enabled) {
+    const d = await shopifyGraphql(settings, `query { taxonomy { categories(first: 100, search: "Bicycles") { nodes { id fullName } } } }`, {});
+    const categories = d.taxonomy?.categories?.nodes ?? [];
+    category = categories.find((c: any) => c.fullName === preview.category)?.id;
+    if (!category) {
+      category = categories.find((c: any) => c.fullName === 'Sporting Goods > Outdoor Recreation > Cycling > Bicycles')?.id;
+      warnings.push(`Shopify taxonomy does not provide ${preview.category}; using the Bicycles category where available`);
+    }
+  }
 
   const input: Record<string, unknown> = {
-    title: applyTitleAffixes(baseTitle, titleAffix, 255),
+    title: productTitle,
+    handle,
     descriptionHtml: bikeDescriptionHtml(bike),
-    productType: settings.product_type || 'Bicycle',
-    vendor: settings.vendor || bike.make,
-    tags: bikeTags(bike),
+    productType: standards.enabled ? preview.type : settings.product_type || 'Bicycle',
+    vendor: standards.enabled ? preview.brand : settings.vendor || bike.make,
+    tags,
     status: 'ACTIVE',
     variants: [
       {
+        ...((listing as any)?.variant_id || remote?.variants?.nodes?.[0]?.id ? { id: (listing as any)?.variant_id || remote?.variants?.nodes?.[0]?.id } : {}),
         price: price != null ? String(price) : '0',
         sku: bike.reference || bike.id,
-        inventoryItem: { tracked: true },
+        inventoryItem: { tracked: true, ...(preview.cost ? { cost: preview.cost } : {}) },
         inventoryPolicy: 'DENY',
       },
     ],
   };
+  if (category) input.category = category;
   if (metafields.length) input.metafields = metafields;
-  if (existingProductId) {
-    input.id = existingProductId;
-  }
+  const identifier = existingProductId ? { id: existingProductId } : { handle };
   // productSet synchronises this complete ordered list on both create and update.
   input.files = images.map((src) => ({ originalSource: src, contentType: 'IMAGE' }));
 
-  let data = await shopifyGraphql(settings, PRODUCT_SET, { input });
+  let data = await shopifyGraphql(settings, PRODUCT_SET, { input, identifier });
   let errors = data?.productSet?.userErrors ?? [];
-  if (errors.length && metafields.length && errors.some((e: any) => JSON.stringify(e.field ?? '').includes('metafields'))) {
+  if (!standards.enabled && errors.length && metafields.length && errors.some((e: any) => JSON.stringify(e.field ?? '').includes('metafields'))) {
     warnings.push(`Metafields skipped: ${errors.map((e: any) => e.message).join('; ')}`);
     delete input.metafields;
-    data = await shopifyGraphql(settings, PRODUCT_SET, { input });
+    data = await shopifyGraphql(settings, PRODUCT_SET, { input, identifier });
     errors = data?.productSet?.userErrors ?? [];
   }
   if (errors.length) throw new Error(errors.map((e: any) => e.message).join('; '));
 
   const product = data.productSet.product;
+  if (!product?.id) throw new Error('Shopify returned no product ID');
   const variant = product?.variants?.nodes?.[0];
   const inventoryItemId = variant?.inventoryItem?.id as string | undefined;
 
@@ -292,6 +349,7 @@ export async function pushBikeToShopify(
   await upsertListing(supabase, bike.id, {
     shop_domain: settings.shop_domain,
     product_id: product.id,
+    managed_tags: nextTags,
     variant_id: variant?.id ?? null,
     inventory_item_id: inventoryItemId ?? null,
     location_id: settings.location_id ?? null,
@@ -302,6 +360,10 @@ export async function pushBikeToShopify(
     last_error: warnings.length ? `Listed, with warnings: ${warnings.join(' | ')}`.slice(0, 500) : null,
   });
 
+  if (product.handle && product.handle !== handle) {
+    const { error } = await supabase.from('bikes').update({ shopify_handle: product.handle }).eq('id', bike.id).eq('business_id', businessId).eq('shopify_handle', handle);
+    if (error) throw new Error(`Shopify accepted the product but its handle could not be saved: ${error.message}`);
+  }
   return { productId: product.id, url: product.onlineStoreUrl ?? adminUrl };
 }
 

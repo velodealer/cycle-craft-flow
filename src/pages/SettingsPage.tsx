@@ -1,3 +1,4 @@
+import ShopifyStandardsSettings from '@/components/settings/ShopifyStandardsSettings';
 import PlaceholderPage from '@/components/PlaceholderPage';
 import UserManagement from '@/components/UserManagement';
 import CycleCourierIntegration from '@/components/settings/CycleCourierIntegration';
@@ -106,6 +107,7 @@ export default function SettingsPage() {
 
         <TabsContent className="min-w-0 flex-1 space-y-4" value="listings">
           <ListingChannelSettings />
+          <ShopifyStandardsSettings />
           <ShopifyTemplateSettings />
           <DeferralSettings />
           <ListingFormats />
