@@ -2848,8 +2848,62 @@ export type Database = {
           },
         ]
       }
+      part_stock_movements: {
+        Row: {
+          business_id: string
+          created_at: string
+          created_by_name: string | null
+          id: string
+          movement: string
+          part_id: string
+          qty_after: number
+          qty_change: number
+          reason: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          business_id: string
+          created_at?: string
+          created_by_name?: string | null
+          id?: string
+          movement: string
+          part_id: string
+          qty_after: number
+          qty_change: number
+          reason?: string | null
+        }
+        Update: {
+          business_id?: string
+          created_at?: string
+          created_by_name?: string | null
+          id?: string
+          movement?: string
+          part_id?: string
+          qty_after?: number
+          qty_change?: number
+          reason?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "part_stock_movements_business_id_fkey"
+            columns: ["business_id"]
+            isOneToOne: false
+            referencedRelation: "businesses"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "part_stock_movements_part_id_fkey"
+            columns: ["part_id"]
+            isOneToOne: false
+            referencedRelation: "parts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       parts: {
         Row: {
+          barcode: string | null
+          barcode_key: string | null
           bike_id: string | null
           brand: string | null
           business_id: string
@@ -2873,10 +2927,12 @@ export type Database = {
           fit_xero_sync_status: string | null
           for_sale: boolean
           id: string
+          image_url: string | null
           listing_condition: string
           listing_description: string | null
           listing_photos: string[]
           listing_title: string | null
+          low_stock_level: number | null
           part_exchange_invoice_id: string | null
           part_number: string | null
           purchase_vat_treatment: string | null
@@ -2892,6 +2948,7 @@ export type Database = {
           stock_status: Database["public"]["Enums"]["stock_status"]
           storage_bay_id: string | null
           stripped_from_bike_id: string | null
+          supplier_price_id: string | null
           type: Database["public"]["Enums"]["part_type"]
           updated_at: string
           xero_purchase_journal_id: string | null
@@ -2899,6 +2956,8 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          barcode?: string | null
+          barcode_key?: never
           bike_id?: string | null
           brand?: string | null
           business_id?: string
@@ -2922,10 +2981,12 @@ export type Database = {
           fit_xero_sync_status?: string | null
           for_sale?: boolean
           id?: string
+          image_url?: string | null
           listing_condition?: string
           listing_description?: string | null
           listing_photos?: string[]
           listing_title?: string | null
+          low_stock_level?: number | null
           part_exchange_invoice_id?: string | null
           part_number?: string | null
           purchase_vat_treatment?: string | null
@@ -2941,12 +3002,15 @@ export type Database = {
           stock_status?: Database["public"]["Enums"]["stock_status"]
           storage_bay_id?: string | null
           stripped_from_bike_id?: string | null
+          supplier_price_id?: string | null
           type: Database["public"]["Enums"]["part_type"]
           updated_at?: string
           xero_purchase_journal_id?: string | null
           xero_purchase_vat_journal_id?: string | null
         }
         Update: {
+          barcode?: string | null
+          barcode_key?: never
           bike_id?: string | null
           brand?: string | null
           business_id?: string
@@ -2970,10 +3034,12 @@ export type Database = {
           fit_xero_sync_status?: string | null
           for_sale?: boolean
           id?: string
+          image_url?: string | null
           listing_condition?: string
           listing_description?: string | null
           listing_photos?: string[]
           listing_title?: string | null
+          low_stock_level?: number | null
           part_exchange_invoice_id?: string | null
           part_number?: string | null
           purchase_vat_treatment?: string | null
@@ -2989,6 +3055,7 @@ export type Database = {
           stock_status?: Database["public"]["Enums"]["stock_status"]
           storage_bay_id?: string | null
           stripped_from_bike_id?: string | null
+          supplier_price_id?: string | null
           type?: Database["public"]["Enums"]["part_type"]
           updated_at?: string
           xero_purchase_journal_id?: string | null
@@ -3028,6 +3095,328 @@ export type Database = {
             columns: ["stripped_from_bike_id"]
             isOneToOne: false
             referencedRelation: "bikes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "parts_supplier_price_id_fkey"
+            columns: ["supplier_price_id"]
+            isOneToOne: false
+            referencedRelation: "parts_supplier_prices"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      parts_supplier_import_rows: {
+        Row: {
+          barcode: string | null
+          brand: string | null
+          category: string | null
+          image_url: string | null
+          import_id: string
+          name: string
+          price_breaks: Json | null
+          product_code: string
+          srp: number | null
+          stock: string | null
+          trade_price: number
+          vat_exempt: boolean
+        }
+        ComputedFields: never
+        Insert: {
+          barcode?: string | null
+          brand?: string | null
+          category?: string | null
+          image_url?: string | null
+          import_id: string
+          name: string
+          price_breaks?: Json | null
+          product_code: string
+          srp?: number | null
+          stock?: string | null
+          trade_price: number
+          vat_exempt?: boolean
+        }
+        Update: {
+          barcode?: string | null
+          brand?: string | null
+          category?: string | null
+          image_url?: string | null
+          import_id?: string
+          name?: string
+          price_breaks?: Json | null
+          product_code?: string
+          srp?: number | null
+          stock?: string | null
+          trade_price?: number
+          vat_exempt?: boolean
+        }
+        Relationships: [
+          {
+            foreignKeyName: "parts_supplier_import_rows_import_id_fkey"
+            columns: ["import_id"]
+            isOneToOne: false
+            referencedRelation: "parts_supplier_imports"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      parts_supplier_imports: {
+        Row: {
+          business_id: string
+          changed_count: number | null
+          column_map: Json | null
+          created_at: string
+          created_by: string | null
+          created_by_name: string | null
+          delisted_count: number | null
+          expected_rows: number
+          file_name: string | null
+          finished_at: string | null
+          id: string
+          new_count: number | null
+          price_only: boolean
+          row_count: number | null
+          status: string
+          supplier_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          business_id: string
+          changed_count?: number | null
+          column_map?: Json | null
+          created_at?: string
+          created_by?: string | null
+          created_by_name?: string | null
+          delisted_count?: number | null
+          expected_rows: number
+          file_name?: string | null
+          finished_at?: string | null
+          id?: string
+          new_count?: number | null
+          price_only?: boolean
+          row_count?: number | null
+          status?: string
+          supplier_id: string
+        }
+        Update: {
+          business_id?: string
+          changed_count?: number | null
+          column_map?: Json | null
+          created_at?: string
+          created_by?: string | null
+          created_by_name?: string | null
+          delisted_count?: number | null
+          expected_rows?: number
+          file_name?: string | null
+          finished_at?: string | null
+          id?: string
+          new_count?: number | null
+          price_only?: boolean
+          row_count?: number | null
+          status?: string
+          supplier_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "parts_supplier_imports_business_id_fkey"
+            columns: ["business_id"]
+            isOneToOne: false
+            referencedRelation: "businesses"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "parts_supplier_imports_supplier_id_fkey"
+            columns: ["supplier_id"]
+            isOneToOne: false
+            referencedRelation: "parts_suppliers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      parts_supplier_part_details: {
+        Row: {
+          business_id: string
+          details: NonNullable<Json>
+          product_code: string
+          supplier_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          business_id: string
+          details: NonNullable<Json>
+          product_code: string
+          supplier_id: string
+          updated_at?: string
+        }
+        Update: {
+          business_id?: string
+          details?: NonNullable<Json>
+          product_code?: string
+          supplier_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "parts_supplier_part_details_business_id_fkey"
+            columns: ["business_id"]
+            isOneToOne: false
+            referencedRelation: "businesses"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "parts_supplier_part_details_supplier_id_fkey"
+            columns: ["supplier_id"]
+            isOneToOne: false
+            referencedRelation: "parts_suppliers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      parts_supplier_prices: {
+        Row: {
+          barcode: string | null
+          barcode_key: string | null
+          brand: string | null
+          business_id: string
+          category: string | null
+          code_key: string | null
+          created_at: string
+          delisted_at: string | null
+          id: string
+          image_url: string | null
+          name: string
+          price_breaks: Json | null
+          product_code: string
+          search_text: string | null
+          srp: number | null
+          stock: string | null
+          supplier_id: string
+          trade_price: number
+          updated_at: string
+          vat_exempt: boolean
+        }
+        ComputedFields: never
+        Insert: {
+          barcode?: string | null
+          barcode_key?: never
+          brand?: string | null
+          business_id: string
+          category?: string | null
+          code_key?: never
+          created_at?: string
+          delisted_at?: string | null
+          id?: string
+          image_url?: string | null
+          name: string
+          price_breaks?: Json | null
+          product_code: string
+          search_text?: never
+          srp?: number | null
+          stock?: string | null
+          supplier_id: string
+          trade_price: number
+          updated_at?: string
+          vat_exempt?: boolean
+        }
+        Update: {
+          barcode?: string | null
+          barcode_key?: never
+          brand?: string | null
+          business_id?: string
+          category?: string | null
+          code_key?: never
+          created_at?: string
+          delisted_at?: string | null
+          id?: string
+          image_url?: string | null
+          name?: string
+          price_breaks?: Json | null
+          product_code?: string
+          search_text?: never
+          srp?: number | null
+          stock?: string | null
+          supplier_id?: string
+          trade_price?: number
+          updated_at?: string
+          vat_exempt?: boolean
+        }
+        Relationships: [
+          {
+            foreignKeyName: "parts_supplier_prices_business_id_fkey"
+            columns: ["business_id"]
+            isOneToOne: false
+            referencedRelation: "businesses"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "parts_supplier_prices_supplier_id_fkey"
+            columns: ["supplier_id"]
+            isOneToOne: false
+            referencedRelation: "parts_suppliers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      parts_suppliers: {
+        Row: {
+          account_code: string | null
+          archived_at: string | null
+          business_id: string
+          column_map: Json | null
+          created_at: string
+          id: string
+          image_base_url: string | null
+          last_import_at: string | null
+          last_import_file: string | null
+          last_import_rows: number | null
+          name: string
+          price_column_map: Json | null
+          srp_includes_vat: boolean
+          trade_includes_vat: boolean
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          account_code?: string | null
+          archived_at?: string | null
+          business_id: string
+          column_map?: Json | null
+          created_at?: string
+          id?: string
+          image_base_url?: string | null
+          last_import_at?: string | null
+          last_import_file?: string | null
+          last_import_rows?: number | null
+          name: string
+          price_column_map?: Json | null
+          srp_includes_vat?: boolean
+          trade_includes_vat?: boolean
+          updated_at?: string
+        }
+        Update: {
+          account_code?: string | null
+          archived_at?: string | null
+          business_id?: string
+          column_map?: Json | null
+          created_at?: string
+          id?: string
+          image_base_url?: string | null
+          last_import_at?: string | null
+          last_import_file?: string | null
+          last_import_rows?: number | null
+          name?: string
+          price_column_map?: Json | null
+          srp_includes_vat?: boolean
+          trade_includes_vat?: boolean
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "parts_suppliers_business_id_fkey"
+            columns: ["business_id"]
+            isOneToOne: false
+            referencedRelation: "businesses"
             referencedColumns: ["id"]
           },
         ]
@@ -4424,6 +4813,55 @@ export type Database = {
         }
         Returns: undefined
       }
+      _parts_biz: { Args: Record<PropertyKey, never>; Returns: string }
+      _parts_can_manage_suppliers: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
+      _parts_can_stock: { Args: Record<PropertyKey, never>; Returns: boolean }
+      _parts_sees_money: { Args: Record<PropertyKey, never>; Returns: boolean }
+      _parts_supplier_customer_price: {
+        Args: {
+          p_exempt: boolean
+          p_srp: number
+          p_srp_inc: boolean
+          p_trade: number
+          p_trade_inc: boolean
+        }
+        Returns: number
+      }
+      _parts_supplier_import_check: {
+        Args: { p_import: string }
+        Returns: {
+          business_id: string
+          changed_count: number | null
+          column_map: Json | null
+          created_at: string
+          created_by: string | null
+          created_by_name: string | null
+          delisted_count: number | null
+          expected_rows: number
+          file_name: string | null
+          finished_at: string | null
+          id: string
+          new_count: number | null
+          price_only: boolean
+          row_count: number | null
+          status: string
+          supplier_id: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "parts_supplier_imports"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      _parts_supplier_import_counts: {
+        Args: { p_import: string; p_supplier: string }
+        Returns: Json
+      }
+      _parts_supplier_stock_out: { Args: { p_stock: string }; Returns: boolean }
       _strip_to_stock: {
         Args: {
           _bike: string
@@ -4793,6 +5231,81 @@ export type Database = {
         Returns: Json
       }
       next_invoice_number: { Args: { _business_id?: string }; Returns: string }
+      parts_barcode_lookup: { Args: { p_code: string }; Returns: Json }
+      parts_stock_adjust: {
+        Args: { p_part: string; p_quantity: number; p_reason?: string }
+        Returns: Json
+      }
+      parts_stock_receive: { Args: { p_lines: Json }; Returns: Json }
+      parts_supplier_filters: {
+        Args: { p_include_delisted?: boolean; p_supplier?: string }
+        Returns: Json
+      }
+      parts_supplier_import_cancel: {
+        Args: { p_import: string }
+        Returns: undefined
+      }
+      parts_supplier_import_finish: {
+        Args: { p_import: string }
+        Returns: Json
+      }
+      parts_supplier_import_preview: {
+        Args: { p_import: string }
+        Returns: Json
+      }
+      parts_supplier_import_rows: {
+        Args: { p_import: string; p_rows: Json }
+        Returns: number
+      }
+      parts_supplier_import_start: {
+        Args: {
+          p_column_map: Json
+          p_expected_rows: number
+          p_file_name: string
+          p_price_only?: boolean
+          p_supplier: string
+        }
+        Returns: string
+      }
+      parts_supplier_part_details_get: {
+        Args: { p_price_id: string }
+        Returns: Json
+      }
+      parts_supplier_search: {
+        Args: {
+          p_brand?: string
+          p_category?: string
+          p_include_delisted?: boolean
+          p_limit?: number
+          p_offset?: number
+          p_query: string
+          p_sort?: string
+          p_stock?: string
+          p_supplier?: string
+        }
+        Returns: {
+          barcode: string
+          brand: string
+          category: string
+          delisted_at: string
+          fuzzy: boolean
+          has_details: boolean
+          id: string
+          image_url: string
+          name: string
+          price_breaks: Json
+          product_code: string
+          srp: number
+          srp_includes_vat: boolean
+          stock: string
+          supplier_id: string
+          supplier_name: string
+          total_count: number
+          trade_includes_vat: boolean
+          trade_price: number
+          vat_exempt: boolean
+        }[]
+      }
       promote_bike_to_listed: {
         Args: { _bike_id: string; _channel: string }
         Returns: undefined
