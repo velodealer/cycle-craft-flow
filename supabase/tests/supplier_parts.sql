@@ -62,6 +62,13 @@ BEGIN
     IF r.quantity<>3 OR r.cost_price<>14.40 OR r.sale_price<>16.99 OR r.purchase_vat_treatment<>'standard_20' OR r.barcode<>'05021646001003' OR r.business_id<>tenant THEN
       RAISE EXCEPTION 'Received stock wrong: %',to_jsonb(r); END IF;
 
+    -- scanning an existing line costs the new delivery from the current list, not the old line; an explicit manager cost wins
+    UPDATE public.parts SET cost_price=1 WHERE id=lot;
+    IF (SELECT cost_price FROM public.parts WHERE id=(public.parts_stock_receive(jsonb_build_array(jsonb_build_object('part_id',lot,'qty',1)))->'part_ids'->>0)::uuid)<>14.40 THEN RAISE EXCEPTION 'Scan of an existing line used the old cost'; END IF;
+    IF (SELECT cost_price FROM public.parts WHERE id=(public.parts_stock_receive(jsonb_build_array(jsonb_build_object('part_id',lot,'qty',1,'unit_cost',9)))->'part_ids'->>0)::uuid)<>9 THEN RAISE EXCEPTION 'Explicit cost ignored'; END IF;
+    DELETE FROM public.parts WHERE supplier_price_id=price AND id<>lot;
+    UPDATE public.parts SET cost_price=14.40 WHERE id=lot;
+
     -- a scan now finds the stock line; a count replaces its number; history explains both
     res := public.parts_barcode_lookup('5021646001003');
     IF jsonb_array_length(res->'stock')<>1 OR (res->'stock'->0->>'id')::uuid<>lot THEN RAISE EXCEPTION 'Stock barcode lookup wrong'; END IF;
