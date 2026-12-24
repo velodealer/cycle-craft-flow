@@ -121,6 +121,7 @@ export const SPEC_SECTIONS: SectionDef[] = [
     ],
 
     fields: [
+      { key: 'wheelset', label: 'Wheelset' },
       { key: 'wheel_size', label: 'Wheel Size', placeholder: '700c, 29", 27.5"' },
       { key: 'rim_material', label: 'Rim Material' },
       { key: 'internal_width_mm', label: 'Internal Width (mm)', type: 'number' },
@@ -167,6 +168,7 @@ export const SPEC_SECTIONS: SectionDef[] = [
       { key: 'crank_length_mm', label: 'Crank Length (mm)', type: 'number' },
       { key: 'chainring', label: 'Chainring' },
       { key: 'cassette_range', label: 'Cassette Range', placeholder: '11-34T' },
+      { key: 'power_meter', label: 'Power Meter' },
     ],
   },
   {

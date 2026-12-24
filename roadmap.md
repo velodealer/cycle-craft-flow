@@ -1,5 +1,11 @@
 # Roadmap
 
+Submissions for the 2026 sell and part exchange forms
+- [x] Bike search database change applied; five functions deployed
+- [x] Answers read by ref: tick-all, Other text, grouped titles, stored question titles on import, AVIF/HEIC photos
+- [x] Sectioned View, card details and badges, bike prefill, Part ex preselect and 99 Spokes suggestion, email, automatic mapping display
+- [x] 18 Deno tests and six browser checks; review finding fixed
+
 Shopify CSV stock defaults
 - [x] Save default quantity (1) and Shopify location per dealership; verified Broximo has Birmingham and quantity 1
 - [x] Include stock in both product CSV layouts and add Inventory CSV to every export confirmation

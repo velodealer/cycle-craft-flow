@@ -88,3 +88,11 @@ Supplier parts lists and stock history (parts_suppliers, parts_supplier_prices, 
 ## Public website bike search
 
 - `public-bike-search` receives a website visitor's search text and IP address. The IP is never stored: only a keyed SHA-256 hash is kept in `public_bike_search_usage` as a rate-limit counter, deleted after 2 days. Search text and results are cached for 24 hours in `public_bike_search_cache` with no visitor link. Both tables are service-role only. Search text is sent to 99spokes (existing processor); no customer contact details are involved.
+
+## Form enquiries (Typeform submissions)
+
+- `typeform_submissions` holds enquirers' name, email, phone, postcode, bike details, ownership statement and photos. Purpose: assess and make an offer the person asked for; lawful basis: steps before a contract. No new columns were added in December 2026: the sectioned view, card badges and bike prefill read answers already stored in `raw_payload`.
+- Imports now also store the form's question titles (no personal data) inside `raw_payload`.
+- Customer photos are copied to the public `bike-photos` bucket under `typeform/<response id>/`; HEIC photos are stored as JPEG and the HEIC copy removed. Failed copies are retried for 48 hours.
+- The notification email to dealership staff now also carries size, condition, faults, ownership, postcode, preferred contact method and the bike wanted. It goes only to the dealership's own notification recipients via the existing email processor.
+- When staff create a bike, the customer's description is copied to the bike as unverified claims; the customer is still an `external_owners` row under existing export and erasure rules.

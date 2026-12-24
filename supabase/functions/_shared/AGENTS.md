@@ -27,3 +27,5 @@
 - Shopify standards use shopify-standards.ts in CSV and live sync, and bike-total-cost.ts supplies the same acquisition/preparation sum as the Bikes list; productSet uses a saved-handle/id identifier so a title edit cannot create a second product.
 
 - `public-bike-search` is the only unauthenticated route to the paid 99spokes API: all rules live in pure `public-bike-search.ts` (origin list, fixed public fields, 3 attempts, fail-closed limiter) with limits/cache in service-role-only `public_bike_search_*` tables; `spokes-lookup` stays staff-only and both share `spokes-api.ts`, so a change to one cannot loosen the other.
+
+- Submission answers are read once, by question ref, in pure `submission-answers.ts` (View sections, card badges, bike prefill, email rows, money refs, link allow-list), used by the app and the three Typeform importers, so display, bike creation and emails cannot disagree. Imports store a compact form definition via `withDefinition`, which never blocks a save; `typeform-poll` retries failed photo copies for 48 hours and HEIC is stored as JPEG.

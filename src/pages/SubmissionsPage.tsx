@@ -10,7 +10,8 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { Loader2, Inbox, Bike, Ban, Eye, Pencil, ArrowLeftRight, CheckCircle2 } from 'lucide-react';
+import { Loader2, Bike, Ban, Eye, Pencil, ArrowLeftRight, CheckCircle2, AlertTriangle, ImageOff } from 'lucide-react';
+import { cardSummary, formAnswers, isSectionedForm, submissionSections, websiteBikeHandle, type AnswerRow } from '../../supabase/functions/_shared/submission-answers';
 import SpokesLookup from '@/components/management/SpokesLookup';
 import { describeLinkResult, saveCatalogBike, upsertComponentsForBike } from '@/lib/spokes';
 import { submissionBikeFields, submissionSpokesQuery, type SubmissionSpokesSelection } from '@/lib/partExchangeSpokes';
@@ -87,6 +88,42 @@ function formatPrice(price: number | null) {
   return price != null ? `£${price.toLocaleString('en-GB')}` : '—';
 }
 
+/** A customer's photo, or a plain notice when the browser cannot load it. */
+function SubmissionPhoto({ url, index }: { url: string; index: number }) {
+  const [failed, setFailed] = useState(false);
+  if (failed) {
+    return (
+      <div className="flex h-24 w-24 flex-col items-center justify-center gap-1 rounded-md border bg-muted p-1 text-center text-[11px] leading-tight text-muted-foreground">
+        <ImageOff className="h-4 w-4" aria-hidden="true" />
+        Photo could not be loaded
+      </div>
+    );
+  }
+  return <img src={url} alt={`Submission photo ${index + 1}`} className="h-24 w-24 rounded-md border object-cover" loading="lazy" onError={() => setFailed(true)} />;
+}
+
+function AnswerList({ rows }: { rows: AnswerRow[] }) {
+  return (
+    <dl className="grid grid-cols-1 gap-x-4 gap-y-2 text-sm sm:grid-cols-2">
+      {rows.map((row, i) => (
+        <div key={`${row.ref}-${i}`}>
+          <dt className="text-xs text-muted-foreground">{row.title}</dt>
+          <dd className="whitespace-pre-wrap break-words">
+            {row.href ? (
+              <a href={row.href} target="_blank" rel="noopener noreferrer" className="text-primary underline underline-offset-2">{row.value}</a>
+            ) : row.value}
+          </dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+const catalogIdOf = (sub: TypeformSubmission | null) => {
+  const id = sub?.raw_payload?.form_response?.hidden?.catalog_id;
+  return typeof id === 'string' && /^[\w.-]{1,120}$/.test(id) ? id : undefined;
+};
+
 export default function SubmissionsPage() {
   const { roles } = useAuth();
   const financialsHidden = hidesFinancials(roles);
@@ -113,11 +150,17 @@ export default function SubmissionsPage() {
     setPxTarget(sub);
     setPxBikeId('');
     setPxSpokes(null);
-    setShowPxSpokes(false);
     setPxValue(sub.asking_price ? String(sub.asking_price) : '');
+    // The customer's own 99 Spokes pick opens as the suggestion; staff still confirm it.
+    setShowPxSpokes(Boolean(catalogIdOf(sub)));
     setPxStockLoading(true);
     try {
-      setPxStock(await listStockBikesForPartEx());
+      const stock = await listStockBikesForPartEx();
+      setPxStock(stock);
+      // Preselect the bike the customer was looking at on the website; staff can change it.
+      const handle = websiteBikeHandle(sub.raw_payload?.form_response?.hidden?.bike_url);
+      const wanted = handle ? stock.find((b) => b.shopify_handle?.toLowerCase() === handle) : undefined;
+      if (wanted) setPxBikeId(wanted.id);
     } catch (e) {
       toast.error(`Could not load stock bikes: ${(e as Error).message}`);
     } finally {
@@ -272,31 +315,10 @@ export default function SubmissionsPage() {
 
   const closeDetail = () => setDetail(null);
 
-  const rawAnswers = (sub: TypeformSubmission | null) => {
-    if (!sub) return [];
-    const form = sub.raw_payload?.form_response;
-    const definition = form?.definition;
-    const answers = form?.answers ?? [];
-    const titleById = new Map<string, string>();
-    for (const field of definition?.fields ?? []) {
-      titleById.set(field.id, field.title);
-      titleById.set(field.ref, field.title);
-    }
-    return answers.map((a: any) => ({
-      title: titleById.get(a.field?.ref) || titleById.get(a.field?.id) || 'Question',
-      value:
-        a.text ??
-        a.email ??
-        a.phone_number ??
-        a.choice?.label ??
-        a.choice?.other ??
-        (typeof a.number === 'number' ? String(a.number) : undefined) ??
-        (a.boolean !== undefined ? (a.boolean ? 'Yes' : 'No') : undefined) ??
-        a.date ??
-        a.file_url ??
-        '',
-    }));
-  };
+  const detailResponse = detail?.raw_payload?.form_response;
+  const detailCard = detail ? cardSummary(detailResponse, detail.photo_urls?.length ?? 0) : null;
+  const detailSections = detail ? submissionSections(detailResponse, financialsHidden) : [];
+  const detailAnswers = detail ? formAnswers(detailResponse, financialsHidden) : [];
 
   return (
     <div className="space-y-6">
@@ -343,7 +365,11 @@ export default function SubmissionsPage() {
         </Panel>
       ) : (
         <div className="grid grid-cols-1 gap-4 xl:grid-cols-2" data-tour="submissions-list">
-          {submissions.map((sub, subIndex) => (
+          {submissions.map((sub, subIndex) => {
+            const card = cardSummary(sub.raw_payload?.form_response, sub.photo_urls?.length ?? 0);
+            // An item's value and a part exchange figure are money answers; a bike's asking price is not.
+            const askingShown = !(financialsHidden && (card.item || card.priceIsMoneyAnswer));
+            return (
             <Card key={sub.id}>
               <CardContent className="p-4">
                 <div className="flex gap-4">
@@ -351,7 +377,7 @@ export default function SubmissionsPage() {
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="font-medium">
-                        {[sub.bike_make, sub.bike_model].filter(Boolean).join(' ') || 'Unknown bike'}
+                        {card.item ? card.item.title : [sub.bike_make, sub.bike_model].filter(Boolean).join(' ') || 'Unknown bike'}
                       </span>
                       {sub.bike_year && <Badge variant="outline">{sub.bike_year}</Badge>}
                       {sub.submission_type && (
@@ -367,10 +393,25 @@ export default function SubmissionsPage() {
                       {sub.customer_phone ? ` · ${sub.customer_phone}` : ''}
                     </p>
                     <p className="text-sm">
-                      Asking <span className="font-medium">{formatPrice(sub.asking_price)}</span>
-                      {sub.frame_number ? ` · Frame ${sub.frame_number}` : ''}
-                      {sub.postcode ? ` · ${sub.postcode}` : ''}
+                      {askingShown && <>Asking <span className="font-medium">{formatPrice(card.item ? card.item.value : sub.asking_price)}</span></>}
+                      {sub.frame_number ? `${askingShown ? ' · ' : ''}Frame ${sub.frame_number}` : ''}
+                      {sub.postcode ? `${askingShown || sub.frame_number ? ' · ' : ''}${sub.postcode}` : ''}
                     </p>
+                    {!card.item && (card.size || card.condition) && (
+                      <p className="text-sm">
+                        {[card.size && `Size ${card.size}`, card.condition && `Condition: ${card.condition}`].filter(Boolean).join(' · ')}
+                      </p>
+                    )}
+                    {card.wants && <p className="text-sm">Wants: <span className="font-medium">{card.wants}</span></p>}
+                    {card.badges.length > 0 && (
+                      <div className="mt-1 flex flex-wrap gap-1.5">
+                        {card.badges.map((badge) => (
+                          <Badge key={badge} variant="outline" className="border-amber-500 bg-amber-50 text-amber-900">
+                            <AlertTriangle className="mr-1 h-3 w-3" aria-hidden="true" />{badge}
+                          </Badge>
+                        ))}
+                      </div>
+                    )}
                     <p className="text-xs text-muted-foreground">
                       {new Date(sub.submitted_at).toLocaleString('en-GB')}
                       {sub.bike_id ? ` · Bike created` : ''}
@@ -390,7 +431,7 @@ export default function SubmissionsPage() {
                           Mark reviewed
                         </Button>
                       )}
-                      {sub.status !== 'converted' && sub.status !== 'rejected' && (
+                      {!card.item && sub.status !== 'converted' && sub.status !== 'rejected' && (
                         <Button
                           size="sm"
                           variant={sub.status === 'new' ? 'outline' : 'default'}
@@ -403,7 +444,7 @@ export default function SubmissionsPage() {
                           Create bike
                         </Button>
                       )}
-                      {!financialsHidden && sub.status !== 'converted' && sub.status !== 'rejected' && (
+                      {!financialsHidden && !card.item && sub.status !== 'converted' && sub.status !== 'rejected' && (
                         <Button
                           size="sm"
                           variant="outline"
@@ -446,7 +487,8 @@ export default function SubmissionsPage() {
                 </div>
               </CardContent>
             </Card>
-          ))}
+            );
+          })}
         </div>
       )}
 
@@ -456,7 +498,7 @@ export default function SubmissionsPage() {
             <>
               <DialogHeader>
                 <DialogTitle>
-                  {[detail.bike_make, detail.bike_model].filter(Boolean).join(' ') || 'Submission'}
+                  {detailCard?.item?.title || [detail.bike_make, detail.bike_model].filter(Boolean).join(' ') || 'Submission'}
                 </DialogTitle>
                 <DialogDescription>
                   {detail.customer_name || 'Unknown customer'} ·{' '}
@@ -467,12 +509,31 @@ export default function SubmissionsPage() {
               <div className="space-y-4">
                 {detail.photo_urls?.length > 0 && (
                   <div className="flex flex-wrap gap-2">
-                    {detail.photo_urls.map((url, i) => (
-                      <img key={i} src={url} alt={`Submission photo ${i + 1}`} className="h-24 w-24 rounded-md border object-cover" loading="lazy" />
-                    ))}
+                    {detail.photo_urls.map((url, i) => <SubmissionPhoto key={url + i} url={url} index={i} />)}
                   </div>
                 )}
 
+                {isSectionedForm(detail.form_id) ? (
+                  <>
+                    <p className="text-sm text-muted-foreground">
+                      {detail.submission_type === 'part_exchange' ? 'Part exchange enquiry' : 'Bike to buy'}
+                      {!financialsHidden && detail.notes ? ` · ${detail.notes}` : ''}
+                    </p>
+                    {detailSections.map((section) => (
+                      <section key={section.title} className="rounded-md border p-3">
+                        <h3 className="mb-2 text-sm font-medium">{section.title}</h3>
+                        <AnswerList rows={section.rows} />
+                      </section>
+                    ))}
+                    {detailAnswers.length > 0 && (
+                      <details className="rounded-md border p-3">
+                        <summary className="cursor-pointer text-sm font-medium">All form answers</summary>
+                        <div className="mt-3"><AnswerList rows={detailAnswers} /></div>
+                      </details>
+                    )}
+                  </>
+                ) : (
+                  <>
                 <dl className="grid grid-cols-1 gap-2 text-sm sm:grid-cols-2">
                   {[
                     ['Type', detail.submission_type === 'part_exchange' ? 'Part exchange' : detail.submission_type === 'sale' ? 'Sale' : '—'],
@@ -493,18 +554,20 @@ export default function SubmissionsPage() {
                   ))}
                 </dl>
 
-                {rawAnswers(detail).length > 0 && (
+                {detailAnswers.length > 0 && (
                   <div className="rounded-md border p-3">
                     <p className="mb-2 text-sm font-medium">All form answers</p>
                     <dl className="space-y-1.5 text-sm">
-                      {rawAnswers(detail).filter((a: { title: string }) => !financialsHidden || !/(offer|allowance|cost|value|price)/i.test(a.title) || /asking price/i.test(a.title)).map((a: { title: string; value: string }, i: number) => (
+                      {detailAnswers.map((a, i) => (
                         <div key={i}>
                           <dt className="text-xs text-muted-foreground">{a.title}</dt>
-                          <dd className="break-words">{a.value || '—'}</dd>
+                          <dd className="whitespace-pre-wrap break-words">{a.value}</dd>
                         </div>
                       ))}
                     </dl>
                   </div>
+                )}
+                  </>
                 )}
               </div>
             </>
@@ -562,6 +625,7 @@ export default function SubmissionsPage() {
               <div>
                 <p className="text-sm font-medium">Full specification from 99 Spokes (optional)</p>
                 <p className="text-xs text-muted-foreground">Choosing a match replaces the submitted bike details. The original form response stays unchanged.</p>
+                {catalogIdOf(pxTarget) && !pxSpokes && <p className="mt-1 text-xs text-muted-foreground">The customer picked the bike below on the form. Check it is right before using it.</p>}
               </div>
               {pxSpokes ? (
                 <div className="flex items-start justify-between gap-3 rounded-md bg-muted/50 p-3">
@@ -576,6 +640,8 @@ export default function SubmissionsPage() {
                 </div>
               ) : showPxSpokes && pxTarget ? (
                 <SpokesLookup
+                  key={pxTarget.id}
+                  initialBikeId={catalogIdOf(pxTarget)}
                   initialQuery={submissionSpokesQuery(pxTarget)}
                   confirmLabel="Use this full specification"
                   onSelect={(payload) => {

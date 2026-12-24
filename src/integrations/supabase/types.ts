@@ -3532,6 +3532,44 @@ export type Database = {
           },
         ]
       }
+      public_bike_search_cache: {
+        Row: {
+          created_at: string
+          query: string
+          result: NonNullable<Json>
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          query: string
+          result: NonNullable<Json>
+        }
+        Update: {
+          created_at?: string
+          query?: string
+          result?: NonNullable<Json>
+        }
+        Relationships: []
+      }
+      public_bike_search_usage: {
+        Row: {
+          bucket: string
+          count: number
+          key: string
+        }
+        ComputedFields: never
+        Insert: {
+          bucket: string
+          count?: number
+          key: string
+        }
+        Update: {
+          bucket?: string
+          count?: number
+          key?: string
+        }
+        Relationships: []
+      }
       quote_versions: {
         Row: {
           business_id: string
@@ -5316,6 +5354,11 @@ export type Database = {
       promote_bike_to_listed: {
         Args: { _bike_id: string; _channel: string }
         Returns: undefined
+      }
+      public_bike_search_allow: { Args: { _visitor: string }; Returns: boolean }
+      public_bike_search_reserve_upstream: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
       }
       record_bike_sale: { Args: { p: Json }; Returns: Json }
       record_investor_payout: {

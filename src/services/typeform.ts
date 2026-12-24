@@ -220,6 +220,7 @@ export interface StockBikeOption {
   reference: string | null;
   asking_price: number | null;
   status: string;
+  shopify_handle: string | null;
 }
 
 const NOT_IN_STOCK = ['sold', 'collected', 'delivered', 'split_for_parts', 'pending_intake', 'awaiting_collection', 'collection_in_progress', 'in_transit'];
@@ -228,7 +229,7 @@ const NOT_IN_STOCK = ['sold', 'collected', 'delivered', 'split_for_parts', 'pend
 export async function listStockBikesForPartEx(): Promise<StockBikeOption[]> {
   const { data, error } = await supabase
     .from('bikes')
-    .select('id, make, model, reference, asking_price, status')
+    .select('id, make, model, reference, asking_price, status, shopify_handle')
     .not('status', 'in', `(${NOT_IN_STOCK.join(',')})`)
     .order('make')
     .limit(1000);

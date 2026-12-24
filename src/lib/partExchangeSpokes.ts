@@ -1,3 +1,5 @@
+import { mergeBikeDetails, submissionBikeExtras } from '../../supabase/functions/_shared/submission-answers.ts';
+
 export interface PartExchangeAutofill {
   make: string;
   model: string;
@@ -49,6 +51,7 @@ interface SubmissionBikeDetails {
   bike_make: string | null;
   bike_model: string | null;
   bike_year: number | null;
+  raw_payload?: any;
 }
 
 /** A useful initial search without repeating forms that put the whole bike name in both fields. */
@@ -61,24 +64,24 @@ export function submissionSpokesQuery(submission: SubmissionBikeDetails): string
   return [query, year && !query.includes(year) ? year : ''].filter(Boolean).join(' ');
 }
 
-/** Selected catalogue details replace the submitted model details; the original submission is never changed. */
+/** The customer's answers fill the bike; a 99 Spokes match chosen by staff wins wherever it has a value. The original submission is never changed. */
 export function submissionBikeFields(submission: SubmissionBikeDetails, selection?: SubmissionSpokesSelection | null): Record<string, any> {
-  if (!selection) {
-    return {
-      make: submission.bike_make,
-      model: submission.bike_model,
-      year: submission.bike_year,
-    };
-  }
+  const customer = {
+    ...submissionBikeExtras(submission.raw_payload?.form_response),
+    make: submission.bike_make,
+    model: submission.bike_model,
+    year: submission.bike_year,
+  };
+  if (!selection) return customer;
   const visible = partExchangeAutofill(selection.mapped.bikeFields, selection.size);
   const selectedYear = Number(visible.year);
-  return {
+  return mergeBikeDetails(customer, {
     ...partExchangeCatalogFields(selection.raw, selection.mapped, selection.size),
-    make: visible.make || submission.bike_make,
-    model: visible.model || submission.bike_model,
-    year: Number.isFinite(selectedYear) && selectedYear > 0 ? selectedYear : submission.bike_year,
+    make: visible.make,
+    model: visible.model,
+    year: Number.isFinite(selectedYear) && selectedYear > 0 ? selectedYear : null,
     size: visible.size || null,
     colour: visible.colour || null,
     bike_type: visible.bike_type || null,
-  };
+  });
 }

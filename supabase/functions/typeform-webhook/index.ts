@@ -1,6 +1,7 @@
 // Receives form responses from Typeform. Signature-verified, no JWT.
 import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
-import { serviceClient, getTypeformAuth } from '../_shared/typeform.ts';
+import { serviceClient, getTypeformAuth, typeformFetch } from '../_shared/typeform.ts';
+import { withDefinition } from '../_shared/submission-answers.ts';
 import { extractFromFormResponse } from '../_shared/typeform-extract.ts';
 import { rehostTypeformFiles } from '../_shared/typeform-files.ts';
 import { sendNotification, loadEmailSettings, appUrl } from '../_shared/email.ts';
@@ -65,7 +66,7 @@ Deno.serve(async (req) => {
 
   try {
     const payload = JSON.parse(rawBody);
-    const formResponse = payload?.form_response;
+    let formResponse = payload?.form_response;
     const formId: string | undefined = formResponse?.form_id;
     const responseId: string | undefined = formResponse?.response_id;
     const eventType: string | undefined = payload?.event_type;
@@ -100,6 +101,10 @@ Deno.serve(async (req) => {
     } else if (!(formRow as any).enabled) {
       console.warn(`typeform-webhook: form ${formId} is switched off locally — saving anyway`);
     }
+
+    // Typeform normally sends the questions with the answers; fetch them only when it has not.
+    formResponse = await withDefinition(formResponse, async () =>
+      typeformFetch((await getTypeformAuth(supabase)).accessToken, `/forms/${formId}`));
 
     const fieldMap = ((formRow as any)?.field_map ?? {}) as Record<string, string>;
     const extracted = extractFromFormResponse(formResponse, fieldMap);
@@ -137,7 +142,7 @@ Deno.serve(async (req) => {
       form_id: formId,
       response_id: responseId,
       submitted_at: submittedAt,
-      raw_payload: payload,
+      raw_payload: { ...payload, form_response: formResponse },
       ...extracted,
       status: 'new',
       business_id: businessId,
@@ -148,7 +153,7 @@ Deno.serve(async (req) => {
 
     try {
       const settings = await loadEmailSettings(supabase, businessId);
-      const { subject, html } = submissionEmail(extracted, appUrl(settings));
+      const { subject, html } = submissionEmail(extracted, appUrl(settings), formResponse);
       await sendNotification(supabase, 'submission_received', subject, html, businessId);
     } catch (err) {
       console.error('typeform-webhook: notification email failed', err);

@@ -20,6 +20,7 @@ import {
 } from '../_shared/typeform.ts';
 import { extractFromFormResponse, flattenFormFields } from '../_shared/typeform-extract.ts';
 import { rehostTypeformFiles } from '../_shared/typeform-files.ts';
+import { withDefinition } from '../_shared/submission-answers.ts';
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
@@ -381,6 +382,8 @@ Deno.serve(async (req) => {
 
       let imported = 0;
       let skipped = 0;
+      let definition: Promise<any> | null = null;
+      const loadDefinition = () => (definition ??= typeformFetch(accessToken, `/forms/${formId}`));
       for (const item of items) {
         const responseId = item?.response_id || item?.token;
         if (!responseId) continue;
@@ -392,7 +395,7 @@ Deno.serve(async (req) => {
           .maybeSingle();
         if (existing) { skipped++; continue; }
 
-        const formResponse = { ...item, form_id: formId };
+        const formResponse = await withDefinition({ ...item, form_id: formId }, loadDefinition);
         const extracted = extractFromFormResponse(formResponse, fieldMap);
         try {
           extracted.photo_urls = await rehostTypeformFiles(
@@ -418,7 +421,7 @@ Deno.serve(async (req) => {
         try {
           const notificationBusinessId = (stored as any)?.business_id ?? callerBusinessId;
           const settings = await loadEmailSettings(supabase, notificationBusinessId);
-          const mail = submissionEmail(extracted, appUrl(settings));
+          const mail = submissionEmail(extracted, appUrl(settings), formResponse);
           await sendNotification(supabase, 'submission_received', mail.subject, mail.html, notificationBusinessId);
         } catch (err) {
           console.error('fetch_responses: notification email failed', err);

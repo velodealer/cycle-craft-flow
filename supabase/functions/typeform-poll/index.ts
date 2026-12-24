@@ -8,6 +8,7 @@ import { submissionEmail } from '../_shared/email-templates.ts';
 import { serviceClient, getTypeformAuth, typeformFetch } from '../_shared/typeform.ts';
 import { extractFromFormResponse } from '../_shared/typeform-extract.ts';
 import { rehostTypeformFiles } from '../_shared/typeform-files.ts';
+import { withDefinition } from '../_shared/submission-answers.ts';
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
@@ -41,6 +42,9 @@ Deno.serve(async (req) => {
     const businessId = (form as any).business_id as string;
     const fieldMap = ((form as any).field_map ?? {}) as Record<string, string>;
     let imported = 0;
+    // Fetched at most once per form per run, and only when there is something new to file.
+    let definition: Promise<any> | null = null;
+    const loadDefinition = () => (definition ??= typeformFetch(accessToken, `/forms/${formId}`));
     try {
       const data = await typeformFetch(
         accessToken,
@@ -56,7 +60,7 @@ Deno.serve(async (req) => {
           .maybeSingle();
         if (existing) continue;
 
-        const formResponse = { ...item, form_id: formId };
+        const formResponse = await withDefinition({ ...item, form_id: formId }, loadDefinition);
         const extracted = extractFromFormResponse(formResponse, fieldMap);
         try {
           extracted.photo_urls = await rehostTypeformFiles(supabase, accessToken, responseId, extracted.photo_urls);
@@ -80,7 +84,7 @@ Deno.serve(async (req) => {
         imported++;
         try {
           const settings = await loadEmailSettings(supabase, businessId);
-          const mail = submissionEmail(extracted, appUrl(settings));
+          const mail = submissionEmail(extracted, appUrl(settings), formResponse);
           await sendNotification(supabase, 'submission_received', mail.subject, mail.html, businessId);
         } catch (err) {
           console.error('typeform-poll: notification email failed', err);
@@ -94,5 +98,25 @@ Deno.serve(async (req) => {
     }
   }
 
-  return json({ ok: true, forms: results });
+  // Photos whose copy failed keep a private Typeform link that no browser can open, so
+  // retry them for two days. shortcut: retries every run in that window even when the file
+  // can never be copied; add a failure counter if that becomes noisy.
+  let photosRepaired = 0;
+  const { data: broken } = await supabase
+    .from('typeform_submissions')
+    .select('id, response_id, photo_urls')
+    .gte('submitted_at', new Date(Date.now() - 48 * 3600 * 1000).toISOString())
+    .limit(200);
+  for (const row of (broken ?? []) as any[]) {
+    const urls = (row.photo_urls ?? []) as string[];
+    if (!urls.some((u) => u?.includes('api.typeform.com'))) continue;
+    const rehosted = await rehostTypeformFiles(supabase, accessToken, row.response_id, urls);
+    if (rehosted.join('|') === urls.join('|')) continue;
+    const { error: fixError } = await supabase.from('typeform_submissions').update({ photo_urls: rehosted }).eq('id', row.id);
+    if (fixError) console.error('typeform-poll: photo repair save failed', fixError.message);
+    else photosRepaired++;
+  }
+  if (photosRepaired) console.log(`typeform-poll: repaired photos on ${photosRepaired} submission(s)`);
+
+  return json({ ok: true, forms: results, photos_repaired: photosRepaired });
 });

@@ -29,6 +29,8 @@ interface SpokesLookupProps {
   onSelect: (payload: { raw: any; mapped: MappedBike; size: string | null }) => void;
   confirmLabel?: string;
   initialQuery?: string;
+  /** Opens this exact 99 Spokes bike as the suggestion; staff still confirm it. */
+  initialBikeId?: string;
 }
 
 const PART_GROUPS: Array<{ label: string; slots: string[] }> = [
@@ -50,7 +52,7 @@ const partDetails = (part: MappedComponent) => {
   return [part.description, ...attributes].filter(Boolean);
 };
 
-export default function SpokesLookup({ onSelect, confirmLabel = 'Use this bike', initialQuery = '' }: SpokesLookupProps) {
+export default function SpokesLookup({ onSelect, confirmLabel = 'Use this bike', initialQuery = '', initialBikeId }: SpokesLookupProps) {
   const [query, setQuery] = useState(initialQuery);
   const [searching, setSearching] = useState(false);
   const [paging, setPaging] = useState(false);
@@ -86,9 +88,19 @@ export default function SpokesLookup({ onSelect, confirmLabel = 'Use this bike',
   }, [results]);
 
   useEffect(() => {
-    if (initialQuery && initialQuery.trim().length >= 2) {
-      void runSearch(initialQuery);
-    }
+    const search = () => {
+      if (initialQuery && initialQuery.trim().length >= 2) void runSearch(initialQuery);
+    };
+    if (!initialBikeId) return search();
+    setLoadingDetail(true);
+    getSpokesBike(initialBikeId)
+      .then((record) => {
+        if (!record?.id) throw new Error('not found');
+        setSelected({ id: record.id, maker: record.maker ?? '', model: record.model ?? '', year: record.year ?? null, category: record.category, subcategory: record.subcategory });
+        setRaw(record);
+      })
+      .catch(search) // the customer's pick is only a suggestion: fall back to a normal search
+      .finally(() => setLoadingDetail(false));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

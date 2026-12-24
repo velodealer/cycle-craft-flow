@@ -1,3 +1,4 @@
+import { automaticSource } from '../../../supabase/functions/_shared/typeform-extract';
 import { useCallback, useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -393,7 +394,9 @@ export default function TypeformIntegration() {
                       ) : (
                         <div className="space-y-3">
                           <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-                            {TYPEFORM_FIELD_KEYS.map((target) => (
+                            {TYPEFORM_FIELD_KEYS.map((target) => {
+                              const automatic = map[target.key] ? null : automaticSource(target.key, form.id, formFields);
+                              return (
                               <div key={target.key} className="space-y-1.5">
                                 <p className="text-sm font-medium">{target.label}</p>
                                 <Select
@@ -406,7 +409,7 @@ export default function TypeformIntegration() {
                                   }
                                 >
                                   <SelectTrigger>
-                                    <SelectValue placeholder="Choose a question" />
+                                    <SelectValue placeholder={automatic ? `Automatic: ${automatic}` : 'Choose a question'} />
                                   </SelectTrigger>
                                   <SelectContent className="max-h-[280px] overflow-y-auto">
                                     {formFields.map((field) => (
@@ -416,9 +419,12 @@ export default function TypeformIntegration() {
                                     ))}
                                   </SelectContent>
                                 </Select>
-                                <p className="text-xs text-muted-foreground">{target.hint}</p>
+                                <p className="text-xs text-muted-foreground">
+                                  {automatic ? `Filled in automatically (${automatic}). Choose a question only to use a different one.` : target.hint}
+                                </p>
                               </div>
-                            ))}
+                              );
+                            })}
                           </div>
                           <p className="text-xs text-muted-foreground">
                             Photos uploaded in the form are picked up automatically — no mapping needed.

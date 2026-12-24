@@ -1,4 +1,5 @@
 // Plain HTML builders for VeloDealer notification emails.
+import { submissionEmailDetails } from './submission-answers.ts';
 
 export function escapeHtml(value: unknown): string {
   return String(value ?? '')
@@ -61,19 +62,22 @@ function rows(pairs: Array<[string, unknown]>): string {
   return `<table style="border-collapse:collapse;width:100%">${cells}</table>`;
 }
 
-export function submissionEmail(sub: any, appUrl: string) {
-  const title = 'New bike submission received';
+/** `formResponse` adds the answers the two newer forms collect; every value is escaped by rows(). */
+export function submissionEmail(sub: any, appUrl: string, formResponse?: any) {
+  const details = submissionEmailDetails(formResponse);
+  const partExchange = sub.submission_type === 'part_exchange' || details.partExchange;
+  const title = partExchange ? 'New part exchange enquiry' : 'New bike to buy';
   const body = rows([
     ['Customer', sub.customer_name],
     ['Email', sub.customer_email],
     ['Phone', sub.customer_phone],
     ['Bike', [sub.bike_make, sub.bike_model, sub.bike_year].filter(Boolean).join(' ')],
-    ['Condition', sub.bike_condition],
-    ['Asking price', sub.asking_price ? money(sub.asking_price) : null],
+    ...details.rows,
+    [partExchange ? 'Wants for part exchange' : 'Asking price', sub.asking_price ? money(sub.asking_price) : null],
     ['Photos', Array.isArray(sub.photo_urls) && sub.photo_urls.length ? `${sub.photo_urls.length} attached` : 'None'],
   ]);
   return {
-    subject: `New bike submission${sub.customer_name ? ` from ${sub.customer_name}` : ''}`,
+    subject: `${title}${sub.customer_name ? ` from ${sub.customer_name}` : ''}`,
     html: layout(title, body, 'View submissions', `${appUrl}/submissions`),
   };
 }

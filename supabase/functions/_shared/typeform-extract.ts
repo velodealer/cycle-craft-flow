@@ -32,6 +32,19 @@ export function answerText(a: Answer | undefined): string {
   return '';
 }
 
+/** What a field uses when nobody has chosen a question by hand, for the Map fields panel. Null when nothing is found. */
+export function automaticSource(key: string, formId: string, fields: { ref: string; title: string }[]): string | null {
+  if (key === 'submission_type') {
+    const type = FORM_DEFAULT_TYPE[formId];
+    return type ? `always ${type === 'part_exchange' ? 'Part exchange' : 'Sale'} for this form` : null;
+  }
+  for (const ref of DEFAULT_REFS[key] ?? []) {
+    const field = fields.find((f) => f.ref === ref);
+    if (field) return field.title;
+  }
+  return null;
+}
+
 export interface Extracted {
   submission_type: string | null;
   customer_name: string | null;
@@ -47,7 +60,7 @@ export interface Extracted {
 }
 
 /** Question refs used when a key has no saved mapping (Broximo's sell and part-exchange forms). */
-const DEFAULT_REFS: Record<string, string[]> = {
+export const DEFAULT_REFS: Record<string, string[]> = {
   customer_name: ['full_name'],
   customer_email: ['email_address'],
   customer_phone: ['mobile'],
@@ -60,7 +73,7 @@ const DEFAULT_REFS: Record<string, string[]> = {
 };
 
 /** These forms have no type question; used only when the hidden field is missing too. */
-const FORM_DEFAULT_TYPE: Record<string, string> = { AYbAM1Qp: 'sale', KRTRjXU3: 'part_exchange' };
+export const FORM_DEFAULT_TYPE: Record<string, string> = { AYbAM1Qp: 'sale', KRTRjXU3: 'part_exchange' };
 
 /** Lists a form's fields including those nested in multi-question pages (inline_group / group). */
 export function flattenFormFields(fields: any[]): { ref: string; title: string; type: string }[] {

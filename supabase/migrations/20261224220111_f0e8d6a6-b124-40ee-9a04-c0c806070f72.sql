@@ -1,6 +1,4 @@
 -- Public bike search: 24-hour result cache and rate limits.
--- NOT applied from the draft. Run this as a migration from the main project after accepting.
-
 CREATE TABLE public.public_bike_search_cache (
   query text PRIMARY KEY,
   result jsonb NOT NULL,
