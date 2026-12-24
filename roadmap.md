@@ -1,9 +1,9 @@
 # Roadmap
 
 Listing after cleaning
-- [ ] Show fully photographed post-cleaning bikes in Listings, including Inspection, Approval, Repair and Photos
-- [ ] Remove workshop-job listing blocks while preserving handover protection
-- [ ] Update guided-photo, inspection and marketplace promotion paths; add tests and isolated browser checks
+- [x] Show fully photographed post-cleaning bikes in Listings, including Inspection, Approval, Repair and Photos
+- [x] Remove workshop-job listing blocks while preserving handover protection
+- [x] Update guided-photo, inspection and marketplace promotion paths; 20 Deno tests, rollback-only database checks and seven isolated browser checks passed
 
 
 Guided-photo listing readiness
