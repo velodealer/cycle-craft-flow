@@ -49,3 +49,10 @@ Shopify standards and export fixes
 - [x] Live Shopify cost, standards and preservation of store-added tags
 - [x] 31 targeted Deno tests, rollback-only permissions tests, both-layout browser downloads and owner settings checks; independent review clean
 - [x] Shopify sync/webhook and eBay sync functions deployed; no real Shopify product imported or synced
+
+Supplier parts lists and stock room
+- [x] Database: suppliers, prices, details, uploads, stock history; barcode, picture, supplier link and low-stock level on parts; split-on-use trigger
+- [x] Components → Supplier parts: add supplier, upload, column mapping, preview, search, add to stock / components
+- [x] Parts page: Scan stock, Add from supplier list, stock count, low-stock badge and filter, stock history
+- [x] 14 Deno tests, rollback-only database check, six isolated browser checks (desktop and phone)
+- [ ] Dealer uploads each supplier's real price file (data cannot be copied from courier-scheduler-ninja)

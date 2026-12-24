@@ -1,0 +1,5 @@
+# Supplier parts and stock room
+
+- Supplier prices, part details and staged upload rows have no direct table access: every read and write goes through the `parts_supplier_*`, `parts_barcode_lookup` and `parts_stock_*` SECURITY DEFINER functions, which check dealership and role once and strip money for mechanic-only callers (`_parts_sees_money`, mirroring `hidesFinancials`) — a per-row policy is too slow on tens of thousands of parts and would expose trade prices to mechanics.
+- Each receipt is a new `parts` row (its own cost and purchase posting), never a top-up; the `parts_split_on_consume` trigger leaves the remaining units as their own row when one is fitted or sold, so existing fit/sale/listing/accounting functions keep treating a row as one unit on every path.
+- Price and stock rules are pure in `src/lib/supplierPricing.ts` and `src/lib/partsStock.ts` (Deno tests in `supabase/functions/_shared`); `_parts_supplier_customer_price` and `barcode_key` in the database mirror them and must change together.
