@@ -42,7 +42,7 @@ BEGIN
    BEGIN PERFORM public.cancel_invoice_state(inv,actor,false); EXCEPTION WHEN raise_exception THEN blocked:=true; END;
    IF NOT blocked THEN RAISE EXCEPTION 'Sold incoming part accepted'; END IF;
    UPDATE public.parts SET stock_status='in_stock' WHERE id=p;
-   INSERT INTO public.bike_collections(bike_id,business_id,direction,order_id,status) VALUES(bike,biz,'outbound','cancel-test-order','booked');
+   INSERT INTO public.bike_collections(bike_id,business_id,direction,order_id,status,sender_name,sender_email,sender_phone,address_street,address_city,address_postcode) VALUES(bike,biz,'outbound','cancel-test-order','booked','Test sender','test@example.test','000000','Test street','Test city','TEST');
    blocked:=false;
    BEGIN PERFORM public.cancel_invoice_state(inv,actor,false); EXCEPTION WHEN raise_exception THEN blocked:=true; END;
    IF NOT blocked THEN RAISE EXCEPTION 'Active courier accepted'; END IF;

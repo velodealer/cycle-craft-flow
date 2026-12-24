@@ -18,7 +18,7 @@ async function run(opts: { paid?: boolean; role?: boolean; providerPaid?: boolea
     else if (url.pathname.endsWith('/rpc/has_any_role')) data=opts.role!==false;
     else if (url.pathname.endsWith('/profiles')) data={id:user,business_id:biz};
     else if (url.pathname.endsWith('/invoices')) data={id,business_id:biz,status:opts.paid?'paid':'issued',paid_at:null,deposit_received_at:opts.deposit?'2026-12-24':null,quickbooks_invoice_id:'42',is_demo:false};
-    else if (url.pathname.endsWith('/integrations')) data={id:'integ',settings:{access_token:'dummy',access_token_expires_at:'2099-01-01',realm_id:'dummy'}};
+    else if (url.pathname.endsWith('/integrations')) data={id:'integ',is_active:true,settings:{refresh_token:'dummy-refresh',access_token:'dummy',access_token_expires_at:'2099-01-01',realm_id:'dummy'}};
     else if (url.pathname.endsWith('/rpc/cancel_invoice_state')) { const body=JSON.parse(String(init?.body)); writes.push(body.p_finish?'finish':'start'); data={ok:true}; }
     else if (url.pathname.includes('/invoice/42')) data={Invoice:{Id:'42',SyncToken:'1',TotalAmt:1000,Balance:opts.providerPaid?0:500}};
     else if (url.pathname.endsWith('/invoice')) { writes.push('void'); if (opts.fail) return new Response('provider refused',{status:500}); data={Invoice:{Id:'42'}}; }
@@ -26,7 +26,7 @@ async function run(opts: { paid?: boolean; role?: boolean; providerPaid?: boolea
   };
   try {
     const r=await handler(new Request('https://local.invalid',{method:'POST',headers:{Authorization:'Bearer dummy','Content-Type':'application/json'},body:JSON.stringify({invoice_id:id,confirm_deposit:!!opts.confirm})}));
-    return {status:r.status,body:await r.json(),writes};
+    const body=await r.json(); return {status:r.status,body,writes};
   } finally { globalThis.fetch=prev; keys.forEach((k,i)=>saved[i]===undefined?Deno.env.delete(k):Deno.env.set(k,saved[i]!)); }
 }
 Deno.test('non-managers and fully paid local invoices never touch accounting', async()=>{
