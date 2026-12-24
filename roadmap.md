@@ -27,8 +27,9 @@ First-login walkthrough with a demo bike (plan: .lovable/plan/first-login-walkth
 - [x] Run and report the seven checks
 
 Shopify standards and export fixes
-- [ ] Shared standards, total-cost helper and Deno tests
-- [ ] Both CSV layouts, stable handles and preview confirmation on every export button
-- [ ] Per-dealership settings and Shopify handle import
-- [ ] Live Shopify cost, standards and preservation of store-added tags
-- [ ] Build, tests, browser download checks and independent review
+- [x] Shared standards, total-cost helper and Deno tests
+- [x] Both CSV layouts, stable handles and preview confirmation on every export button
+- [x] Per-dealership settings and Shopify handle import
+- [x] Live Shopify cost, standards and preservation of store-added tags
+- [x] 31 targeted Deno tests, rollback-only permissions tests, both-layout browser downloads and owner settings checks; independent review clean
+- [x] Shopify sync/webhook and eBay sync functions deployed; no real Shopify product imported or synced

@@ -23,3 +23,5 @@
 - Walkthrough demo records (`is_demo` on bikes, invoices, external_owners; set and frozen only by database guards) must never leave the app: every function that calls an outside service or sends email for a caller-chosen row calls `demoBlock` (`demo.ts`) first (quiet 200 for background accounting syncs, 409 otherwise), `notifyFaultsAwaitingApproval`/`notifyLogistics` return early, approving a demo fault creates no stock part, and only `walkthrough-demo` deletes demo rows and their files.
 
 - Storage photo policies check the uploader's dealership through SECURITY DEFINER `app_private.same_dealership_user`, never a direct `profiles` read: profiles RLS hides colleagues from mechanics, which blocked replacing a colleague's photo.
+
+- Shopify standards use shopify-standards.ts in CSV and live sync, and bike-total-cost.ts supplies the same acquisition/preparation sum as the Bikes list; productSet uses a saved-handle/id identifier so a title edit cannot create a second product.
