@@ -93,3 +93,6 @@ verify_jwt = false
 
 [functions.xero-sync-invoice]
 verify_jwt = false
+
+[functions.cancel-invoice]
+verify_jwt = false

@@ -44,6 +44,8 @@ export function useReportsData(range: Range) {
               .from('invoices')
               .select('id, invoice_number, type, status, is_export, gross, net, total, vat_rate, delivery_charge, part_exchange_value, issued_at, due_date, paid_at, bike_id, created_at')
               .eq('is_demo', false)
+              .neq('status', 'cancelled')
+              .is('cancellation_requested_at', null)
               .limit(LIMIT),
             supabase
               .from('jobs')

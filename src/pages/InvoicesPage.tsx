@@ -1,3 +1,4 @@
+import CancelInvoiceDialog from '@/components/invoice/CancelInvoiceDialog';
 import { fetchAllRows } from '@/lib/fetchAll';
 import { withoutDemo } from '@/lib/walkthroughRules';
 import DemoBadge from '@/components/DemoBadge';
@@ -36,6 +37,10 @@ interface InvoiceRow {
   invoice_number: string;
   type: string;
   status: string;
+  paid_at?: string | null;
+  deposit_received_at?: string | null;
+  deposit_amount?: number | null;
+  cancellation_requested_at?: string | null;
   customer_name?: string | null;
   net: number;
   gross: number;
@@ -122,7 +127,7 @@ export default function InvoicesPage() {
 
   // The walkthrough's practice invoice is listed (labelled Demo) but never counted.
   const totals = useMemo(() => {
-    const real = withoutDemo(filtered as any[]) as typeof filtered;
+    const real = withoutDemo(filtered as any[]).filter(i => i.status !== 'cancelled' && !i.cancellation_requested_at) as typeof filtered;
     return {
       count: real.length,
       gross: real.reduce((sum, inv) => sum + Number(inv.gross || 0), 0),
@@ -222,7 +227,7 @@ export default function InvoicesPage() {
                         <Link to={`/invoices/${inv.id}`} className="font-medium hover:underline">{inv.invoice_number}</Link> <DemoBadge show={(inv as any).is_demo === true} />
                         <p className="text-sm text-muted-foreground">{inv.external_owners?.name ?? inv.customer_name ?? '—'}</p>
                       </div>
-                      <SyncBadge status={inv.sync_status} />
+                      <SyncBadge status={inv.status === 'cancelled' ? 'Cancelled' : inv.cancellation_requested_at ? 'Cancellation pending' : inv.sync_status} />
                     </div>
                     <p className="mt-2 text-sm">
                       {inv.type === 'part_sale'
@@ -251,17 +256,18 @@ export default function InvoicesPage() {
                       {inv.bike_id && (
                         <Button asChild variant="outline" size="sm"><Link to={`/bikes/${inv.bike_id}`}>View bike</Link></Button>
                       )}
-                      <Button size="sm" onClick={() => handleSync(inv.id)} disabled={syncingId === inv.id}>
+                      {inv.status !== 'cancelled' && !inv.cancellation_requested_at && <Button size="sm" onClick={() => handleSync(inv.id)} disabled={syncingId === inv.id || inv.status === 'cancelled' || !!inv.cancellation_requested_at}>
                         {syncingId === inv.id && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                         {inv.quickbooks_invoice_id ? 'Re-sync' : 'Sync'}
-                      </Button>
-                      {xeroConnected && (
-                        <Button size="sm" variant="outline" onClick={() => handleXeroSync(inv.id)} disabled={syncingId === `xero-${inv.id}`}>
+                      </Button>}
+                      {xeroConnected && inv.status !== 'cancelled' && !inv.cancellation_requested_at && (
+                        <Button size="sm" variant="outline" onClick={() => handleXeroSync(inv.id)} disabled={syncingId === `xero-${inv.id}` || inv.status === 'cancelled' || !!inv.cancellation_requested_at}>
                           {syncingId === `xero-${inv.id}` && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                           {inv.xero_invoice_id ? 'Re-sync Xero' : 'Sync Xero'}
                         </Button>
                       )}
-                      {isAdmin && (
+                      <CancelInvoiceDialog invoice={inv} onCancelled={load} />
+                      {isAdmin && inv.status !== 'cancelled' && !inv.cancellation_requested_at && (
                         <Button
                           size="sm"
                           variant="ghost"
@@ -324,7 +330,7 @@ export default function InvoicesPage() {
                         {vatRegistered && <TableCell className="text-right">{inv.vat_rate}%</TableCell>}
                         <TableCell className="text-right">{currency(inv.gross)}</TableCell>
                         <TableCell>
-                          <SyncBadge status={inv.sync_status} />
+                          <SyncBadge status={inv.status === 'cancelled' ? 'Cancelled' : inv.cancellation_requested_at ? 'Cancellation pending' : inv.sync_status} />
                           <p className="mt-1 text-xs text-muted-foreground">
                             QB invoice {inv.quickbooks_invoice_id ? `#${inv.quickbooks_invoice_id}` : '—'}
                             {' · '}Stock out {stockOutDocNumber(inv.bikes?.reference) ?? '—'}
@@ -340,17 +346,18 @@ export default function InvoicesPage() {
                         </TableCell>
                         <TableCell className="text-right">
                           <div className="flex justify-end gap-2">
-                            <Button size="sm" variant="outline" onClick={() => handleSync(inv.id)} disabled={syncingId === inv.id}>
+                            {inv.status !== 'cancelled' && !inv.cancellation_requested_at && <Button size="sm" variant="outline" onClick={() => handleSync(inv.id)} disabled={syncingId === inv.id || inv.status === 'cancelled' || !!inv.cancellation_requested_at}>
                               {syncingId === inv.id && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                               {inv.quickbooks_invoice_id ? 'Re-sync' : 'Sync'}
-                            </Button>
-                            {xeroConnected && (
-                              <Button size="sm" variant="outline" onClick={() => handleXeroSync(inv.id)} disabled={syncingId === `xero-${inv.id}`}>
+                            </Button>}
+                            {xeroConnected && inv.status !== 'cancelled' && !inv.cancellation_requested_at && (
+                              <Button size="sm" variant="outline" onClick={() => handleXeroSync(inv.id)} disabled={syncingId === `xero-${inv.id}` || inv.status === 'cancelled' || !!inv.cancellation_requested_at}>
                                 {syncingId === `xero-${inv.id}` && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                                 {inv.xero_invoice_id ? 'Re-sync Xero' : 'Sync Xero'}
                               </Button>
                             )}
-                            {isAdmin && (
+                            <CancelInvoiceDialog invoice={inv} onCancelled={load} />
+                      {isAdmin && inv.status !== 'cancelled' && !inv.cancellation_requested_at && (
                               <Button
                                 size="sm"
                                 variant="ghost"

@@ -75,6 +75,7 @@ Deno.serve(async (req) => {
       .maybeSingle();
     if (invError) throw new Error(invError.message);
     if (!invoice) return json({ error: 'Invoice not found' }, 404);
+    if (invoice.status === 'cancelled' || invoice.cancellation_requested_at) return json({ error: 'Cancelled or cancelling invoices cannot be synced' }, 409);
     { const demo = await demoBlock(supabase, 'invoices', invoiceId, corsHeaders, true); if (demo) return demo; }
     businessId = invoice.business_id;
     priceSync = isInvoicePriceSync(invoice, body.price_sync === true);

@@ -33,12 +33,14 @@ Deno.serve(async (req) => {
     let user;
     try { user = await requireUser(req, supabase); } catch { return json({ error: 'Unauthorized' }, 401); }
     const { data: profile } = await supabase.from('profiles').select('business_id').eq('user_id', user.id).maybeSingle();
-    const { data } = await supabase.from('invoices').select('business_id, quickbooks_invoice_id, public_token, sync_error, invoice_number, status, paid_at, is_export, part_exchange_value').eq('id', input.invoice_id!).maybeSingle();
+    const { data } = await supabase.from('invoices').select('business_id, quickbooks_invoice_id, public_token, sync_error, invoice_number, status, cancellation_requested_at, paid_at, is_export, part_exchange_value').eq('id', input.invoice_id!).maybeSingle();
     if (!data || !profile || data.business_id !== profile.business_id) return NOT_FOUND();
+    if (data?.status === 'cancelled' || data?.cancellation_requested_at) return NOT_FOUND();
     inv = data;
   } else {
-    const { data } = await supabase.from('invoices').select('business_id, quickbooks_invoice_id, status, paid_at, is_export, part_exchange_value').eq('public_token', input.token!).maybeSingle();
-    if (!data || data.status === 'cancelled') return NOT_FOUND();
+    const { data } = await supabase.from('invoices').select('business_id, quickbooks_invoice_id, status, cancellation_requested_at, paid_at, is_export, part_exchange_value').eq('public_token', input.token!).maybeSingle();
+    if (!data || data.status === 'cancelled' || data.cancellation_requested_at) return NOT_FOUND();
+    if (data?.status === 'cancelled' || data?.cancellation_requested_at) return NOT_FOUND();
     inv = data;
   }
 

@@ -5,7 +5,7 @@ import { syncEbayQuietly } from '@/services/ebay';
 
 /** A sold bike stays on sale until its invoice has a deposit or full payment. */
 export const isSaleSecured = (inv: { deposit_received_at?: string | null; paid_at?: string | null; status?: string | null }) =>
-  !!inv.deposit_received_at || !!inv.paid_at || inv.status === 'paid';
+  inv.status !== 'cancelled' && (!!inv.deposit_received_at || !!inv.paid_at || inv.status === 'paid');
 
 function takeBikeOffSale(bikeId: string) {
   void syncShopifyQuietly(bikeId, 'sold_out');

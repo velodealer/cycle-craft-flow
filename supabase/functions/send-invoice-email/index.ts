@@ -40,6 +40,7 @@ Deno.serve(async (req) => {
       .maybeSingle();
     if (ie) return json({ error: ie.message }, 500);
     if (!inv || inv.business_id !== profile.business_id) return json({ error: 'Invoice not found' }, 404);
+    if (inv.status === 'cancelled' || inv.cancellation_requested_at) return json({ error: 'Cancelled or cancelling invoices cannot be emailed' }, 409);
     { const demo = await demoBlock(supabase, 'invoices', parsed.data.invoice_id, corsHeaders); if (demo) return demo; }
 
     // Invoices only ever go to the customer's saved email address.

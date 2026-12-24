@@ -69,7 +69,7 @@ export default function BikeInvoicesCard({ bikeId, canRaise, onRaise, refreshKey
             <div className="flex flex-wrap items-center justify-between gap-2">
               <Link to={`/invoices/${invoice.id}`} className="font-medium text-primary hover:underline">{invoice.invoice_number}</Link>
               <Badge variant={isSaleSecured(invoice) ? 'success' : invoice.status === 'cancelled' ? 'secondary' : 'outline'}>
-                {invoice.paid_at || invoice.status === 'paid' ? 'Paid' : invoice.deposit_received_at ? 'Deposit received' : invoice.status}
+                {invoice.status === 'cancelled' ? 'Cancelled' : invoice.paid_at || invoice.status === 'paid' ? 'Paid' : invoice.deposit_received_at ? 'Deposit received' : invoice.status}
               </Badge>
             </div>
             <div className="flex flex-wrap justify-between gap-2 text-muted-foreground">

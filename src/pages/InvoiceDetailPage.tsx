@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import CancelInvoiceDialog from '@/components/invoice/CancelInvoiceDialog';
 import DemoBadge from '@/components/DemoBadge';
 import { Link, useParams } from 'react-router-dom';
 import { ArrowLeft, Copy, Download, ExternalLink, Loader2, Mail, RefreshCw } from 'lucide-react';
@@ -27,12 +28,13 @@ export default function InvoiceDetailPage() {
     setDocError(null);
     const { data } = await supabase
       .from('invoices')
-      .select('id, is_demo, invoice_number, quickbooks_invoice_id, bike_id, type, status, paid_at, deposit_received_at, deposit_amount, external_owners:external_customer_id(name, email)')
+      .select('id, is_demo, invoice_number, quickbooks_invoice_id, bike_id, type, status, cancellation_requested_at, paid_at, deposit_received_at, deposit_amount, external_owners:external_customer_id(name, email)')
       .eq('id', id!)
       .maybeSingle();
     setInv(data);
     setTo((data as any)?.external_owners?.email ?? '');
-    if (data) {
+    setDoc(null);
+    if (data && data.status !== 'cancelled' && !data.cancellation_requested_at) {
       try { setDoc(await fetchInvoiceView({ invoice_id: id! })); }
       catch (e) { setDocError((e as Error).message); }
     }
@@ -101,7 +103,7 @@ export default function InvoiceDetailPage() {
         </Button>
       </div>
 
-      {inv.type === 'sale' && inv.bike_id && (
+      {inv.status !== 'cancelled' && !inv.cancellation_requested_at && inv.type === 'sale' && inv.bike_id && (
         <div className="flex flex-wrap items-center gap-2 rounded-md border p-3 text-sm">
           {isSaleSecured(inv) ? (
             <span className="text-muted-foreground">
@@ -126,6 +128,9 @@ export default function InvoiceDetailPage() {
       )}
 
 
+      <CancelInvoiceDialog invoice={inv} onCancelled={load} />
+      {inv.status === 'cancelled' && <div className="rounded-md border p-4"><h2 className="font-semibold">Cancelled</h2><p className="text-sm text-muted-foreground">This invoice is kept for your records. Its customer link is no longer available.{inv.deposit_received_at ? ' The recorded deposit has not been automatically refunded.' : ''}</p></div>}
+      {inv.status !== 'cancelled' && inv.cancellation_requested_at && <p role="status" className="rounded-md border p-4 text-sm">Cancellation is in progress. Retry cancellation to finish; payments, emails and sync are blocked.</p>}
       {doc && (
         <div className="flex flex-wrap items-center gap-2">
           <Button size="sm" variant="outline" onClick={copyLink}><Copy className="mr-1 h-4 w-4" />Copy customer link</Button>
@@ -141,7 +146,7 @@ export default function InvoiceDetailPage() {
         </div>
       )}
 
-      {loading && !doc ? (
+      {inv.status !== 'cancelled' && !inv.cancellation_requested_at && (loading && !doc ? (
         <div className="flex justify-center p-10"><Loader2 className="h-6 w-6 animate-spin" /></div>
       ) : docError ? (
         <div className="space-y-3 rounded-md border p-4 text-sm">
@@ -158,7 +163,7 @@ export default function InvoiceDetailPage() {
             )}
           </div>
         </div>
-      ) : doc ? <InvoiceDocument inv={doc} /> : null}
+      ) : doc ? <InvoiceDocument inv={doc} /> : null)}
     </div>
   );
 }

@@ -56,3 +56,8 @@ Supplier parts lists and stock room
 - [x] Parts page: Scan stock, Add from supplier list, stock count, low-stock badge and filter, stock history
 - [x] 14 Deno tests, rollback-only database check, six isolated browser checks (desktop and phone)
 - [ ] Dealer uploads each supplier's real price file (data cannot be copied from courier-scheduler-ninja)
+
+Invoice cancellation
+- [ ] Retain cancelled invoices, restore eligible stock atomically and protect in-progress cancellation
+- [ ] Add confirmation to invoice details and list; hide cancelled invoice actions and totals
+- [ ] Test safeguards, screen flow and accounting failure retries; independent review
