@@ -84,3 +84,7 @@ Supplier parts lists and stock history (parts_suppliers, parts_supplier_prices, 
 ## Invoice cancellation
 
 `invoices.cancellation_requested_at` records when an authenticated owner/admin starts cancellation. Cancelled invoices and recorded deposits are retained for existing sales/tax obligations (contract and legal obligation), with a dealership-scoped bike activity record of the actor and reason. Only unused incoming exchange stock may be returned; worked-on stock and active courier orders block cancellation. Existing QuickBooks/Xero connections receive invoice/journal identifiers only; no new processor or customer fields are introduced. Refunds remain separate. Existing accounting retention and export/erasure rules apply.
+
+## Public website bike search
+
+- `public-bike-search` receives a website visitor's search text and IP address. The IP is never stored: only a keyed SHA-256 hash is kept in `public_bike_search_usage` as a rate-limit counter, deleted after 2 days. Search text and results are cached for 24 hours in `public_bike_search_cache` with no visitor link. Both tables are service-role only. Search text is sent to 99spokes (existing processor); no customer contact details are involved.

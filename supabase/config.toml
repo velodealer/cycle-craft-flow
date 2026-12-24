@@ -96,3 +96,6 @@ verify_jwt = false
 
 [functions.cancel-invoice]
 verify_jwt = false
+
+[functions.public-bike-search]
+verify_jwt = false

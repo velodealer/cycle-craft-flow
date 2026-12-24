@@ -46,6 +46,30 @@ export interface Extracted {
   photo_urls: string[];
 }
 
+/** Question refs used when a key has no saved mapping (Broximo's sell and part-exchange forms). */
+const DEFAULT_REFS: Record<string, string[]> = {
+  customer_name: ['full_name'],
+  customer_email: ['email_address'],
+  customer_phone: ['mobile'],
+  postcode: ['postcode'],
+  bike_make: ['bike_brand'],
+  bike_model: ['bike_model'],
+  bike_year: ['bike_year'],
+  frame_number: ['frame_number'],
+  asking_price: ['asking_price', 'trade_value'],
+};
+
+/** These forms have no type question; used only when the hidden field is missing too. */
+const FORM_DEFAULT_TYPE: Record<string, string> = { AYbAM1Qp: 'sale', KRTRjXU3: 'part_exchange' };
+
+/** Lists a form's fields including those nested in multi-question pages (inline_group / group). */
+export function flattenFormFields(fields: any[]): { ref: string; title: string; type: string }[] {
+  return (fields ?? []).flatMap((f: any) => [
+    { ref: f.ref || f.id, title: f.title, type: f.type },
+    ...flattenFormFields(f.properties?.fields ?? []),
+  ]);
+}
+
 /** Maps a Typeform `form_response` object onto our submission columns. */
 export function extractFromFormResponse(
   formResponse: any,
@@ -59,9 +83,15 @@ export function extractFromFormResponse(
   }
   const hidden: Record<string, string> = formResponse?.hidden ?? {};
 
+  // A saved mapping always wins; the default refs only apply to unmapped keys.
   const get = (key: string): Answer | undefined => {
     const ref = fieldMap[key];
-    return ref ? byFieldId.get(ref) : undefined;
+    if (ref) return byFieldId.get(ref);
+    for (const fallback of DEFAULT_REFS[key] ?? []) {
+      const a = byFieldId.get(fallback);
+      if (a) return a;
+    }
+    return undefined;
   };
   const str = (key: string): string => answerText(get(key)) || (hidden[key] ?? '');
 
@@ -80,6 +110,7 @@ export function extractFromFormResponse(
   let submissionType: string | null = null;
   if (typeRaw.includes('part')) submissionType = 'part_exchange';
   else if (typeRaw.includes('sell') || typeRaw.includes('sale')) submissionType = 'sale';
+  else submissionType = FORM_DEFAULT_TYPE[String(formResponse?.form_id ?? '')] ?? null;
 
   return {
     submission_type: submissionType,

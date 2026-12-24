@@ -25,3 +25,5 @@
 - Storage photo policies check the uploader's dealership through SECURITY DEFINER `app_private.same_dealership_user`, never a direct `profiles` read: profiles RLS hides colleagues from mechanics, which blocked replacing a colleague's photo.
 
 - Shopify standards use shopify-standards.ts in CSV and live sync, and bike-total-cost.ts supplies the same acquisition/preparation sum as the Bikes list; productSet uses a saved-handle/id identifier so a title edit cannot create a second product.
+
+- `public-bike-search` is the only unauthenticated route to the paid 99spokes API: all rules live in pure `public-bike-search.ts` (origin list, fixed public fields, 3 attempts, fail-closed limiter) with limits/cache in service-role-only `public_bike_search_*` tables; `spokes-lookup` stays staff-only and both share `spokes-api.ts`, so a change to one cannot loosen the other.

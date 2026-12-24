@@ -18,7 +18,7 @@ import {
   setTypeformWebhook,
   type TypeformSettings,
 } from '../_shared/typeform.ts';
-import { extractFromFormResponse } from '../_shared/typeform-extract.ts';
+import { extractFromFormResponse, flattenFormFields } from '../_shared/typeform-extract.ts';
 import { rehostTypeformFiles } from '../_shared/typeform-files.ts';
 
 const json = (body: unknown, status = 200) =>
@@ -207,11 +207,7 @@ Deno.serve(async (req) => {
       if (!formId) return json({ error: 'form_id is required' }, 400);
       const { accessToken } = await getTypeformAuth(supabase);
       const data = await typeformFetch(accessToken, `/forms/${formId}`);
-      const fields = (data?.fields ?? []).map((f: any) => ({
-        ref: f.ref || f.id,
-        title: f.title,
-        type: f.type,
-      }));
+      const fields = flattenFormFields(data?.fields ?? []);
       return json({ fields });
     }
 
