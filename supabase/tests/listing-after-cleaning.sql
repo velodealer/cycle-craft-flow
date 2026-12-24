@@ -21,6 +21,10 @@ BEGIN
       LIMIT 1;
       IF logged_from <> stage THEN RAISE EXCEPTION 'Wrong previous stage logged for %: %', stage, logged_from; END IF;
     END LOOP;
+    UPDATE public.bikes SET status = 'inspection', shopify_manual_listed_at = NULL WHERE id = original.id;
+    UPDATE public.bikes SET shopify_manual_listed_at = now() WHERE id = original.id;
+    SELECT status::text INTO actual FROM public.bikes WHERE id = original.id;
+    IF actual <> 'listed' THEN RAISE EXCEPTION 'Manual Shopify tick did not promote Inspection'; END IF;
     FOREACH stage IN ARRAY ARRAY['intake','cleaning','sold'] LOOP
       UPDATE public.bikes SET status = stage::public.bike_status WHERE id = original.id;
       PERFORM public.promote_bike_to_listed(original.id, 'rollback-test');
