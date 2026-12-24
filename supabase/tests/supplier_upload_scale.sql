@@ -37,6 +37,8 @@ BEGIN
     IF secs > 60 THEN RAISE EXCEPTION 'Final save took % seconds (allowance is 120)',secs; END IF;
     IF (SELECT total_count FROM public.parts_supplier_search('',sup) LIMIT 1)<>18000 THEN RAISE EXCEPTION 'Not every part was saved'; END IF;
     IF NOT EXISTS (SELECT 1 FROM pg_proc WHERE proname='parts_supplier_import_finish' AND 'statement_timeout=120s'=ANY(proconfig)) THEN RAISE EXCEPTION 'Final save lost its time allowance'; END IF;
+    -- the final save must not take a table lock on the shared holding area (that caused "lock timeout")
+    IF (SELECT prosrc ~ 'ANALYZE\s+public' OR NOT 'lock_timeout=60s'=ANY(proconfig) FROM pg_proc WHERE proname='parts_supplier_import_finish') THEN RAISE EXCEPTION 'Final save can fail on a lock again'; END IF;
     RAISE NOTICE 'final save took % s',secs;
     RAISE EXCEPTION 'ROLLBACK_OK';
   EXCEPTION WHEN OTHERS THEN
