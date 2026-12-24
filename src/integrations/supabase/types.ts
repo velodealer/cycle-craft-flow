@@ -2419,6 +2419,7 @@ export type Database = {
         Row: {
           bike_id: string | null
           business_id: string
+          cancellation_requested_at: string | null
           created_at: string
           customer_id: string | null
           customer_name: string | null
@@ -2461,6 +2462,7 @@ export type Database = {
         Insert: {
           bike_id?: string | null
           business_id?: string
+          cancellation_requested_at?: string | null
           created_at?: string
           customer_id?: string | null
           customer_name?: string | null
@@ -2502,6 +2504,7 @@ export type Database = {
         Update: {
           bike_id?: string | null
           business_id?: string
+          cancellation_requested_at?: string | null
           created_at?: string
           customer_id?: string | null
           customer_name?: string | null
@@ -5019,6 +5022,10 @@ export type Database = {
       }
       break_bike: { Args: { _bike_id: string; _items: Json }; Returns: Json }
       bump_catalog_use: { Args: { _id: string }; Returns: undefined }
+      cancel_invoice_state: {
+        Args: { p_actor: string; p_finish?: boolean; p_invoice: string }
+        Returns: Json
+      }
       change_bike_stage: {
         Args: {
           _action?: string
