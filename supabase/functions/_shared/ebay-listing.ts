@@ -1,3 +1,4 @@
+import { CONDITION_ID } from './ebay-condition.ts';
 import { channelPrice, loadChannelSettings } from './channel-price-loader.ts';
 import { applyTitleAffixes } from './channel-pricing.ts';
 // Builds eBay listings from VeloDealer bikes and keeps the ebay_listings table in step.
@@ -264,17 +265,6 @@ function normaliseBrand(meta: any[], brand: string): string {
 }
 
 /** eBay condition enums and their numeric ids. */
-const CONDITION_ID: Record<string, string> = {
-  NEW: '1000',
-  LIKE_NEW: '2750',
-  NEW_OTHER: '1500',
-  NEW_WITH_DEFECTS: '1750',
-  USED_EXCELLENT: '3000',
-  USED_VERY_GOOD: '4000',
-  USED_GOOD: '5000',
-  USED_ACCEPTABLE: '6000',
-  FOR_PARTS_OR_NOT_WORKING: '7000',
-};
 
 const CONDITION_LABEL: Record<string, string> = {
   NEW: 'New',

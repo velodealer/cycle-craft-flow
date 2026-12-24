@@ -470,6 +470,7 @@ export type Database = {
           sale_price: number | null
           serial_number: string | null
           shopify_delist_required_at: string | null
+          shopify_handle: string | null
           shopify_manual_listed_at: string | null
           shopify_manual_listed_by: string | null
           shopify_manual_stale: boolean
@@ -556,6 +557,7 @@ export type Database = {
           sale_price?: number | null
           serial_number?: string | null
           shopify_delist_required_at?: string | null
+          shopify_handle?: string | null
           shopify_manual_listed_at?: string | null
           shopify_manual_listed_by?: string | null
           shopify_manual_stale?: boolean
@@ -641,6 +643,7 @@ export type Database = {
           sale_price?: number | null
           serial_number?: string | null
           shopify_delist_required_at?: string | null
+          shopify_handle?: string | null
           shopify_manual_listed_at?: string | null
           shopify_manual_listed_by?: string | null
           shopify_manual_stale?: boolean
@@ -3387,6 +3390,7 @@ export type Database = {
           last_error: string | null
           last_synced_at: string | null
           location_id: string | null
+          managed_tags: string[] | null
           product_id: string | null
           product_url: string | null
           quantity: number
@@ -3405,6 +3409,7 @@ export type Database = {
           last_error?: string | null
           last_synced_at?: string | null
           location_id?: string | null
+          managed_tags?: string[] | null
           product_id?: string | null
           product_url?: string | null
           quantity?: number
@@ -3422,6 +3427,7 @@ export type Database = {
           last_error?: string | null
           last_synced_at?: string | null
           location_id?: string | null
+          managed_tags?: string[] | null
           product_id?: string | null
           product_url?: string | null
           quantity?: number
@@ -4539,6 +4545,7 @@ export type Database = {
           sale_price: number | null
           serial_number: string | null
           shopify_delist_required_at: string | null
+          shopify_handle: string | null
           shopify_manual_listed_at: string | null
           shopify_manual_listed_by: string | null
           shopify_manual_stale: boolean
@@ -4754,6 +4761,7 @@ export type Database = {
           sale_price: number | null
           serial_number: string | null
           shopify_delist_required_at: string | null
+          shopify_handle: string | null
           shopify_manual_listed_at: string | null
           shopify_manual_listed_by: string | null
           shopify_manual_stale: boolean
