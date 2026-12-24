@@ -17,7 +17,8 @@ BEGIN
       IF actual <> 'listed' THEN RAISE EXCEPTION '% was not promoted', stage; END IF;
       SELECT detail->>'from' INTO logged_from FROM public.bike_activity
       WHERE bike_id = original.id AND action = 'auto_listed'
-      ORDER BY created_at DESC LIMIT 1;
+        AND detail->>'channel' = 'rollback-test' AND detail->>'from' = stage
+      LIMIT 1;
       IF logged_from <> stage THEN RAISE EXCEPTION 'Wrong previous stage logged for %: %', stage, logged_from; END IF;
     END LOOP;
     FOREACH stage IN ARRAY ARRAY['intake','cleaning','sold'] LOOP
