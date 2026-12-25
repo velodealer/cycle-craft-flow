@@ -23,6 +23,7 @@ const partSchema = z.object({
   type: z.enum(['secondhand_bought', 'secondhand_stripped', 'new_resale', 'new_fitted']),
   brand: z.string().optional(),
   description: z.string().min(1, 'Description is required'),
+  listing_description: z.string().max(20000).optional(),
   part_number: z.string().optional(),
   ebay_item_id: z.string().trim().regex(/^\d*$/, 'Numbers only').optional().transform((v) => v || null),
   cost_price: z.number().optional(),
@@ -57,6 +58,7 @@ export default function PartForm({ part, onSuccess, onCancel }: PartFormProps) {
       type: part?.type || 'new_resale',
       brand: part?.brand || '',
       description: part?.description || '',
+      listing_description: part?.listing_description || '',
       part_number: part?.part_number || '',
       ebay_item_id: part?.ebay_item_id || '',
       cost_price: part?.cost_price || undefined,
@@ -255,6 +257,19 @@ export default function PartForm({ part, onSuccess, onCancel }: PartFormProps) {
                         {...field} 
                       />
                     </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <FormField
+                control={form.control}
+                name="listing_description"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Specifications and listing description</FormLabel>
+                    <FormControl><Textarea rows={6} placeholder="Add sizes, compatibility, condition and other details..." {...field} /></FormControl>
+                    <FormDescription>Saved on this stock part, separately from the supplier's details. Used when listing the part for sale.</FormDescription>
                     <FormMessage />
                   </FormItem>
                 )}

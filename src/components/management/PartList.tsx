@@ -139,7 +139,7 @@ export default function PartList({ onEdit, onAdd }: PartListProps) {
         let query = supabase
           .from('parts')
           .select(financialsHidden
-            ? 'id, type, brand, description, part_number, quantity, stock_status, created_at, storage_bay_id, barcode, image_url, supplier_price_id, low_stock_level, listing_photos'
+            ? 'id, type, brand, description, part_number, quantity, stock_status, created_at, storage_bay_id, barcode, image_url, supplier_price_id, low_stock_level, listing_photos, listing_description'
             : '*')
           .is('bike_id', null)
           .order('created_at', { ascending: false })
@@ -467,7 +467,7 @@ export default function PartList({ onEdit, onAdd }: PartListProps) {
       />
       <ScanStockSheet open={!!scan} startAt={scan ?? 'scan'} hidePrices={financialsHidden} onOpenChange={(o) => !o && setScan(null)} onSaved={loadParts} />
       <StockHistoryDialog part={historyPart} onOpenChange={(o) => !o && setHistoryPart(null)} />
-      {detailsPart && <StockPartDetails part={detailsPart} hidePrices={financialsHidden} location={locationName(detailsPart.storage_bay_id)} onOpenChange={(open) => !open && setDetailsPart(null)} />}
+      {detailsPart && <StockPartDetails part={detailsPart} hidePrices={financialsHidden} location={locationName(detailsPart.storage_bay_id)} onOpenChange={(open) => !open && setDetailsPart(null)} onEdit={() => { onEdit(detailsPart); setDetailsPart(null); }} />}
       <PartListingDialog partId={listingId} open={!!listingId} onOpenChange={(v) => !v && setListingId(null)} onChanged={loadParts} />
     </Card>
   );

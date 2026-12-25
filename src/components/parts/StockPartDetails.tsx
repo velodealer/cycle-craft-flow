@@ -5,8 +5,8 @@ import { PartPicture } from './SupplierPartDetails';
 import { getSupplierPartDetails } from '@/services/supplierParts';
 import { detailEntries, detailPictures } from '@/lib/supplierPricing';
 
-export default function StockPartDetails({ part, hidePrices, location, onOpenChange }: {
-  part: any; hidePrices: boolean; location: string; onOpenChange: (open: boolean) => void;
+export default function StockPartDetails({ part, hidePrices, location, onOpenChange, onEdit }: {
+  part: any; hidePrices: boolean; location: string; onOpenChange: (open: boolean) => void; onEdit: () => void;
 }) {
   const details = useQuery({ queryKey: ['stock-part-supplier-details', part?.supplier_price_id, hidePrices],
     queryFn: () => getSupplierPartDetails(part.supplier_price_id), enabled: !!part?.supplier_price_id });
@@ -14,6 +14,7 @@ export default function StockPartDetails({ part, hidePrices, location, onOpenCha
   return <Dialog open={!!part} onOpenChange={onOpenChange}><DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
     <DialogHeader><DialogTitle>{part?.description}</DialogTitle><DialogDescription>Stock part details</DialogDescription></DialogHeader>
     {part && <>
+      <div><Button onClick={onEdit}>Edit part</Button></div>
       <dl className="grid grid-cols-2 gap-3 text-sm">
         <div><dt className="text-muted-foreground">Brand</dt><dd>{part.brand || 'Not supplied'}</dd></div>
         <div><dt className="text-muted-foreground">Part number</dt><dd>{part.part_number || 'Not supplied'}</dd></div>
