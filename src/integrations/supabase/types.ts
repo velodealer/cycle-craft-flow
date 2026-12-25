@@ -5581,6 +5581,7 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      stock_part_delete_blocker: { Args: { p: Json }; Returns: string }
       strip_component: { Args: { p: Json }; Returns: Json }
       walkthrough_save: {
         Args: { _action: string; _flag?: string }
