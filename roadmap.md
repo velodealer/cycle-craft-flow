@@ -1,5 +1,10 @@
 # Roadmap
 
+Automatic supplier components
+- [ ] Add current supplier parts to the signed-in dealership component library and update them after completed catalogue uploads
+- [ ] Preserve manual components, prices privacy and dealership isolation; handle unknown categories without inventing specs
+- [ ] Paginate component library and verify sync/retry/tenant rules and desktop/phone views
+
 Stock part details and deletion
 - [x] Click stock names for saved information, pictures and linked supplier specifications
 - [x] Owners/admins delete unused stock lines with confirmation and server-side sale/listing/accounting protections; database rule checks passed
