@@ -1,5 +1,9 @@
 # Privacy data map
 
+## Historical sold-parts catalogue
+
+`historical_parts` retains product names, brand/category, SKU/barcode, public product photo URLs and catalogue prices solely as a dealership's previous-parts archive. No buyer identities, contact details, sale dates, costs, staff identities or free-text product descriptions are imported. Purpose: legitimate interests in catalogue continuity; the fields are non-personal product information. Read/import operations check the caller's dealership and staff role; table access is service-only. No new processor receives customer data. Entries remain until dealership deletion; archive data never enters accounting or stock totals. Existing product picture URLs remain with Shopify; images are not copied or made newly public.
+
 ## Mixed stock exchanges
 
 Incoming bikes against part sales reuse the optional year, frame number, size, colour and bike type fields already collected for bike sales. Purpose: identify and describe acquired stock; lawful bases: contract and legitimate interests in stock traceability. Frame numbers remain dealership-scoped bike records under existing export/erasure and accounting retention rules. The existing 99spokes lookup receives only the user-entered model search, never the frame number or buyer contact details; no new processor or public exposure is added.

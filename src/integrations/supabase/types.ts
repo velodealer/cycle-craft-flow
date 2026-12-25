@@ -5235,6 +5235,10 @@ export type Database = {
         Args: { required_role: Database["public"]["Enums"]["user_role"] }
         Returns: boolean
       }
+      import_historical_parts: {
+        Args: { p_file: string; p_rows: Json }
+        Returns: number
+      }
       import_investor_legacy: {
         Args: {
           _balance_adjustment?: number
@@ -5458,6 +5462,31 @@ export type Database = {
       public_bike_search_reserve_upstream: {
         Args: Record<PropertyKey, never>
         Returns: boolean
+      }
+      read_historical_parts: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          barcode: string | null
+          brand: string | null
+          business_id: string
+          catalogue_price: number | null
+          category: string | null
+          created_at: string
+          id: string
+          photos: string[]
+          sku: string | null
+          source_file: string
+          source_handle: string
+          title: string
+          updated_at: string
+          variant_key: string
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "historical_parts"
+          isOneToOne: false
+          isSetofReturn: true
+        }
       }
       record_bike_sale: { Args: { p: Json }; Returns: Json }
       record_investor_payout: {

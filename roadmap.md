@@ -1,5 +1,10 @@
 # Roadmap
 
+Historical sold-parts archive
+- [x] Separate archive table and role/dealership-checked read and atomic import operations
+- [ ] Parts archive tab, Shopify CSV preview and duplicate-safe import; parser and browser checks
+- [ ] Secondhand Bike Parts imports the supplied 235-product / 236-variant CSV from its signed-in account; no staff credentials are available here
+
 Submissions for the 2026 sell and part exchange forms
 - [x] Bike search database change applied; five functions deployed
 - [x] Answers read by ref: tick-all, Other text, grouped titles, stored question titles on import, AVIF/HEIC photos

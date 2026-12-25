@@ -5,9 +5,11 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { PageHeader, Panel } from '@/components/velo/PageShell';
 import { useAuth } from '@/hooks/useAuth';
 import { hidesFinancials } from '@/lib/staffRoles';
+import HistoricalParts from '@/components/parts/HistoricalParts';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 
 export default function PartsPage() {
-  const { roles } = useAuth();
+  const { roles, hasRole } = useAuth();
   const financialsHidden = hidesFinancials(roles);
   const [selectedPart, setSelectedPart] = useState<any>(null);
   const [showForm, setShowForm] = useState(false);
@@ -41,7 +43,13 @@ export default function PartsPage() {
         description={financialsHidden ? "Parts stock and suppliers — what's on the shelf and what's fitted." : "Parts stock, suppliers and cost — what's on the shelf and what's fitted."}
       />
 
-      <PartList key={refreshKey} onEdit={handleEdit} onAdd={handleAdd} />
+      {!financialsHidden && hasRole('owner', 'admin', 'accountant', 'customer_service') ? (
+        <Tabs defaultValue="stock">
+          <TabsList><TabsTrigger value="stock">Stock parts</TabsTrigger><TabsTrigger value="historical">Historical sold parts</TabsTrigger></TabsList>
+          <TabsContent value="stock"><PartList key={refreshKey} onEdit={handleEdit} onAdd={handleAdd} /></TabsContent>
+          <TabsContent value="historical"><HistoricalParts /></TabsContent>
+        </Tabs>
+      ) : <PartList key={refreshKey} onEdit={handleEdit} onAdd={handleAdd} />}
 
       <Dialog open={showForm} onOpenChange={setShowForm}>
         <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
