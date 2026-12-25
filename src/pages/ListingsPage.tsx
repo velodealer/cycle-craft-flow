@@ -2,6 +2,8 @@ import ShopifyCsvPreview from '@/components/bike/ShopifyCsvPreview';
 import SaleDraftActions from '@/components/bike/SaleDraftActions';
 import { useSaleDrafts } from '@/hooks/useSaleDrafts';
 import { useEffect, useMemo, useState } from 'react';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { generateMissingListingDescription } from '@/services/listingDescriptions';
 import { Link, useNavigate } from 'react-router-dom';
 import { loadGuidedPhotoProgress } from '@/lib/photoGuide';
 import { supabase } from '@/integrations/supabase/client';
@@ -18,7 +20,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Search, Globe, ChevronLeft, ChevronRight, ExternalLink, CheckCircle2, RefreshCw } from 'lucide-react';
+import { Search, Globe, ChevronLeft, ChevronRight, ExternalLink, CheckCircle2, RefreshCw, Wand2 } from 'lucide-react';
 import { toast } from '@/hooks/use-toast';
 import { listBikeOnEbay, getEbayStatus, type EbayStatus } from '@/services/ebay';
 import { listBikeOnSquarespace, getSquarespaceStatus, type SquarespaceStatus } from '@/services/squarespace';
@@ -51,6 +53,7 @@ interface Bike {
   condition?: string | null;
   condition_notes?: string | null;
   mpn?: string | null;
+  listing_description?: string | null;
   serial_number?: string | null;
 }
 
@@ -86,7 +89,8 @@ export default function ListingsPage() {
   const [statusFilter, setStatusFilter] = useState(() => { const s = new URLSearchParams(window.location.search).get('status'); return s === 'ready' || s === 'listed' ? s : 'all'; });
   const [listingIds, setListingIds] = useState<Set<string>>(new Set());
   const [page, setPage] = useState(1);
-  const [bulk, setBulk] = useState<{ kind: 'list' | 'sync'; done: number; total: number } | null>(null);
+  const [bulk, setBulk] = useState<{ kind: 'list' | 'sync' | 'descriptions'; done: number; total: number } | null>(null);
+  const queryClient = useQueryClient();
   const [reloadKey, setReloadKey] = useState(0);
   const [fixQueue, setFixQueue] = useState<string[]>([]);
   const [fixIndex, setFixIndex] = useState(0);
@@ -160,7 +164,7 @@ export default function ListingsPage() {
       try {
         const { data: bikeRows, error } = await supabase
           .from('bikes')
-          .select('id, reference, make, model, year, status, source, asking_price, photos, listing_photos, storage_bay_id, frame_number, serial_number, bike_type, size, colour, frame_material, condition, condition_notes, mpn, ' + SHOPIFY_MANUAL_FIELDS)
+          .select('id, reference, make, model, year, status, source, asking_price, photos, listing_photos, storage_bay_id, frame_number, serial_number, bike_type, size, colour, frame_material, condition, condition_notes, mpn, listing_description, ' + SHOPIFY_MANUAL_FIELDS)
           .in('status', [...POST_CLEANING_LISTING_STAGES, 'listed'])
           // Walkthrough demo bikes are never listed anywhere.
           .eq('is_demo', false)
@@ -416,6 +420,39 @@ export default function ListingsPage() {
   const runListAll = () => runBulk('list');
   const runSyncAll = () => runBulk('sync');
 
+  const descriptionBikes = filteredBikes.filter((b) =>
+    (!csvSelected.size || csvSelected.has(b.id)) && (b.listing_description == null || b.listing_description === ''));
+  const descriptions = useMutation({
+    mutationFn: async (targets: BikeWithPlatforms[]) => {
+      let saved = 0;
+      setBulk({ kind: 'descriptions', done: 0, total: targets.length });
+      try {
+        for (let i = 0; i < targets.length; i++) {
+          const bike = targets[i];
+          try {
+            if (await generateMissingListingDescription(supabase, bike.id)) saved++;
+          } catch (error: any) {
+            throw new Error(`${saved} saved. Stopped at ${bikeRef(bike)}: ${error.message || 'Could not save'}. Retry to fill the remaining descriptions.`);
+          }
+          setBulk({ kind: 'descriptions', done: i + 1, total: targets.length });
+        }
+        return saved;
+      } finally {
+        setBulk(null);
+        setReloadKey((k) => k + 1);
+        queryClient.invalidateQueries();
+      }
+    },
+    onSuccess: (saved) => toast({ title: `Generated ${saved} listing description${saved === 1 ? '' : 's'}`, description: 'Existing descriptions were kept. Nothing was published or synced.' }),
+    onError: (error: Error) => toast({ title: 'Description generation stopped', description: error.message, variant: 'destructive' }),
+  });
+  const runDescriptions = () => {
+    if (!descriptionBikes.length || bulk) return;
+    if (window.confirm(`Generate and save ${descriptionBikes.length} missing bike listing descriptions? Existing descriptions will be kept. Nothing will be published or synced.`)) {
+      descriptions.mutate(descriptionBikes);
+    }
+  };
+
   const renderPlatformButton = (bike: BikeWithPlatforms, platform: Platform) => {
     const row = bike[platform];
     const live = isActive(row);
@@ -572,6 +609,19 @@ export default function ListingsPage() {
       </div>
 
 
+      <div className="mb-4 flex flex-wrap items-center gap-3 rounded-md border p-3">
+        <Button variant="outline" disabled={!!bulk || descriptions.isPending || !descriptionBikes.length} onClick={runDescriptions}>
+          <Wand2 className="h-4 w-4 mr-2" />
+          {bulk?.kind === 'descriptions'
+            ? `Generating ${Math.min(bulk.done + 1, bulk.total)} of ${bulk.total}…`
+            : `Generate listing descriptions (${descriptionBikes.length})`}
+        </Button>
+        <p className="text-sm text-muted-foreground">
+          Fills missing descriptions for {csvSelected.size ? 'ticked bikes matching your filters' : 'all bikes matching your filters, across every page'}. Existing text is kept.
+          {csvSelected.size > 0 && <button type="button" className="ml-2 underline" onClick={() => setCsvSelected(new Set())}>Clear ticks</button>}
+        </p>
+      </div>
+
       {manualAny && (
         <div className="mb-4 flex flex-col gap-2 rounded-md border p-3 sm:flex-row sm:items-center">
           <p className="flex-1 text-sm text-muted-foreground">
@@ -718,10 +768,10 @@ export default function ListingsPage() {
                       return [`£${bike.asking_price.toFixed(2)}`, ...extra].join(' · ');
                     })()} />
                     {saleDrafts.data?.has(bike.id) && <SaleDraftActions bikeId={bike.id} onChanged={() => { saleDrafts.refetch(); setReloadKey((value) => value + 1); }} />}
-                    {manualAny && (
+                    {(
                       <label className="flex items-center gap-2 text-sm" onClick={(e) => e.stopPropagation()}>
-                        <Checkbox checked={csvSelected.has(bike.id)} onCheckedChange={(v) => toggleCsv(bike.id, v === true)} />
-                        Add to CSV
+                        <Checkbox disabled={!!bulk} checked={csvSelected.has(bike.id)} onCheckedChange={(v) => toggleCsv(bike.id, v === true)} />
+                        {manualAny ? 'Select for descriptions / CSV' : 'Select for descriptions'}
                       </label>
                     )}
                     {manualShopify && (() => {
