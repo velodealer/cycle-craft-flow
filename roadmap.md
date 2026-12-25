@@ -97,10 +97,10 @@ Dealership connection isolation
 - [x] 1. Per-bike wording fields (`bike_components.description`, `weight_g`, `spec_frozen`) and reader; swap clears held wording
 - [x] 2. Backup in `app_private.component_merge_*`, wording saved on fitted parts (checks passed)
 - [x] 2b. Merge list corrected to 125→73 (original kept as `component_merge_map_v1`); wording released on 22 fitted parts no longer in a group, 241 held; checks passed
-- [ ] 3. Merge (117 fitted parts, 49 bikes, leaves 1,292) — waits on the owner confirming the app is published. Switch off the cost, Shopify-marker and swap-unfreeze triggers, switch all three back on, check, then stop
-- [ ] 4. Owner checks Rear Derailleur and a few bikes
+- [x] 3. Merge run 25 Dec: 125 into 73, 117 fitted parts on 49 bikes moved, 1,292 components left; all checks passed, all triggers on. Rollback script (not run): `.lovable/plan/component-merge-rollback.sql`; backups stay until the owner says remove
+- [ ] 4. Owner checks Rear Derailleur and a few bikes (BPS-CAN-023N, BPS-CAN-9977, BPS-TRE-244R). Nothing further starts until they say so
 - [ ] 5. Stage C: brand + part-number matching in `link_bike_components` and hand-added components
 - [ ] 6. Stage B set-up: supplier links, matcher (left/right, front/rear, size and colour are different products; differing barcodes never join), category rule, server search and paging
 - [ ] 7. Show category counts and samples; wait for go-ahead
 - [ ] 8. First supplier fill for Broximo: bike-spec parts only (about 8,500 plus about 3,900 Sapim spokes), nothing delisted; then after each upload
-- [ ] Applied data migrations 20261225020614 and 20261225020953 name live IDs and fails on a fresh database (same class as 20261225012342)
+- [ ] Applied data migrations 20261225020614, 20261225020953 and the merge migration name live IDs and fails on a fresh database (same class as 20261225012342)
