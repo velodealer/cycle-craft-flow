@@ -66,11 +66,11 @@ export default function HistoricalParts() {
       </div>
       <div className="flex items-center gap-3"><Button variant="outline" disabled={current === 1} onClick={() => setPage(current - 1)}>Previous</Button><span>Page {current} of {pages}</span><Button variant="outline" disabled={current === pages} onClick={() => setPage(current + 1)}>Next</Button></div>
     </>}
-    <Dialog open={!!preview} onOpenChange={(open) => { if (!open && !upload.isPending) setPreview(null); }}><DialogContent><DialogHeader><DialogTitle>Import historical sold-parts archive</DialogTitle></DialogHeader>
+    {preview && <Dialog open onOpenChange={(open) => { if (!open && !upload.isPending) setPreview(null); }}><DialogContent><DialogHeader><DialogTitle>Import historical sold-parts archive</DialogTitle></DialogHeader>
       <p>{preview?.name}</p><p>{preview?.rows.length} variants from {new Set(preview?.rows.map((r) => r.source_handle)).size} products.</p>
       <p className="text-sm text-muted-foreground">Names, pictures, SKUs and catalogue prices will be saved. No sale dates, quantities sold, costs or profit will be invented. Existing entries are skipped.</p>
       <Button disabled={upload.isPending} onClick={() => upload.mutate()}>{upload.isPending ? 'Importing archive…' : 'Confirm archive import'}</Button>
-    </DialogContent></Dialog>
+    </DialogContent></Dialog>}
     <Dialog open={!!selected} onOpenChange={(open) => { if (!open) setSelected(null); }}><DialogContent className="max-h-[90vh] overflow-y-auto"><DialogHeader><DialogTitle>{selected?.title}</DialogTitle></DialogHeader>
       <Badge variant="secondary">Previously sold</Badge><p>{selected?.brand}</p><p>{selected?.category}</p><p>SKU: {selected?.sku || 'Not supplied'}</p><p>Barcode: {selected?.barcode || 'Not supplied'}</p>
       <p>Catalogue price: {selected?.catalogue_price == null ? 'Not supplied' : `£${Number(selected.catalogue_price).toFixed(2)}`}</p>
