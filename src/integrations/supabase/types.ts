@@ -275,13 +275,16 @@ export type Database = {
           business_id: string
           component_id: string
           created_at: string
+          description: string | null
           id: string
           model: string | null
           mpn: string | null
           notes: string | null
           position: string | null
           slot: string
+          spec_frozen: boolean
           spec_overrides: Json | null
+          weight_g: number | null
         }
         ComputedFields: never
         Insert: {
@@ -291,13 +294,16 @@ export type Database = {
           business_id?: string
           component_id: string
           created_at?: string
+          description?: string | null
           id?: string
           model?: string | null
           mpn?: string | null
           notes?: string | null
           position?: string | null
           slot: string
+          spec_frozen?: boolean
           spec_overrides?: Json | null
+          weight_g?: number | null
         }
         Update: {
           attributes?: Json | null
@@ -306,13 +312,16 @@ export type Database = {
           business_id?: string
           component_id?: string
           created_at?: string
+          description?: string | null
           id?: string
           model?: string | null
           mpn?: string | null
           notes?: string | null
           position?: string | null
           slot?: string
+          spec_frozen?: boolean
           spec_overrides?: Json | null
+          weight_g?: number | null
         }
         Relationships: [
           {

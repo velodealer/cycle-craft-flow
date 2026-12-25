@@ -11,7 +11,7 @@ import { resolvePart, type FittedPart, type SlotCategory } from './fitted-part.t
 export { resolvePart, type FittedPart, type SlotCategory } from './fitted-part.ts';
 
 export const BIKE_COMPONENTS_SELECT =
-  'id, component_id, slot, notes, brand, model, mpn, attributes, spec_overrides, ' +
+  'id, component_id, slot, notes, brand, model, mpn, attributes, spec_overrides, description, weight_g, spec_frozen, ' +
   'components(brand, model, mpn, weight_g, description, attributes, component_categories(name))';
 
 export class PartsFetchError extends Error {

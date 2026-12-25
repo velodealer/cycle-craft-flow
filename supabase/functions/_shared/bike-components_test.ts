@@ -7,7 +7,7 @@ import { resolvePart } from './fitted-part.ts';
 // embedded column not in this list with PostgREST's 42703 — exactly what hit production.
 const COMPONENT_COLUMNS = new Set(['id', 'category_id', 'brand', 'model', 'mpn', 'description', 'weight_g', 'attributes', 'created_at', 'updated_at', 'business_id']);
 
-const BC_COLUMNS = new Set(['id', 'component_id', 'slot', 'notes', 'brand', 'model', 'mpn', 'attributes', 'spec_overrides', 'bike_id', 'created_at', 'business_id', 'position']);
+const BC_COLUMNS = new Set(['id', 'component_id', 'slot', 'notes', 'brand', 'model', 'mpn', 'attributes', 'spec_overrides', 'bike_id', 'created_at', 'business_id', 'position', 'description', 'weight_g', 'spec_frozen']);
 
 function fakeClient(rows: any[]) {
   return {
@@ -89,4 +89,13 @@ Deno.test('resolver output with no overrides renders identically to library valu
   const parts = await fetchBikeComponents(fakeClient(ROWS), 'bike-1');
   assertEquals(parts[1].slot_title, 'Wheelset');
   assertEquals(renderTemplate('{part_wheelset}', {}, parts), 'Bontrager Aeolus Elite');
+});
+
+Deno.test('a frozen fitted part shows only its own wording, blanks included', () => {
+  const lib = { brand: 'Shimano', model: '105 Di2', mpn: 'RD-R7150', weight_g: 302, description: 'Library text', attributes: { speeds: 12 }, component_categories: { name: 'Rear Derailleur' } };
+  const row = { slot: 'rear_derailleur', spec_frozen: true, brand: 'Shimano', model: '105 Di2', mpn: null, description: null, weight_g: null, attributes: { max_cog: '36T' }, components: lib };
+  const p = resolvePart(row);
+  assertEquals([p.brand, p.model, p.mpn, p.description, p.weight_g, p.attributes, p.category], ['Shimano', '105 Di2', null, null, null, { max_cog: '36T' }, 'Rear Derailleur']);
+  const live = resolvePart({ ...row, spec_frozen: false });
+  assertEquals([live.mpn, live.description, live.weight_g, live.attributes], ['RD-R7150', 'Library text', 302, { speeds: 12, max_cog: '36T' }]);
 });

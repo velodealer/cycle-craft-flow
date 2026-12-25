@@ -49,6 +49,12 @@ export function resolvePart(row: any, slotMap: Record<string, SlotCategory> = {}
     overridden.push('attributes');
   }
 
+  // Frozen rows hold their own wording (set when library entries are merged or an import
+  // matches an existing entry), so a later library or supplier edit never changes the bike.
+  const frozen = row?.spec_frozen === true;
+  if (frozen) attributes = isObj(row?.attributes) ? row.attributes : null;
+  const own = (key: string) => (frozen ? row?.[key] ?? null : lib[key] ?? null);
+
   const sc = slotMap[row?.slot];
   return {
     id: row?.id ?? null,
@@ -57,11 +63,11 @@ export function resolvePart(row: any, slotMap: Record<string, SlotCategory> = {}
     slot_title: sc?.label ?? null,
     position: sc?.position ?? null,
     notes: row?.notes ?? null,
-    brand: pick('brand'),
-    model: pick('model'),
-    mpn: pick('mpn'),
-    weight_g: lib.weight_g ?? null,
-    description: lib.description ?? null,
+    brand: frozen ? row?.brand ?? null : pick('brand'),
+    model: frozen ? row?.model ?? null : pick('model'),
+    mpn: frozen ? row?.mpn ?? null : pick('mpn'),
+    weight_g: own('weight_g'),
+    description: own('description'),
     attributes,
     spec_overrides: isObj(row?.spec_overrides) ? row.spec_overrides : null,
     category: lib.component_categories?.name ?? sc?.label ?? null,
