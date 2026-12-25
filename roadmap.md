@@ -3,7 +3,8 @@
 Stock part details and deletion
 - [x] Click stock names for saved information, pictures and linked supplier specifications
 - [x] Owners/admins delete unused stock lines with confirmation and server-side sale/listing/accounting protections; database rule checks passed
-- [ ] Browser checks for desktop, phone, supplier details, mechanic price privacy and failed deletion
+- [x] Isolated desktop/phone checks: clickable details, linked supplier specification, mechanic price privacy, cancelled/refused deletion and successful retry; rollback-only database role/tenant/accounting checks passed
+- [ ] Fresh-database replay: the applied regression-test migration 20261225012342 assumes existing test subjects. Its missing-fixture exception must become an early return; generated migration history cannot be edited through the available tools. Current database passed the checks.
 
 Historical sold-parts archive
 - [x] Separate archive table and role/dealership-checked read and atomic import operations
