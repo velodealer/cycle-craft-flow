@@ -266,7 +266,7 @@ export default function BikeSpecificationSection({ bike, onUpdate, canSeeCosts =
           slot: slot.slot,
           component_id: componentId,
           position: slot.position || null,
-          ...(isSwap ? { brand: null, model: null, mpn: null, attributes: null, spec_overrides: null, notes: null } : {}),
+          ...(isSwap ? { brand: null, model: null, mpn: null, attributes: null, spec_overrides: null, notes: null, description: null, weight_g: null, spec_frozen: false } : {}),
         },
         { onConflict: 'bike_id,slot' },
       )

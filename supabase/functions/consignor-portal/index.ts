@@ -105,12 +105,12 @@ Deno.serve(async req => {
         db.from('ebay_listings').select('listing_url').eq('bike_id', bike.id).eq('business_id', businessId).eq('status', 'listed').maybeSingle(),
         db.from('shopify_listings').select('product_url').eq('bike_id', bike.id).eq('business_id', businessId).eq('status', 'listed').maybeSingle(),
         db.from('squarespace_listings').select('url').eq('bike_id', bike.id).eq('business_id', businessId).eq('status', 'listed').maybeSingle(),
-        db.from('bike_components').select('slot,brand,model,component:components(description)').eq('bike_id', bike.id).eq('business_id', businessId),
+        db.from('bike_components').select('slot,brand,model,description,spec_frozen,component:components(description)').eq('bike_id', bike.id).eq('business_id', businessId),
         db.from('inspection_faults').select('id,title,description,component,severity,parts_cost,labour_cost,status,decision_note,decided_at,created_at').eq('bike_id', bike.id).eq('business_id', businessId).order('created_at'),
         db.from('consignor_spec_submissions').select('items,status,submitted_at').eq('bike_id', bike.id).eq('business_id', businessId).maybeSingle(),
       ]);
       const links = [ { label: 'eBay', url: checked(ebay)?.listing_url }, { label: 'Shopify', url: checked(shopify)?.product_url }, { label: 'Website', url: checked(squarespace)?.url } ].flatMap(l => { const url = safePortalUrl(l.url); return url ? [{ label: l.label, url }] : []; });
-      const specs = checked(parts).map((x: any) => ({ category: x.slot, description: x.component?.description ?? '' })).filter((x: any) => x.description);
+      const specs = checked(parts).map((x: any) => ({ category: x.slot, description: (x.spec_frozen ? x.description : x.component?.description) ?? '' })).filter((x: any) => x.description);
       return { ...publicBike(bike, checked(a), links, specs), faults: checked(faults).map(publicFault), spec_parts: checked(parts).map((x: any) => ({ slot: x.slot, brand: x.brand ?? '', model: x.model ?? '' })), spec_submission: checked(sub) };
     }));
     const slotList = checked(await db.from('slot_categories').select('slot,label,category_slug').order('sort_order'));
