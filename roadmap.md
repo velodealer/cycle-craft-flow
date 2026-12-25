@@ -67,3 +67,9 @@ Invoice cancellation
 - [x] Retain cancelled invoices, restore eligible stock atomically and protect in-progress cancellation
 - [x] Add confirmation to invoice details and list; hide cancelled invoice actions and totals
 - [x] Seven Deno checks, rollback-only stock/permissions tests, five isolated browser checks; independent review clean. Live accounting cancellation and own sign-in remain unchecked
+
+Dealership connection isolation
+- [x] Typeform, QuickBooks and Shopify helpers and every caller scoped to their dealership; existing connections preserved
+- [x] Signed connection states, one-time Shopify handover and required integration business ID
+- [x] Deployed 22 affected functions; live new-account endpoint checks, rollback permission checks, seven Deno tests and three isolated Settings checks; independent review clean
+- [ ] Real second-account provider approval requires that provider's sign-in; current-user browser sign-in unavailable for external Supabase

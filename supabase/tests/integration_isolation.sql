@@ -32,3 +32,22 @@ BEGIN
   ASSERT n = 0, 'no connection may be without a dealership';
 END $$;
 ROLLBACK;
+
+-- The real second dealership's RLS identity (rolled back), not a service-role view.
+BEGIN;
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub', '91b833ae-03c8-4947-8e50-44dd68f1e1ee', true);
+DO $$
+DECLARE n integer; v jsonb;
+BEGIN
+  SELECT count(*) INTO n FROM integrations WHERE business_id = '3eb6de56-eb88-4836-b854-6891f01dce67';
+  ASSERT n=0, 'Other dealership connections visible';
+  SELECT count(*) INTO n FROM typeform_forms WHERE business_id = '3eb6de56-eb88-4836-b854-6891f01dce67';
+  ASSERT n=0, 'Other dealership forms visible';
+  SELECT get_integration_settings('quickbooks') INTO v;
+  ASSERT v IS NULL, 'Other dealership settings visible';
+  UPDATE integrations SET is_active=is_active WHERE name='quickbooks' AND business_id='3eb6de56-eb88-4836-b854-6891f01dce67';
+  GET DIAGNOSTICS n=ROW_COUNT;
+  ASSERT n=0, 'Other dealership connection was writable';
+END $$;
+ROLLBACK;

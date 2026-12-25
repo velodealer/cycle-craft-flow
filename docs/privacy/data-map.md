@@ -96,3 +96,7 @@ Supplier parts lists and stock history (parts_suppliers, parts_supplier_prices, 
 - Customer photos are copied to the public `bike-photos` bucket under `typeform/<response id>/`; HEIC photos are stored as JPEG and the HEIC copy removed. Failed copies are retried for 48 hours.
 - The notification email to dealership staff now also carries size, condition, faults, ownership, postcode, preferred contact method and the bike wanted. It goes only to the dealership's own notification recipients via the existing email processor.
 - When staff create a bike, the customer's description is copied to the bike as unverified claims; the customer is still an `external_owners` row under existing export and erasure rules.
+
+## Dealership provider connection isolation
+
+Typeform, QuickBooks and Shopify reads, token refreshes, writes, listings and imports use the record owner's dealership only. Signed Typeform/QuickBooks connection state carries the initiating dealership; Shopify holds a newly approved store in service-role-only `shopify_oauth_states.pending` until a signed-in manager claims its one-time code. Purpose: attach the store requested by that manager (contract/legitimate interests); no new customer fields or processor. The claim expires in seven days, is removed when used, and stale holds are purged on the next Shopify callback. Existing form/invoice retention is unchanged. No access tokens travel to the browser.
