@@ -145,7 +145,7 @@ mutation velodealerPartSet($input: ProductSetInput!) {
 export async function pushPartToShopify(supabase: Client, part: any) {
   const blockers = partReadiness(part);
   if (blockers.length) throw new Error(blockers.join(' '));
-  const settings = await requireShopify(supabase);
+  const settings = await requireShopify(supabase, part.business_id);
   const affix = (await loadChannelSettings(supabase, part.business_id)).affixes.shopify;
   const price = await channelPrice(supabase, part.business_id, 'shopify', Number(part.sale_price));
   const images = (part.listing_photos ?? []).filter((u: string) => /^https?:\/\//.test(u)).slice(0, 10);
@@ -177,7 +177,7 @@ export async function pushPartToShopify(supabase: Client, part: any) {
 
 export async function markPartSoldOutOnShopify(supabase: Client, part: any): Promise<boolean> {
   if (!part.shopify_inventory_item_id) return false;
-  const settings = await requireShopify(supabase);
+  const settings = await requireShopify(supabase, part.business_id);
   await setInventory(settings, part.shopify_inventory_item_id, 0);
   await savePart(supabase, part.id, { shopify_listing_status: 'sold_out', shopify_last_error: null });
   return true;
@@ -185,7 +185,7 @@ export async function markPartSoldOutOnShopify(supabase: Client, part: any): Pro
 
 export async function removePartFromShopify(supabase: Client, part: any): Promise<boolean> {
   if (!part.shopify_product_id) return false;
-  const settings = await requireShopify(supabase);
+  const settings = await requireShopify(supabase, part.business_id);
   const d = await shopifyGraphql(settings,
     `mutation velodealerPartDelete($input: ProductDeleteInput!) { productDelete(input: $input) { deletedProductId userErrors { message } } }`,
     { input: { id: part.shopify_product_id } });

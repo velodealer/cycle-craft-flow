@@ -41,6 +41,7 @@ Deno.serve(async (req) => {
 
   let bikeId: string | undefined;
   let stockTable: 'parts' | 'bikes' = 'bikes';
+  let businessId = '';
   try {
     const parsed = z.object({ bike_id: z.string().uuid().optional(), part_id: z.string().uuid().optional() }).refine((v) => !!v.bike_id !== !!v.part_id, 'Supply one bike or part').safeParse(await req.json().catch(() => null));
     if (!parsed.success) return json({ error: parsed.error.flatten() }, 400);
@@ -58,6 +59,7 @@ Deno.serve(async (req) => {
     if (bikeError) throw new Error(bikeError.message);
     if (!row) return json({ error: 'Stock item not found' }, 404);
     const bike = exchangeStockPurchase(row, stockTable);
+    businessId = bike.business_id;
     if (stockTable === 'parts' && bike.quickbooks_purchase_journal_id) return json({ ok: true, skipped: 'Stock posting already recorded', journal_id: bike.quickbooks_purchase_journal_id });
 
     const { data: connection, error: connectionError } = await supabase.from('integrations').select('is_active').eq('name', 'quickbooks').eq('business_id', bike.business_id).maybeSingle();
@@ -203,7 +205,7 @@ Deno.serve(async (req) => {
     let pending = e instanceof QboFeatureUnavailable;
     if (!pending && isFeatureFault(message)) {
       pending = true;
-      await refreshCapabilities(supabase).catch(() => null);
+      if (businessId) await refreshCapabilities(supabase, businessId).catch(() => null);
       message =
         'This posting is waiting on QuickBooks: the company\'s current QuickBooks version rejected part of it. ' +
         'Check Settings → Integrations → QuickBooks for the feature or account that is missing, then retry. ' +

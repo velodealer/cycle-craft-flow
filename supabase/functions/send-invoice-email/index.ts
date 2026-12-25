@@ -56,7 +56,7 @@ Deno.serve(async (req) => {
     if (!inv.quickbooks_invoice_id) {
       return json({ error: 'This invoice is not in QuickBooks yet — sync it to QuickBooks first, then email it' }, 409);
     }
-    const qbo = await fetchQboInvoiceLink(supabase as any, inv.quickbooks_invoice_id);
+    const qbo = await fetchQboInvoiceLink(supabase as any, inv.quickbooks_invoice_id, inv.business_id);
     const docNo = qbo.docNumber || inv.invoice_number;
     const bizName = biz?.name || 'VeloDealer';
     const { data: brandRow } = await supabase.from('app_settings').select('value').eq('key', `invoice_branding:${inv.business_id}`).maybeSingle();

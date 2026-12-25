@@ -93,10 +93,11 @@ export function redirectUri() {
   return `${functionsBase()}/quickbooks-oauth`;
 }
 
-export async function loadIntegration(supabase: ReturnType<typeof serviceClient>, businessId?: string) {
-  let query = supabase.from('integrations').select('*').eq('name', QBO_INTEGRATION_NAME);
-  if (businessId) query = query.eq('business_id', businessId);
-  const { data, error } = await query.maybeSingle();
+/** One dealership's QuickBooks connection. The dealership is required so one dealer can never use another's books. */
+export async function loadIntegration(supabase: ReturnType<typeof serviceClient>, businessId: string) {
+  if (!businessId) throw new Error('QuickBooks: missing dealership');
+  const { data, error } = await supabase.from('integrations').select('*')
+    .eq('name', QBO_INTEGRATION_NAME).eq('business_id', businessId).maybeSingle();
   if (error) throw new Error(`Failed to load QuickBooks integration: ${error.message}`);
   return data;
 }
@@ -104,8 +105,8 @@ export async function loadIntegration(supabase: ReturnType<typeof serviceClient>
 export async function saveSettings(
   supabase: ReturnType<typeof serviceClient>,
   settings: QboSettings,
-  isActive = true,
-  businessId?: string,
+  isActive: boolean,
+  businessId: string,
 ) {
   const existing = await loadIntegration(supabase, businessId);
   const merged = { ...(existing?.settings as QboSettings ?? {}), ...settings };
@@ -117,7 +118,7 @@ export async function saveSettings(
     if (error) throw new Error(error.message);
   } else {
     const { error } = await supabase.from('integrations').insert({
-      ...(businessId ? { business_id: businessId } : {}),
+      business_id: businessId,
       name: QBO_INTEGRATION_NAME,
       display_name: 'QuickBooks Online',
       is_active: isActive,
@@ -172,13 +173,13 @@ async function refreshAccessToken(refreshToken: string) {
 export async function markReconnectRequired(
   supabase: ReturnType<typeof serviceClient>,
   message: string,
-  businessId?: string,
+  businessId: string,
 ) {
   await saveSettings(supabase, { auth_error: message }, false, businessId);
 }
 
 /** Returns a valid access token + realm id, refreshing and persisting when needed. */
-export async function getQboAuth(supabase: ReturnType<typeof serviceClient>, businessId?: string) {
+export async function getQboAuth(supabase: ReturnType<typeof serviceClient>, businessId: string) {
   const integration = await loadIntegration(supabase, businessId);
   const settings = (integration?.settings ?? {}) as QboSettings;
   if (!integration?.is_active || !settings.refresh_token || !settings.realm_id) {
@@ -286,17 +287,18 @@ export function qboErrorInfo(e: unknown): { status: number | null; intuitTid: st
  */
 export async function qboFetchAuthed(
   supabase: ReturnType<typeof serviceClient>,
+  businessId: string,
   path: string,
   init: RequestInit = {},
 ) {
-  const auth = await getQboAuth(supabase);
+  const auth = await getQboAuth(supabase, businessId);
   try {
     return await qboFetch(auth.accessToken, auth.realmId, path, init);
   } catch (e) {
     if ((e as Error & { status?: number }).status !== 401) throw e;
     // Force a refresh by clearing the cached access token, then retry once.
-    await saveSettings(supabase, { access_token: undefined, access_token_expires_at: undefined });
-    const fresh = await getQboAuth(supabase);
+    await saveSettings(supabase, { access_token: undefined, access_token_expires_at: undefined }, true, businessId);
+    const fresh = await getQboAuth(supabase, businessId);
     return await qboFetch(fresh.accessToken, fresh.realmId, path, init);
   }
 }
@@ -384,7 +386,7 @@ export async function fetchCapabilities(
 }
 
 /** Re-reads and stores the capability profile. */
-export async function refreshCapabilities(supabase: ReturnType<typeof serviceClient>, businessId?: string) {
+export async function refreshCapabilities(supabase: ReturnType<typeof serviceClient>, businessId: string) {
   const { accessToken, realmId, settings } = await getQboAuth(supabase, businessId);
   try {
     const capabilities = await fetchCapabilities(accessToken, realmId, settings.accounts ?? {});
@@ -405,8 +407,8 @@ export async function refreshCapabilities(supabase: ReturnType<typeof serviceCli
 export async function ensureCapabilities(
   supabase: ReturnType<typeof serviceClient>,
   settings: QboSettings,
-  force = false,
-  businessId?: string,
+  force: boolean,
+  businessId: string,
 ): Promise<QboCapabilities | null> {
   const checked = settings.capabilities_checked_at ? Date.parse(settings.capabilities_checked_at) : 0;
   const fresh = settings.capabilities && Date.now() - checked < CAPABILITIES_TTL_MS;

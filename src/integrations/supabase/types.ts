@@ -2091,7 +2091,7 @@ export type Database = {
       integrations: {
         Row: {
           api_key: string | null
-          business_id: string | null
+          business_id: string
           created_at: string
           display_name: string
           id: string
@@ -2104,7 +2104,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           api_key?: string | null
-          business_id?: string | null
+          business_id: string
           created_at?: string
           display_name: string
           id?: string
@@ -2116,7 +2116,7 @@ export type Database = {
         }
         Update: {
           api_key?: string | null
-          business_id?: string | null
+          business_id?: string
           created_at?: string
           display_name?: string
           id?: string
@@ -3886,17 +3886,20 @@ export type Database = {
       shopify_oauth_states: {
         Row: {
           created_at: string
+          pending: Json | null
           shop: string
           state: string
         }
         ComputedFields: never
         Insert: {
           created_at?: string
+          pending?: Json | null
           shop: string
           state: string
         }
         Update: {
           created_at?: string
+          pending?: Json | null
           shop?: string
           state?: string
         }

@@ -48,6 +48,11 @@ export default function Auth() {
     }
   };
 
+  // A store approved on Shopify comes back here with a one-time code; keep it (also for people
+  // already signed in) until Settings attaches the store to their dealership.
+  const shopifyClaim = new URLSearchParams(window.location.search).get('claim');
+  if (shopifyClaim) localStorage.setItem('shopify_claim', shopifyClaim);
+
   if (user) {
     return <Navigate to={isInvestorOnly(roles) ? "/investor" : "/dashboard"} replace />;
   }

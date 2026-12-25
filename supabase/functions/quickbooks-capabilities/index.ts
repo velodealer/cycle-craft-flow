@@ -32,10 +32,11 @@ Deno.serve(async (req) => {
 
   const { data: profile } = await supabase
     .from('profiles')
-    .select('role')
+    .select('role, business_id')
     .eq('user_id', user.id)
     .maybeSingle();
-  if (!profile || !['admin', 'owner', 'accountant'].includes(profile.role)) {
+  const businessId = profile?.business_id as string | undefined;
+  if (!profile || !businessId || !['admin', 'owner', 'accountant'].includes(profile.role)) {
     return json({ error: 'Not allowed' }, 403);
   }
 
@@ -43,17 +44,17 @@ Deno.serve(async (req) => {
     const body = await req.json().catch(() => ({}));
     const force = body?.force === true;
 
-    const integration = await loadIntegration(supabase);
+    const integration = await loadIntegration(supabase, businessId);
     const settings = (integration?.settings ?? {}) as QboSettings;
     if (!integration?.is_active || !settings.refresh_token) {
       return json({ connected: false, capabilities: null });
     }
 
     const capabilities = force
-      ? await refreshCapabilities(supabase)
-      : await ensureCapabilities(supabase, settings);
+      ? await refreshCapabilities(supabase, businessId)
+      : await ensureCapabilities(supabase, settings, false, businessId);
 
-    const after = await loadIntegration(supabase);
+    const after = await loadIntegration(supabase, businessId);
     const s = (after?.settings ?? {}) as QboSettings;
 
     return json({

@@ -21,7 +21,7 @@ async function pdfWith(accessToken: string, realmId: string, id: string) {
 }
 
 /** Downloads QuickBooks' PDF for an invoice as base64. Throws with the QuickBooks status/body on failure. */
-export async function fetchQboInvoicePdf(supabase: Client, qboInvoiceId: string, businessId?: string): Promise<string> {
+export async function fetchQboInvoicePdf(supabase: Client, qboInvoiceId: string, businessId: string): Promise<string> {
   let auth = await getQboAuth(supabase, businessId);
   let res = await pdfWith(auth.accessToken, auth.realmId, qboInvoiceId);
   if (res.status === 401) {
@@ -38,9 +38,9 @@ export async function fetchQboInvoicePdf(supabase: Client, qboInvoiceId: string,
 }
 
 /** Customer-facing QuickBooks link; only exists when online payments are switched on in QuickBooks. */
-export async function fetchQboInvoiceLink(supabase: Client, qboInvoiceId: string): Promise<{ link: string | null; docNumber: string | null }> {
+export async function fetchQboInvoiceLink(supabase: Client, qboInvoiceId: string, businessId: string): Promise<{ link: string | null; docNumber: string | null }> {
   try {
-    const auth = await getQboAuth(supabase);
+    const auth = await getQboAuth(supabase, businessId);
     const r = await qboFetch(auth.accessToken, auth.realmId, `/invoice/${encodeURIComponent(qboInvoiceId)}?include=invoiceLink&minorversion=70`);
     return { link: r?.Invoice?.InvoiceLink || null, docNumber: r?.Invoice?.DocNumber || null };
   } catch {

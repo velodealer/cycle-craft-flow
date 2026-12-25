@@ -22,8 +22,8 @@ Deno.serve(async (req) => {
       return json({ error: inv.sync_error ? `Not in QuickBooks yet: ${inv.sync_error}` : 'This invoice has not been sent to QuickBooks yet', not_synced: true }, 409);
     }
     const [pdf, link] = await Promise.all([
-      fetchQboInvoicePdf(supabase, inv.quickbooks_invoice_id),
-      fetchQboInvoiceLink(supabase, inv.quickbooks_invoice_id),
+      fetchQboInvoicePdf(supabase, inv.quickbooks_invoice_id, inv.business_id),
+      fetchQboInvoiceLink(supabase, inv.quickbooks_invoice_id, inv.business_id),
     ]);
     return json({ pdf_base64: pdf, app_url: qboInvoiceAppUrl(inv.quickbooks_invoice_id), customer_link: link.link, doc_number: link.docNumber });
   } catch (e) {

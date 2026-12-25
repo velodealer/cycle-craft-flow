@@ -58,12 +58,13 @@ export const saveCycleCourierSettings = async (
 
   const { data, error } = await supabase
     .from('integrations')
+    // The database stamps the signed-in person's dealership on the new row.
     .insert({
       name: 'cycle_courier_co',
       display_name: 'Cycle Courier Co',
       webhook_secret: webhookSecret,
       is_active: true,
-    })
+    } as any)
     .select(COLS)
     .single();
 

@@ -3,6 +3,7 @@
 // POST { action }      → authenticated JSON API
 import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
 import { allowedOrigin } from '../_shared/ebay-oauth-origin.ts';
+import { signState, verifyState } from '../_shared/oauth-state.ts';
 import { sendNotification, loadEmailSettings, appUrl } from '../_shared/email.ts';
 import { submissionEmail } from '../_shared/email-templates.ts';
 import {
@@ -30,37 +31,9 @@ const json = (body: unknown, status = 200) =>
 
 const FALLBACK_APP_ORIGIN = 'https://id-preview--ccc5c487-99e6-4e3f-8a56-0755e4113f30.lovable.app';
 
-// OAuth state is signed by us when a signed-in admin starts the connection,
-// so only connections our admins start are accepted and redirected.
-const STATE_TTL_MS = 30 * 60 * 1000;
-const b64u = (buf: ArrayBuffer | Uint8Array) =>
-  btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-async function hmac(data: string): Promise<string> {
-  const secret = Deno.env.get('TYPEFORM_CLIENT_SECRET') || '';
-  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
-  return b64u(await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(data)));
-}
-async function signState(origin: string): Promise<string> {
-  const payload = b64u(new TextEncoder().encode(JSON.stringify({ o: origin, e: Date.now() + STATE_TTL_MS, n: crypto.randomUUID() })));
-  return `${payload}.${await hmac(payload)}`;
-}
-/** Returns the admin-chosen origin if the state is genuine and unexpired, else null. */
-async function verifyState(state: string | null): Promise<string | null> {
-  if (!state || !Deno.env.get('TYPEFORM_CLIENT_SECRET')) return null;
-  const [payload, sig] = state.split('.');
-  if (!payload || !sig) return null;
-  const expected = await hmac(payload);
-  if (expected.length !== sig.length) return null;
-  let diff = 0;
-  for (let i = 0; i < sig.length; i++) diff |= sig.charCodeAt(i) ^ expected.charCodeAt(i);
-  if (diff !== 0) return null;
-  try {
-    const p = JSON.parse(atob(payload.replace(/-/g, '+').replace(/_/g, '/')));
-    if (typeof p.e !== 'number' || p.e < Date.now()) return null;
-    return allowedOrigin(String(p.o), FALLBACK_APP_ORIGIN);
-  } catch { /* ignore */ }
-  return null;
-}
+// OAuth state is signed by us when a signed-in admin starts the connection, and carries
+// their dealership, so the reply is only ever saved against the dealership that asked.
+const stateSecret = () => Deno.env.get('TYPEFORM_CLIENT_SECRET') || '';
 
 const backToApp = (origin: string, params: Record<string, string>) => {
   const qs = new URLSearchParams({ tab: 'integrations', ...params });
@@ -78,8 +51,9 @@ Deno.serve(async (req) => {
 
   // ---- OAuth callback from Typeform (browser redirect, no JWT) ----
   if (req.method === 'GET' && url.searchParams.get('code')) {
-    const stateOrigin = await verifyState(url.searchParams.get('state'));
-    if (!stateOrigin) {
+    const st = await verifyState<{ o: string; b: string }>(stateSecret(), url.searchParams.get('state'));
+    const stateOrigin = st?.b ? allowedOrigin(String(st.o), FALLBACK_APP_ORIGIN) : null;
+    if (!st?.b || !stateOrigin) {
       return backToApp(FALLBACK_APP_ORIGIN, { typeform: 'error', message: 'This connection link is invalid or has expired. Please press Connect again.' });
     }
     try {
@@ -119,7 +93,7 @@ Deno.serve(async (req) => {
         // Non-fatal
       }
 
-      await saveSettings(supabase, {
+      await saveSettings(supabase, st.b, {
         access_token: tokens.access_token,
         refresh_token: tokens.refresh_token,
         access_token_expires_at: new Date(Date.now() + (tokens.expires_in - 60) * 1000).toISOString(),
@@ -138,7 +112,7 @@ Deno.serve(async (req) => {
   }
 
   // ---- Authenticated JSON API ----
-  let callerBusinessId: string | null = null;
+  let callerBusinessId = '';
   try {
     const user = await requireUser(req, supabase);
     await requireAdmin(supabase, user.id);
@@ -147,17 +121,28 @@ Deno.serve(async (req) => {
       .select('business_id')
       .eq('user_id', user.id)
       .maybeSingle();
-    callerBusinessId = (callerProfile as any)?.business_id ?? null;
+    callerBusinessId = (callerProfile as any)?.business_id ?? '';
+    if (!callerBusinessId) throw new Error('Your account is not linked to a dealership');
   } catch (e) {
     return json({ error: (e as Error).message }, 401);
   }
+
+  // A form belongs to one dealership: another dealership's form is never read or changed.
+  const ownForm = async (formId: string) => {
+    const { data, error } = await supabase.from('typeform_forms').select('*').eq('form_id', formId).maybeSingle();
+    if (error) throw new Error(error.message);
+    if (data && (data as any).business_id !== callerBusinessId) {
+      throw Object.assign(new Error('That form is not available to your dealership'), { status: 403 });
+    }
+    return data as any;
+  };
 
   try {
     const body = req.method === 'POST' ? await req.json().catch(() => ({})) : {};
     const action = body.action || url.searchParams.get('action') || 'status';
 
     if (action === 'status') {
-      const integration = await loadIntegration(supabase);
+      const integration = await loadIntegration(supabase, callerBusinessId);
       const settings = (integration?.settings ?? {}) as TypeformSettings;
       const expiresAt = settings.access_token_expires_at ? Date.parse(settings.access_token_expires_at) : 0;
       const accessValid = Boolean(settings.access_token && expiresAt > Date.now());
@@ -178,13 +163,13 @@ Deno.serve(async (req) => {
         response_type: 'code',
         scope: 'forms:read responses:read webhooks:read webhooks:write offline',
         redirect_uri: redirectUri(),
-        state: await signState(String(body.app_origin ?? '') || FALLBACK_APP_ORIGIN),
+        state: await signState(stateSecret(), { o: String(body.app_origin ?? '') || FALLBACK_APP_ORIGIN, b: callerBusinessId }),
       });
       return json({ url: `https://api.typeform.com/oauth/authorize?${params}` });
     }
 
     if (action === 'forms') {
-      const { accessToken } = await getTypeformAuth(supabase);
+      const { accessToken } = await getTypeformAuth(supabase, callerBusinessId);
       const data = await typeformFetch(accessToken, '/forms?page_size=200');
       const forms = (data?.items ?? []).map((f: any) => ({
         id: f.id,
@@ -192,7 +177,7 @@ Deno.serve(async (req) => {
       }));
 
       // Merge with stored enabled state and field maps.
-      const { data: stored } = await supabase.from('typeform_forms').select('*');
+      const { data: stored } = await supabase.from('typeform_forms').select('*').eq('business_id', callerBusinessId);
       const storedById = new Map((stored ?? []).map((s: any) => [s.form_id, s]));
       return json({
         forms: forms.map((f: any) => ({
@@ -206,7 +191,7 @@ Deno.serve(async (req) => {
     if (action === 'form_fields') {
       const formId = String(body.form_id ?? '').trim();
       if (!formId) return json({ error: 'form_id is required' }, 400);
-      const { accessToken } = await getTypeformAuth(supabase);
+      const { accessToken } = await getTypeformAuth(supabase, callerBusinessId);
       const data = await typeformFetch(accessToken, `/forms/${formId}`);
       const fields = flattenFormFields(data?.fields ?? []);
       return json({ fields });
@@ -218,13 +203,9 @@ Deno.serve(async (req) => {
       const enabled = Boolean(body.enabled);
       if (!formId) return json({ error: 'form_id is required' }, 400);
 
-      const { accessToken } = await getTypeformAuth(supabase);
+      const { accessToken } = await getTypeformAuth(supabase, callerBusinessId);
 
-      const { data: existing } = await supabase
-        .from('typeform_forms')
-        .select('*')
-        .eq('form_id', formId)
-        .maybeSingle();
+      const existing = await ownForm(formId);
       const tag = (existing as any)?.webhook_tag || 'velodealer';
 
       // If Typeform refuses, do NOT record the form as enabled — the error surfaces to the UI.
@@ -264,11 +245,7 @@ Deno.serve(async (req) => {
         return json({ error: 'field_map must be an object' }, 400);
       }
 
-      const { data: existing } = await supabase
-        .from('typeform_forms')
-        .select('id')
-        .eq('form_id', formId)
-        .maybeSingle();
+      const existing = await ownForm(formId);
       if (existing) {
         const { error } = await supabase
           .from('typeform_forms')
@@ -292,15 +269,11 @@ Deno.serve(async (req) => {
       const formId = String(body.form_id ?? '').trim();
       if (!formId) return json({ error: 'form_id is required' }, 400);
 
-      const { data: stored } = await supabase
-        .from('typeform_forms')
-        .select('webhook_tag')
-        .eq('form_id', formId)
-        .maybeSingle();
+      const stored = await ownForm(formId);
       const tag = (stored as any)?.webhook_tag || 'velodealer';
       const expectedUrl = `${functionsBase()}/typeform-webhook`;
 
-      const { accessToken } = await getTypeformAuth(supabase);
+      const { accessToken } = await getTypeformAuth(supabase, callerBusinessId);
       try {
         const hook = await typeformFetch(accessToken, `/forms/${formId}/webhooks/${encodeURIComponent(tag)}`);
         return json({
@@ -325,14 +298,10 @@ Deno.serve(async (req) => {
       const formId = String(body.form_id ?? '').trim();
       if (!formId) return json({ error: 'form_id is required' }, 400);
 
-      const { data: stored } = await supabase
-        .from('typeform_forms')
-        .select('id, webhook_tag')
-        .eq('form_id', formId)
-        .maybeSingle();
+      const stored = await ownForm(formId);
       const tag = (stored as any)?.webhook_tag || 'velodealer';
 
-      const { accessToken } = await getTypeformAuth(supabase);
+      const { accessToken } = await getTypeformAuth(supabase, callerBusinessId);
       await setTypeformWebhook(accessToken, formId, tag, true);
 
       if (stored) {
@@ -357,14 +326,10 @@ Deno.serve(async (req) => {
       const formId = String(body.form_id ?? '').trim();
       if (!formId) return json({ error: 'form_id is required' }, 400);
 
-      const { data: stored } = await supabase
-        .from('typeform_forms')
-        .select('field_map, business_id')
-        .eq('form_id', formId)
-        .maybeSingle();
+      const stored = await ownForm(formId);
       const fieldMap = ((stored as any)?.field_map ?? {}) as Record<string, string>;
 
-      const { accessToken } = await getTypeformAuth(supabase);
+      const { accessToken } = await getTypeformAuth(supabase, callerBusinessId);
       let data: any;
       try {
         data = await typeformFetch(accessToken, `/forms/${formId}/responses?page_size=25`);
@@ -414,12 +379,12 @@ Deno.serve(async (req) => {
           raw_payload: { event_type: 'fetched', form_response: formResponse },
           ...extracted,
           status: 'new',
-          business_id: (stored as any)?.business_id ?? callerBusinessId,
+          business_id: callerBusinessId,
         });
         if (error) throw new Error(error.message);
         imported++;
         try {
-          const notificationBusinessId = (stored as any)?.business_id ?? callerBusinessId;
+          const notificationBusinessId = callerBusinessId;
           const settings = await loadEmailSettings(supabase, notificationBusinessId);
           const mail = submissionEmail(extracted, appUrl(settings), formResponse);
           await sendNotification(supabase, 'submission_received', mail.subject, mail.html, notificationBusinessId);
@@ -432,7 +397,7 @@ Deno.serve(async (req) => {
     }
 
     if (action === 'rehost_photos') {
-      const { accessToken } = await getTypeformAuth(supabase);
+      const { accessToken } = await getTypeformAuth(supabase, callerBusinessId);
       const { data: rows, error: loadError } = await supabase
         .from('typeform_submissions')
         .select('id, response_id, photo_urls')
@@ -470,14 +435,15 @@ Deno.serve(async (req) => {
 
 
     if (action === 'disconnect') {
-      const integration = await loadIntegration(supabase);
+      const integration = await loadIntegration(supabase, callerBusinessId);
       if (integration) {
         // Best-effort: remove any registered webhooks so Typeform stops calling us.
         try {
-          const { accessToken } = await getTypeformAuth(supabase);
+          const { accessToken } = await getTypeformAuth(supabase, callerBusinessId);
           const { data: stored } = await supabase
             .from('typeform_forms')
             .select('form_id, webhook_tag, enabled')
+            .eq('business_id', callerBusinessId)
             .eq('enabled', true);
           for (const row of stored ?? []) {
             try {
@@ -488,6 +454,7 @@ Deno.serve(async (req) => {
             await supabase
               .from('typeform_forms')
               .update({ enabled: false })
+              .eq('business_id', callerBusinessId)
               .eq('form_id', (row as any).form_id);
           }
         } catch (err) {
@@ -511,6 +478,6 @@ Deno.serve(async (req) => {
     return json({ error: `Unknown action: ${action}` }, 400);
   } catch (e) {
     console.error('typeform-oauth error', e);
-    return json({ error: (e as Error).message }, 500);
+    return json({ error: (e as Error).message }, (e as { status?: number }).status ?? 500);
   }
 });

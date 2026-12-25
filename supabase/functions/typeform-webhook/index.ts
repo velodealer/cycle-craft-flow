@@ -96,15 +96,19 @@ Deno.serve(async (req) => {
       .eq('form_id', formId)
       .maybeSingle();
 
-    if (!formRow) {
-      console.warn(`typeform-webhook: no stored form row for ${formId} — saving with no field mapping`);
-    } else if (!(formRow as any).enabled) {
+    // A form we hold no record of belongs to no dealership, so there is nowhere safe to file it.
+    const businessId = (formRow as any)?.business_id as string | undefined;
+    if (!formRow || !businessId) {
+      console.warn(`typeform-webhook: form ${formId} is not linked to a dealership — ignored`);
+      return json({ ok: true, ignored: 'unknown_form' });
+    }
+    if (!(formRow as any).enabled) {
       console.warn(`typeform-webhook: form ${formId} is switched off locally — saving anyway`);
     }
 
     // Typeform normally sends the questions with the answers; fetch them only when it has not.
     formResponse = await withDefinition(formResponse, async () =>
-      typeformFetch((await getTypeformAuth(supabase)).accessToken, `/forms/${formId}`));
+      typeformFetch((await getTypeformAuth(supabase, businessId)).accessToken, `/forms/${formId}`));
 
     const fieldMap = ((formRow as any)?.field_map ?? {}) as Record<string, string>;
     const extracted = extractFromFormResponse(formResponse, fieldMap);
@@ -112,7 +116,7 @@ Deno.serve(async (req) => {
 
     if (extracted.photo_urls.length) {
       try {
-        const { accessToken } = await getTypeformAuth(supabase);
+        const { accessToken } = await getTypeformAuth(supabase, businessId);
         extracted.photo_urls = await rehostTypeformFiles(
           supabase,
           accessToken,
@@ -124,19 +128,6 @@ Deno.serve(async (req) => {
       }
     }
 
-
-    // Business comes from the stored form; fall back to the oldest active business.
-    let businessId = (formRow as any)?.business_id as string | undefined;
-    if (!businessId) {
-      const { data: fallback } = await supabase
-        .from('businesses')
-        .select('id')
-        .eq('status', 'active')
-        .order('created_at', { ascending: true })
-        .limit(1)
-        .maybeSingle();
-      businessId = (fallback as any)?.id;
-    }
 
     const { error } = await supabase.from('typeform_submissions').insert({
       form_id: formId,

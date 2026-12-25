@@ -3,9 +3,11 @@
 // POST { action }         → authenticated JSON API
 import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
 import { allowedOrigin } from '../_shared/ebay-oauth-origin.ts';
+import { callerBusiness } from '../_shared/tenant.ts';
 import {
   serviceClient,
   loadIntegration,
+  loadIntegrationByShop,
   loadSettings,
   saveSettings,
   normaliseShopDomain,
@@ -64,6 +66,7 @@ const toSignUp = (shop: string, params: Record<string, string> = {}) => {
   });
 };
 
+const CLAIM_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 const WEBHOOK_TOPICS = ['orders/paid', 'orders/cancelled', 'refunds/create'];
 // Compliance topics and app/uninstalled are declared in shopify.app.toml.
 
@@ -126,19 +129,28 @@ Deno.serve(async (req) => {
         if (active) locationId = active.id;
       } catch { /* non-fatal */ }
 
-      await saveSettings(supabase, {
-        shop_domain: shop,
-        access_token: tokens.access_token,
-        scope: tokens.scope,
-        shop_name: shopName,
-        location_id: locationId,
-        connected_at: new Date().toISOString(),
+      // Shopify's install page cannot tell us which dealership started this, so the
+      // approved store is held here until a signed-in admin claims it with this one-time code.
+      const claim = crypto.randomUUID();
+      await supabase.from('shopify_oauth_states').delete().lt('created_at', new Date(Date.now() - CLAIM_TTL_MS).toISOString());
+      const { error: holdErr } = await supabase.from('shopify_oauth_states').insert({
+        state: `claim|${claim}`,
+        shop,
+        pending: {
+          shop_domain: shop,
+          access_token: tokens.access_token,
+          scope: tokens.scope,
+          shop_name: shopName,
+          location_id: locationId,
+          connected_at: new Date().toISOString(),
+        },
       });
+      if (holdErr) throw new Error('Could not save the approved store — please try again');
 
       await ensureWebhooks(connection, WEBHOOK_TOPICS, webhookUrl());
 
-      if (isInstallState(state)) return toSignUp(shop);
-      return backToApp(safeOrigin(state), { shopify: 'connected' });
+      if (isInstallState(state)) return toSignUp(shop, { claim });
+      return backToApp(safeOrigin(state), { shopify: 'connected', claim });
     } catch (e) {
       console.error('Shopify callback error', e);
       const message = String((e as Error).message).slice(0, 300);
@@ -151,10 +163,13 @@ Deno.serve(async (req) => {
 
   // ---- Authenticated JSON API ----
   let userId: string;
+  let businessId = '';
   try {
     const user = await requireUser(req, supabase);
     await requireRole(supabase, user.id, ['admin', 'owner']);
     userId = user.id;
+    businessId = (await callerBusiness(supabase, req))?.businessId ?? '';
+    if (!businessId) throw new Error('Your account is not linked to a dealership');
   } catch (e) {
     return json({ error: (e as Error).message }, 401);
   }
@@ -164,7 +179,7 @@ Deno.serve(async (req) => {
     const action = body.action || url.searchParams.get('action') || 'status';
 
     if (action === 'status') {
-      const row = await loadIntegration(supabase);
+      const row = await loadIntegration(supabase, businessId);
       const settings = ((row?.settings ?? {}) as ShopifySettings) || {};
       return json({
         connected: Boolean(row?.is_active && settings.access_token && settings.shop_domain),
@@ -189,8 +204,28 @@ Deno.serve(async (req) => {
       });
     }
 
+    // Hands a just-approved store to the caller's dealership. One use only.
+    if (action === 'claim') {
+      const code = String(body.claim ?? '');
+      if (!/^[0-9a-f-]{36}$/i.test(code)) return json({ error: 'That Shopify connection link is not valid' }, 400);
+      const key = `claim|${code}`;
+      const { data: held } = await supabase.from('shopify_oauth_states').select('shop, created_at').eq('state', key).maybeSingle();
+      if (!held || Date.now() - new Date(held.created_at).getTime() > CLAIM_TTL_MS) {
+        return json({ error: 'That Shopify connection has expired — press Connect again' }, 410);
+      }
+      const other = await loadIntegrationByShop(supabase, held.shop);
+      if (other && (other as any).is_active && (other as any).business_id !== businessId) {
+        return json({ error: 'That Shopify store is already connected to another VeloDealer account' }, 409);
+      }
+      const { data: taken } = await supabase.from('shopify_oauth_states').delete().eq('state', key).select('pending').maybeSingle();
+      if (!taken?.pending) return json({ error: 'That Shopify connection has already been used' }, 410);
+      await saveSettings(supabase, businessId, taken.pending as ShopifySettings);
+      console.log(`Shopify store ${held.shop} claimed by ${userId}`);
+      return json({ ok: true });
+    }
+
     if (action === 'save_settings') {
-      const settings = await saveSettings(supabase, {
+      const settings = await saveSettings(supabase, businessId, {
         auto_list: Boolean(body.auto_list),
         product_type: typeof body.product_type === 'string' ? body.product_type.slice(0, 80) : undefined,
         vendor: typeof body.vendor === 'string' ? body.vendor.slice(0, 80) : undefined,
@@ -200,14 +235,14 @@ Deno.serve(async (req) => {
     }
 
     if (action === 'locations') {
-      const settings = await loadSettings(supabase);
+      const settings = await loadSettings(supabase, businessId);
       if (!settings.access_token || !settings.shop_domain) return json({ locations: [] });
       const list = await fetchLocations(settings as { shop_domain: string; access_token: string });
       return json({ locations: list.map((l) => ({ id: l.id, name: l.name })) });
     }
 
     if (action === 'disconnect') {
-      const row = await loadIntegration(supabase);
+      const row = await loadIntegration(supabase, businessId);
       if (row) {
         const { error } = await supabase
           .from('integrations')

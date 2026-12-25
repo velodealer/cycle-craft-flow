@@ -32,13 +32,13 @@ Deno.serve(async (req) => {
     if (!bikeId) return json({ error: 'bike_id is required' }, 400);
 
     const { data: bike, error } = await supabase.from('bikes')
-      .select('id, reference, purchase_price, status, break_qb_posting_id')
+      .select('id, business_id, reference, purchase_price, status, break_qb_posting_id')
       .eq('id', bikeId).maybeSingle();
     if (error) throw new Error(error.message);
     if (!bike) return json({ error: 'Bike not found' }, 404);
     if (bike.break_qb_posting_id) return json({ ok: true, skipped: 'Already posted', qb_journal_id: bike.break_qb_posting_id });
 
-    const { data: integ } = await supabase.from('integrations').select('is_active').eq('name', 'quickbooks').maybeSingle();
+    const { data: integ } = await supabase.from('integrations').select('is_active').eq('name', 'quickbooks').eq('business_id', bike.business_id).maybeSingle();
     if (!integ?.is_active) return json({ ok: true, skipped: 'QuickBooks is not connected' });
 
     // Kept parts are the in-stock inventory rows the break created.
@@ -59,8 +59,8 @@ Deno.serve(async (req) => {
     const keptTotal = r2(keptItems.reduce((s, i) => s + i.amount, 0));
     const writtenOff = isSplit ? r2(Math.max(0, purchase - keptTotal)) : 0;
 
-    const { accessToken, realmId, settings } = await getQboAuth(supabase);
-    const capabilities = await ensureCapabilities(supabase, settings);
+    const { accessToken, realmId, settings } = await getQboAuth(supabase, bike.business_id);
+    const capabilities = await ensureCapabilities(supabase, settings, false, bike.business_id);
     const accounts = settings.accounts ?? {};
     const needsAccounts = ['stock', ...(writtenOff > 0 ? ['cogs'] : []), ...(accounts.parts_stock ? [] : [])];
     requireCapability(capabilities, { journalEntries: true, accounts: needsAccounts });

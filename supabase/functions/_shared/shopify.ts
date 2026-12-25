@@ -55,11 +55,14 @@ export function normaliseShopDomain(input: string): string {
   return value;
 }
 
-export async function loadIntegration(supabase: Client) {
+/** One dealership's Shopify connection. The dealership is required so one dealer can never use another's store. */
+export async function loadIntegration(supabase: Client, businessId: string) {
+  if (!businessId) throw new Error('Shopify: missing dealership');
   const { data, error } = await supabase
     .from('integrations')
     .select('*')
     .eq('name', SHOPIFY_INTEGRATION_NAME)
+    .eq('business_id', businessId)
     .maybeSingle();
   if (error) throw new Error(`Failed to load Shopify integration: ${error.message}`);
   return data;
@@ -78,17 +81,18 @@ export async function loadIntegrationByShop(supabase: Client, shopDomain: string
   return (data && data[0]) || null;
 }
 
-export async function loadSettings(supabase: Client): Promise<ShopifySettings> {
-  const row = await loadIntegration(supabase);
+export async function loadSettings(supabase: Client, businessId: string): Promise<ShopifySettings> {
+  const row = await loadIntegration(supabase, businessId);
   return ((row?.settings ?? {}) as ShopifySettings) || {};
 }
 
 export async function saveSettings(
   supabase: Client,
+  businessId: string,
   settings: ShopifySettings,
   isActive = true,
 ): Promise<ShopifySettings> {
-  const existing = await loadIntegration(supabase);
+  const existing = await loadIntegration(supabase, businessId);
   const merged = { ...((existing?.settings as ShopifySettings) ?? {}), ...settings };
   if (existing) {
     const { error } = await supabase
@@ -98,6 +102,7 @@ export async function saveSettings(
     if (error) throw new Error(error.message);
   } else {
     const { error } = await supabase.from('integrations').insert({
+      business_id: businessId,
       name: SHOPIFY_INTEGRATION_NAME,
       display_name: 'Shopify',
       is_active: isActive,
@@ -108,8 +113,8 @@ export async function saveSettings(
   return merged;
 }
 
-export async function requireConnection(supabase: Client) {
-  const settings = await loadSettings(supabase);
+export async function requireConnection(supabase: Client, businessId: string) {
+  const settings = await loadSettings(supabase, businessId);
   if (!settings.access_token || !settings.shop_domain) {
     throw new Error('Shopify is not connected — connect your store in Settings → Integrations.');
   }

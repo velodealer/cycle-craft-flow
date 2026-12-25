@@ -97,6 +97,13 @@ export async function loadShopifyListing(supabase: Client, bikeId: string): Prom
   return data ?? null;
 }
 
+/** The store used for a bike is always its own dealership's. */
+async function bikeBusiness(supabase: Client, bikeId: string): Promise<string> {
+  const { data, error } = await supabase.from('bikes').select('business_id').eq('id', bikeId).maybeSingle();
+  if (error || !(data as any)?.business_id) throw new Error('Bike not found');
+  return (data as any).business_id;
+}
+
 async function upsertListing(supabase: Client, bikeId: string, patch: Record<string, unknown>) {
   const { data: bikeRow, error: bikeErr } = await supabase
     .from('bikes')
@@ -231,8 +238,6 @@ export async function pushBikeToShopify(
   bike: BikeRow,
   quantity: number,
 ): Promise<{ productId: string; url: string | null }> {
-  const settings = await requireConnection(supabase);
-
   const listing = await loadShopifyListing(supabase, bike.id);
   let existingProductId = (listing as any)?.product_id as string | undefined;
 
@@ -241,6 +246,7 @@ export async function pushBikeToShopify(
   if (bizErr || !(bizRow as any)?.business_id) throw new Error('Bike not found');
   const businessId = (bizRow as any).business_id;
   bike = bizRow as BikeRow;
+  const settings = await requireConnection(supabase, businessId);
   if ((bizRow as any).is_demo) throw new Error('Demo bikes cannot be sent to Shopify');
   const price = await channelPrice(supabase, businessId, 'shopify', bike.asking_price);
   const titleAffix = (await loadChannelSettings(supabase, businessId)).affixes.shopify;
@@ -372,7 +378,7 @@ export async function markBikeSoldOut(supabase: Client, bikeId: string): Promise
   const listing = await loadShopifyListing(supabase, bikeId);
   if (!listing || !(listing as any).inventory_item_id) return false;
 
-  const settings = await requireConnection(supabase);
+  const settings = await requireConnection(supabase, await bikeBusiness(supabase, bikeId));
   await setInventory(settings, (listing as any).inventory_item_id, 0);
   await upsertListing(supabase, bikeId, {
     status: 'sold_out',
@@ -389,7 +395,7 @@ export async function deleteShopifyProduct(supabase: Client, bikeId: string): Pr
   const productId = (listing as any)?.product_id as string | undefined;
   if (!productId) return false;
 
-  const settings = await requireConnection(supabase);
+  const settings = await requireConnection(supabase, await bikeBusiness(supabase, bikeId));
   const data = await shopifyGraphql(
     settings,
     `mutation velodealerProductDelete($input: ProductDeleteInput!) {

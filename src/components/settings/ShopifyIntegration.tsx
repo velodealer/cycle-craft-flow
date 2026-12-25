@@ -13,6 +13,7 @@ import {
   getShopifyStatus,
   getShopifyAuthUrl,
   disconnectShopify,
+  claimShopifyStore,
   saveShopifySettings,
   listShopifyLocations,
   type ShopifyStatus,
@@ -57,10 +58,19 @@ export default function ShopifyIntegration() {
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const result = params.get('shopify');
+    // A store approved on Shopify waits for its one-time code before it belongs to this dealership.
+    const claim = params.get('claim') || localStorage.getItem('shopify_claim');
+    if (claim) {
+      localStorage.removeItem('shopify_claim');
+      claimShopifyStore(claim)
+        .then(() => { toast.success('Shopify connected'); load(); })
+        .catch((e) => toast.error(`Shopify could not be connected: ${(e as Error).message}`));
+    }
     if (!result) return;
-    if (result === 'connected') toast.success('Shopify connected');
+    if (result === 'connected' && !claim) toast.success('Shopify connected');
     if (result === 'error') toast.error(`Shopify could not be connected: ${params.get('message') ?? ''}`);
     params.delete('shopify');
+    params.delete('claim');
     params.delete('message');
     const qs = params.toString();
     window.history.replaceState({}, '', `${window.location.pathname}${qs ? `?${qs}` : ''}`);

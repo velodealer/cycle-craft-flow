@@ -13,7 +13,10 @@ import {
 
   type QboSettings,
 } from '../_shared/quickbooks.ts';
+import { signState, verifyState } from '../_shared/oauth-state.ts';
 import { mapSalesTaxCodes, type QboTaxCodeRef } from '../_shared/quickbooks-tax.ts';
+
+const stateSecret = () => Deno.env.get('QUICKBOOKS_CLIENT_SECRET') || '';
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
@@ -34,14 +37,11 @@ Deno.serve(async (req) => {
       const realmId = url.searchParams.get('realmId');
       if (!realmId) throw new Error('Missing realmId in callback');
 
-      // CSRF protection: the state returned by Intuit must match the one we stored
-      // when generating the auth URL.
-      const state = url.searchParams.get('state');
-      const integration = await loadIntegration(supabase);
-      const expectedState = ((integration?.settings ?? {}) as QboSettings).oauth_state;
-      if (!expectedState || !state || state !== expectedState) {
-        throw new Error('Invalid OAuth state — please start the connection again from Settings.');
-      }
+      // The state is signed by us when an admin starts the connection and names their
+      // dealership, so Intuit's reply can only be saved against the dealership that asked.
+      const st = await verifyState<{ b: string }>(stateSecret(), url.searchParams.get('state'));
+      if (!st?.b) throw new Error('Invalid or expired connection link — please start the connection again from Settings.');
+      const businessId = st.b;
 
       const clientId = Deno.env.get('QUICKBOOKS_CLIENT_ID')!;
       const clientSecret = Deno.env.get('QUICKBOOKS_CLIENT_SECRET')!;
@@ -70,10 +70,10 @@ Deno.serve(async (req) => {
         connected_at: new Date().toISOString(),
         oauth_state: undefined,
         auth_error: undefined,
-      });
+      }, true, businessId);
 
       // Read what this company's QuickBooks version can do right now.
-      await refreshCapabilities(supabase).catch((e) =>
+      await refreshCapabilities(supabase, businessId).catch((e) =>
         console.error('Capability check after connect failed:', (e as Error).message),
       );
 
@@ -98,10 +98,13 @@ Deno.serve(async (req) => {
 
   // ---- Authenticated JSON API ----
   let callerRole = '';
+  let businessId = '';
   try {
     const u = await requireUser(req, supabase);
-    const { data: p } = await supabase.from('profiles').select('role').eq('user_id', u.id).maybeSingle();
+    const { data: p } = await supabase.from('profiles').select('role, business_id').eq('user_id', u.id).maybeSingle();
     callerRole = String((p as any)?.role ?? '');
+    businessId = String((p as any)?.business_id ?? '');
+    if (!businessId) throw new Error('Your account is not linked to a dealership');
   } catch (e) {
     return json({ error: (e as Error).message }, 401);
   }
@@ -114,7 +117,7 @@ Deno.serve(async (req) => {
     }
 
     if (action === 'status') {
-      const integration = await loadIntegration(supabase);
+      const integration = await loadIntegration(supabase, businessId);
       const settings = (integration?.settings ?? {}) as QboSettings;
       return json({
         connected: Boolean(integration?.is_active && settings.refresh_token && settings.realm_id),
@@ -135,9 +138,7 @@ Deno.serve(async (req) => {
     if (action === 'auth_url') {
       const clientId = Deno.env.get('QUICKBOOKS_CLIENT_ID');
       if (!clientId) return json({ error: 'QUICKBOOKS_CLIENT_ID is not configured' }, 400);
-      const state = crypto.randomUUID();
-      const existing = await loadIntegration(supabase);
-      await saveSettings(supabase, { oauth_state: state }, Boolean(existing?.is_active));
+      const state = await signState(stateSecret(), { b: businessId });
       const params = new URLSearchParams({
         client_id: clientId,
         response_type: 'code',
@@ -152,7 +153,7 @@ Deno.serve(async (req) => {
       const query = encodeURIComponent(
         "select Id, Name, AccountType, AccountSubType, Classification from Account where Active = true maxresults 1000",
       );
-      const data = await qboFetchAuthed(supabase, `/query?query=${query}&minorversion=70`);
+      const data = await qboFetchAuthed(supabase, businessId, `/query?query=${query}&minorversion=70`);
       const accounts = (data?.QueryResponse?.Account ?? []).map((a: any) => ({
         id: a.Id,
         name: a.Name,
@@ -167,8 +168,8 @@ Deno.serve(async (req) => {
       const taxCodeQuery = encodeURIComponent('select * from TaxCode where Active = true maxresults 1000');
       const taxRateQuery = encodeURIComponent('select * from TaxRate where Active = true maxresults 1000');
       const [taxCodeData, taxRateData] = await Promise.all([
-        qboFetchAuthed(supabase, `/query?query=${taxCodeQuery}&minorversion=70`),
-        qboFetchAuthed(supabase, `/query?query=${taxRateQuery}&minorversion=70`),
+        qboFetchAuthed(supabase, businessId, `/query?query=${taxCodeQuery}&minorversion=70`),
+        qboFetchAuthed(supabase, businessId, `/query?query=${taxRateQuery}&minorversion=70`),
       ]);
       return json({
         tax_codes: mapSalesTaxCodes(
@@ -180,7 +181,7 @@ Deno.serve(async (req) => {
 
     if (action === 'save_accounts') {
       const accounts = body.accounts ?? {};
-      await saveSettings(supabase, { accounts });
+      await saveSettings(supabase, { accounts }, true, businessId);
       return json({ ok: true, accounts });
     }
 
@@ -201,12 +202,12 @@ Deno.serve(async (req) => {
         ...(typeof taxCodes.export_sales === 'string' && taxCodes.export_sales.trim()
           ? { export_sales: taxCodes.export_sales.trim() } : {}),
       };
-      await saveSettings(supabase, { tax_codes: saved });
+      await saveSettings(supabase, { tax_codes: saved }, true, businessId);
       return json({ ok: true, tax_codes: saved });
     }
 
     if (action === 'disconnect') {
-      const integration = await loadIntegration(supabase);
+      const integration = await loadIntegration(supabase, businessId);
       if (integration) {
         const settings = (integration.settings ?? {}) as QboSettings;
         delete settings.refresh_token;

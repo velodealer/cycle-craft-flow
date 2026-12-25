@@ -54,7 +54,7 @@ Deno.serve(async (req) => {
   }
 
   let invoiceId: string | undefined;
-  let businessId: string | undefined;
+  let businessId = '';
   let priceSync = false;
   try {
     const parsed = z.object({ invoice_id: z.string().uuid(), force_fresh: z.boolean().optional(), price_sync: z.boolean().optional() }).safeParse(await req.json().catch(() => null));
@@ -334,7 +334,7 @@ Deno.serve(async (req) => {
     let pending = e instanceof QboFeatureUnavailable;
     if (!pending && isFeatureFault(message)) {
       pending = true;
-      await refreshCapabilities(supabase, businessId).catch(() => null);
+      if (businessId) await refreshCapabilities(supabase, businessId).catch(() => null);
       message =
         'This posting is waiting on QuickBooks: the company\'s current QuickBooks version rejected part of it. ' +
         'Check Settings → Integrations → QuickBooks for the feature or account that is missing, then retry. ' +

@@ -21,12 +21,14 @@ Deno.serve(async (req) => {
   const supabase = serviceClient();
   if (!(await isScheduledCall(req, supabase))) return json({ error: 'Unauthorized' }, 401);
 
-  let accessToken: string;
-  try {
-    accessToken = (await getTypeformAuth(supabase)).accessToken;
-  } catch (e) {
-    return json({ ok: true, skipped: 'not_connected', detail: (e as Error).message });
-  }
+  // Each dealership's forms are read with that dealership's own Typeform connection.
+  const tokens = new Map<string, Promise<string | null>>();
+  const tokenFor = (businessId: string) => {
+    if (!tokens.has(businessId)) {
+      tokens.set(businessId, getTypeformAuth(supabase, businessId).then((a) => a.accessToken).catch(() => null));
+    }
+    return tokens.get(businessId)!;
+  };
 
   const { data: forms, error } = await supabase
     .from('typeform_forms')
@@ -41,6 +43,8 @@ Deno.serve(async (req) => {
     const formId = (form as any).form_id as string;
     const businessId = (form as any).business_id as string;
     const fieldMap = ((form as any).field_map ?? {}) as Record<string, string>;
+    const accessToken = await tokenFor(businessId);
+    if (!accessToken) { results[formId] = { skipped: 'not_connected' }; continue; }
     let imported = 0;
     // Fetched at most once per form per run, and only when there is something new to file.
     let definition: Promise<any> | null = null;
@@ -104,12 +108,14 @@ Deno.serve(async (req) => {
   let photosRepaired = 0;
   const { data: broken } = await supabase
     .from('typeform_submissions')
-    .select('id, response_id, photo_urls')
+    .select('id, response_id, photo_urls, business_id')
     .gte('submitted_at', new Date(Date.now() - 48 * 3600 * 1000).toISOString())
     .limit(200);
   for (const row of (broken ?? []) as any[]) {
     const urls = (row.photo_urls ?? []) as string[];
     if (!urls.some((u) => u?.includes('api.typeform.com'))) continue;
+    const accessToken = row.business_id ? await tokenFor(row.business_id) : null;
+    if (!accessToken) continue;
     const rehosted = await rehostTypeformFiles(supabase, accessToken, row.response_id, urls);
     if (rehosted.join('|') === urls.join('|')) continue;
     const { error: fixError } = await supabase.from('typeform_submissions').update({ photo_urls: rehosted }).eq('id', row.id);

@@ -42,6 +42,9 @@ export const getShopifyStatus = () => invoke<ShopifyStatus>('shopify-oauth', { a
 export const getShopifyAuthUrl = () =>
   invoke<{ url: string }>('shopify-oauth', { action: 'auth_url' });
 
+/** Hands a store just approved on Shopify to the signed-in dealership (one-time code). */
+export const claimShopifyStore = (claim: string) => invoke<{ ok: true }>('shopify-oauth', { action: 'claim', claim });
+
 export const disconnectShopify = () => invoke<{ ok: true }>('shopify-oauth', { action: 'disconnect' });
 
 export const listShopifyLocations = () =>

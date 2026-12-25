@@ -33,11 +33,14 @@ export function redirectUri() {
   return `${functionsBase()}/typeform-oauth`;
 }
 
-export async function loadIntegration(supabase: ReturnType<typeof serviceClient>) {
+/** One dealership's Typeform connection. The dealership is required so one dealer can never read another's. */
+export async function loadIntegration(supabase: ReturnType<typeof serviceClient>, businessId: string) {
+  if (!businessId) throw new Error('Typeform: missing dealership');
   const { data, error } = await supabase
     .from('integrations')
     .select('*')
     .eq('name', TYPEFORM_INTEGRATION_NAME)
+    .eq('business_id', businessId)
     .maybeSingle();
   if (error) throw new Error(`Failed to load Typeform integration: ${error.message}`);
   return data;
@@ -45,10 +48,11 @@ export async function loadIntegration(supabase: ReturnType<typeof serviceClient>
 
 export async function saveSettings(
   supabase: ReturnType<typeof serviceClient>,
+  businessId: string,
   settings: TypeformSettings,
   isActive = true,
 ) {
-  const existing = await loadIntegration(supabase);
+  const existing = await loadIntegration(supabase, businessId);
   const merged = { ...(existing?.settings as TypeformSettings ?? {}), ...settings };
   if (existing) {
     const { error } = await supabase
@@ -58,6 +62,7 @@ export async function saveSettings(
     if (error) throw new Error(error.message);
   } else {
     const { error } = await supabase.from('integrations').insert({
+      business_id: businessId,
       name: TYPEFORM_INTEGRATION_NAME,
       display_name: 'Typeform',
       is_active: isActive,
@@ -92,8 +97,8 @@ async function refreshAccessToken(refreshToken: string) {
 }
 
 /** Returns a valid access token, refreshing and persisting when needed. */
-export async function getTypeformAuth(supabase: ReturnType<typeof serviceClient>) {
-  const integration = await loadIntegration(supabase);
+export async function getTypeformAuth(supabase: ReturnType<typeof serviceClient>, businessId: string) {
+  const integration = await loadIntegration(supabase, businessId);
   const settings = (integration?.settings ?? {}) as TypeformSettings;
   if (!integration?.is_active || (!settings.refresh_token && !settings.access_token)) {
     throw new Error('Typeform is not connected');
@@ -110,7 +115,7 @@ export async function getTypeformAuth(supabase: ReturnType<typeof serviceClient>
 
 
   const tokens = await refreshAccessToken(settings.refresh_token);
-  const updated = await saveSettings(supabase, {
+  const updated = await saveSettings(supabase, businessId, {
     access_token: tokens.access_token,
     refresh_token: tokens.refresh_token || settings.refresh_token,
     access_token_expires_at: new Date(Date.now() + (tokens.expires_in - 60) * 1000).toISOString(),
