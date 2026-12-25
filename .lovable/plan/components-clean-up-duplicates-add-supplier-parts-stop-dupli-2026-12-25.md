@@ -2,6 +2,37 @@
 
 Everything below was read from your live data without changing anything. "My dealership" means Broximo Prestige Steeds throughout. Nothing runs until you approve.
 
+## Corrections of 25 Dec (these override anything below that disagrees)
+
+### Merge list, corrected before the merge
+The saved list is now 125 entries merging into 73 kept entries (was 137 into 77). 117 fitted parts on 49 bikes will move; none carries a per-part cost. Components afterwards: 1,292 (1,417 now). The original list is kept as `app_private.component_merge_map_v1`; the backups are untouched. 241 fitted parts hold saved wording (was 263); the 22 released ones read from the library again and show exactly what they did.
+
+Rule applied to the whole list: where the size or version is not stated and the part was sold in more than one, the entry stays out. No merge was added.
+
+Taken out and left alone as uncertain:
+- Crank, 105 FC-R7000: the entry with no part number and no wording (chainring size not stated).
+- Rear derailleur, Ultegra Di2 R8050: "Shimano Ultegra R8050, Di2" and the entry with no part number and no wording (cage length not stated). The SS entry still merges.
+- Cassette, 105 R7100 11-34: whole pair (order code KCSR710112134 looks like CS-R7101).
+- Crank, GRX RX810: whole pair. One says 48/31T, the other only "Number of chainrings: 2"; RX810 was also sold as 1x and the entries do not agree in writing.
+- Rotors, RT800: the kept entry stated no size, so it is out. The three 160 mm entries still merge, into "Shimano RT800, CenterLock, 160 mm".
+- Bottom bracket, BB86/BB92: "86mm, press-fit" against an entry with no width (BB92 is 92 mm).
+- Bottom bracket, Tiagra: BB-RS500 (threaded) against SM-RS500-PB (press-fit) are different parts.
+- Chain, CN-M8100: the "126 Links" entry; the others state no length.
+- Chain, CN-HG701: the kept entry stated 138 links, so it is out; the eight others merge into "Shimano CN-HG701-11".
+- Front derailleur, Ultegra R8000: the "braze-on" entry; the others state no mount.
+- Front derailleur, 105 R7000: FD-R7000-L against "clamp-on"; mount letters not confirmed.
+- Shifters, Ultegra Di2 ST-R8170: the left-hand-only entry against the pair.
+
+### Step 3, the merge (only after the owner confirms the app is published)
+Switch off three triggers on fitted parts for the merge: the cost-clearing one, the Shopify marker one and the new one that clears saved wording on a swap. Switch all three back on inside the same transaction and check every trigger is on. Then stop so the owner can check a few bikes.
+
+### Supplier stage (still waits for the owner's go-ahead on the category counts)
+- Only parts that belong on a bike spec become components: the roughly 8,500 in component types plus the roughly 3,900 Sapim spokes. Clothing, tools, spares, workshop items, complete bikes and unrecognised lines are not added; they stay searchable under Supplier parts and can still be added one at a time.
+- Parts the supplier no longer lists (delisted_at set) are not added.
+- Part-number matching treats left and right, front and rear, and different sizes, lengths, widths, ranges or colours as different products. Where both sides have a barcode and the barcodes differ, they are never joined on part number alone.
+- Checked: MDI lists the ST-R8170 levers as one pair line (SHISTR8170DPA) carrying two barcodes, left 4550170889548 and right 4550170889555. A line with more than one barcode is treated as a set and matched by neither barcode alone. The BR-R8170 front and rear calipers have different barcodes and stay separate.
+- Components stay updated automatically after future supplier uploads, as planned.
+
 ## What is there now
 
 - 1,417 components in your library; 1,560 fitted-part rows across 90 bikes point at them.

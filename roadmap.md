@@ -95,11 +95,12 @@ Dealership connection isolation
 
 ## Components clean-up, supplier parts, duplicate prevention (plan: .lovable/plan/components-clean-up-duplicates-add-supplier-parts-stop-dupli-2026-12-25.md)
 - [x] 1. Per-bike wording fields (`bike_components.description`, `weight_g`, `spec_frozen`) and reader; swap clears held wording
-- [x] 2. Backup in `app_private.component_merge_*`, approved 137→77 list in `component_merge_map`, wording saved on 263 fitted parts (checks passed)
-- [ ] 3. Merge — waits on the owner publishing the app (browser reader must be live first)
+- [x] 2. Backup in `app_private.component_merge_*`, wording saved on fitted parts (checks passed)
+- [x] 2b. Merge list corrected to 125→73 (original kept as `component_merge_map_v1`); wording released on 22 fitted parts no longer in a group, 241 held; checks passed
+- [ ] 3. Merge (117 fitted parts, 49 bikes, leaves 1,292) — waits on the owner confirming the app is published. Switch off the cost, Shopify-marker and swap-unfreeze triggers, switch all three back on, check, then stop
 - [ ] 4. Owner checks Rear Derailleur and a few bikes
 - [ ] 5. Stage C: brand + part-number matching in `link_bike_components` and hand-added components
-- [ ] 6. Stage B set-up: supplier links, matcher, category rule, server search and paging
+- [ ] 6. Stage B set-up: supplier links, matcher (left/right, front/rear, size and colour are different products; differing barcodes never join), category rule, server search and paging
 - [ ] 7. Show category counts and samples; wait for go-ahead
-- [ ] 8. First supplier fill for Broximo, then after each upload
-- [ ] Applied data migration 20261225020614 names live IDs and fails on a fresh database (same class as 20261225012342)
+- [ ] 8. First supplier fill for Broximo: bike-spec parts only (about 8,500 plus about 3,900 Sapim spokes), nothing delisted; then after each upload
+- [ ] Applied data migrations 20261225020614 and 20261225020953 name live IDs and fails on a fresh database (same class as 20261225012342)
