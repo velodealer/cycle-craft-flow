@@ -1656,6 +1656,42 @@ export type Database = {
           },
         ]
       }
+      ebay_price_lookups: {
+        Row: {
+          business_id: string
+          created_at: string
+          id: string
+          marketplace_id: string
+          payload: NonNullable<Json>
+          query_key: string
+        }
+        ComputedFields: never
+        Insert: {
+          business_id: string
+          created_at?: string
+          id?: string
+          marketplace_id: string
+          payload: NonNullable<Json>
+          query_key: string
+        }
+        Update: {
+          business_id?: string
+          created_at?: string
+          id?: string
+          marketplace_id?: string
+          payload?: NonNullable<Json>
+          query_key?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ebay_price_lookups_business_id_fkey"
+            columns: ["business_id"]
+            isOneToOne: false
+            referencedRelation: "businesses"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       external_owners: {
         Row: {
           address: string | null
