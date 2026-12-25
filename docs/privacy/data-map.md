@@ -1,5 +1,9 @@
 # Privacy data map
 
+## Stock part details and deletion
+
+The details window reuses existing product fields and the dealership-protected supplier detail operation; no customer data is added or sent to a new service. Owners/admins may delete an unused stock line and its movement history only when it has no linked sale, inspection, part exchange, accounting postings or live listings. Existing invoice cancellation and reversal paths are unchanged. Product photos remain at their existing URLs; no files are made newly public. Purpose: legitimate interests in stock administration. No new personal fields or retention periods are introduced.
+
 ## Historical sold-parts catalogue
 
 `historical_parts` retains product names, brand/category, SKU/barcode, public product photo URLs and catalogue prices solely as a dealership's previous-parts archive. No buyer identities, contact details, sale dates, costs, staff identities or free-text product descriptions are imported. Purpose: legitimate interests in catalogue continuity; the fields are non-personal product information. Read/import operations check the caller's dealership and staff role; table access is service-only. No new processor receives customer data. Entries remain until dealership deletion; archive data never enters accounting or stock totals. Existing product picture URLs remain with Shopify; images are not copied or made newly public.

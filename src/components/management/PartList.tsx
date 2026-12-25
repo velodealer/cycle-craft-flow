@@ -9,10 +9,11 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { Search, Plus, Edit, Banknote, ChevronLeft, ChevronRight, Camera, ScanBarcode, History, ListPlus } from 'lucide-react';
+import { Search, Plus, Edit, Banknote, ChevronLeft, ChevronRight, Camera, ScanBarcode, History, ListPlus, Trash2 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import StockPartDetails from '@/components/parts/StockPartDetails';
 import { ScanStockSheet } from '@/components/parts/ScanStockSheet';
 import { PartPicture } from '@/components/parts/SupplierPartDetails';
 import { lowStockKeys, productKey } from '@/lib/partsStock';
@@ -89,7 +90,19 @@ function listedBadge(part: Part) {
 }
 
 export default function PartList({ onEdit, onAdd }: PartListProps) {
-  const { roles } = useAuth();
+  const { roles, hasRole } = useAuth();
+  const queryClient = useQueryClient();
+  const [detailsPart, setDetailsPart] = useState<Part | null>(null);
+  const deletion = useMutation({ mutationFn: async (part: Part) => {
+    const { error } = await (supabase as any).rpc('delete_stock_part', { p_part: part.id });
+    if (error) throw error;
+  }, onSuccess: () => {
+    toast({ title: 'Stock part deleted' });
+    loadParts(); queryClient.invalidateQueries();
+  }, onError: (error: Error) => toast({ title: 'Could not delete part', description: error.message, variant: 'destructive' }) });
+  const deletePart = (part: Part) => {
+    if (window.confirm(`Permanently delete ${part.description} and its entire stock line (${part.quantity} units)? Its stock history will also be removed. This cannot be undone.`)) deletion.mutate(part);
+  };
   const financialsHidden = hidesFinancials(roles);
   const { vatRegistered } = useVatRegistered();
   const [listingId, setListingId] = useState<string | null>(null);
@@ -126,7 +139,7 @@ export default function PartList({ onEdit, onAdd }: PartListProps) {
         let query = supabase
           .from('parts')
           .select(financialsHidden
-            ? 'id, type, brand, description, part_number, quantity, stock_status, created_at, storage_bay_id, barcode, image_url, supplier_price_id, low_stock_level'
+            ? 'id, type, brand, description, part_number, quantity, stock_status, created_at, storage_bay_id, barcode, image_url, supplier_price_id, low_stock_level, listing_photos'
             : '*')
           .is('bike_id', null)
           .order('created_at', { ascending: false })
@@ -293,7 +306,7 @@ export default function PartList({ onEdit, onAdd }: PartListProps) {
               <ListCard key={part.id}>
                 {part.image_url && <PartPicture url={part.image_url} alt="" className="h-16 w-16" />}
                 <div className="space-y-1">
-                  <div className="font-semibold leading-tight break-words">{part.description}{!financialsHidden && <p className="text-xs text-muted-foreground">{purchaseVatLabels[part.purchase_vat_treatment as keyof typeof purchaseVatLabels] || 'Purchase VAT not recorded'} · Net cost £{purchaseVat(Number(part.cost_price || 0), part.purchase_vat_treatment, vatRegistered).netCost.toFixed(2)}</p>}</div>
+                  <div className="font-semibold leading-tight break-words"><button type="button" className="text-left underline underline-offset-2" onClick={() => setDetailsPart(part)}>{part.description}</button>{!financialsHidden && <p className="text-xs text-muted-foreground">{purchaseVatLabels[part.purchase_vat_treatment as keyof typeof purchaseVatLabels] || 'Purchase VAT not recorded'} · Net cost £{purchaseVat(Number(part.cost_price || 0), part.purchase_vat_treatment, vatRegistered).netCost.toFixed(2)}</p>}</div>
                   {part.brand && (
                     <div className="text-sm text-muted-foreground">{part.brand}</div>
                   )}
@@ -341,6 +354,7 @@ export default function PartList({ onEdit, onAdd }: PartListProps) {
                     <Edit className="h-4 w-4 mr-2" />
                     Edit part
                   </Button>
+                  {hasRole('owner', 'admin') && ['in_stock', 'damaged'].includes(part.stock_status) && <Button variant="destructive" className="w-full" disabled={deletion.isPending} onClick={() => deletePart(part)}><Trash2 className="h-4 w-4 mr-2" />Delete part</Button>}
                 </ListCardActions>
               </ListCard>
             ))
@@ -377,7 +391,7 @@ export default function PartList({ onEdit, onAdd }: PartListProps) {
                       <div className="flex items-start gap-3">
                         {part.image_url && <PartPicture url={part.image_url} alt="" className="h-12 w-12" />}
                       <div className="min-w-0">
-                        <div className="font-medium">{part.description}{!financialsHidden && <p className="text-xs text-muted-foreground">{purchaseVatLabels[part.purchase_vat_treatment as keyof typeof purchaseVatLabels] || 'Purchase VAT not recorded'} · Net cost £{purchaseVat(Number(part.cost_price || 0), part.purchase_vat_treatment, vatRegistered).netCost.toFixed(2)}</p>}</div>
+                        <div className="font-medium"><button type="button" className="text-left underline underline-offset-2" onClick={() => setDetailsPart(part)}>{part.description}</button>{!financialsHidden && <p className="text-xs text-muted-foreground">{purchaseVatLabels[part.purchase_vat_treatment as keyof typeof purchaseVatLabels] || 'Purchase VAT not recorded'} · Net cost £{purchaseVat(Number(part.cost_price || 0), part.purchase_vat_treatment, vatRegistered).netCost.toFixed(2)}</p>}</div>
                         {part.brand && (
                           <div className="text-sm text-muted-foreground">{part.brand}</div>
                         )}
@@ -419,6 +433,7 @@ export default function PartList({ onEdit, onAdd }: PartListProps) {
                         <Button variant="outline" size="sm" aria-label="Edit part" onClick={() => onEdit(part)}>
                           <Edit className="h-4 w-4" />
                         </Button>
+                        {hasRole('owner', 'admin') && ['in_stock', 'damaged'].includes(part.stock_status) && <Button variant="destructive" size="sm" aria-label="Delete part" disabled={deletion.isPending} onClick={() => deletePart(part)}><Trash2 className="h-4 w-4" /></Button>}
                       </div>
                     </TableCell>
                   </TableRow>
@@ -452,6 +467,7 @@ export default function PartList({ onEdit, onAdd }: PartListProps) {
       />
       <ScanStockSheet open={!!scan} startAt={scan ?? 'scan'} hidePrices={financialsHidden} onOpenChange={(o) => !o && setScan(null)} onSaved={loadParts} />
       <StockHistoryDialog part={historyPart} onOpenChange={(o) => !o && setHistoryPart(null)} />
+      {detailsPart && <StockPartDetails part={detailsPart} hidePrices={financialsHidden} location={locationName(detailsPart.storage_bay_id)} onOpenChange={(open) => !open && setDetailsPart(null)} />}
       <PartListingDialog partId={listingId} open={!!listingId} onOpenChange={(v) => !v && setListingId(null)} onChanged={loadParts} />
     </Card>
   );

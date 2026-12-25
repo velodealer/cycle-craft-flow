@@ -5202,6 +5202,7 @@ export type Database = {
           user_id: string
         }[]
       }
+      delete_stock_part: { Args: { p_part: string }; Returns: undefined }
       enqueue_invoice_price_sync: {
         Args: { _invoice: string }
         Returns: undefined

@@ -1,5 +1,10 @@
 # Roadmap
 
+Stock part details and deletion
+- [x] Click stock names for saved information, pictures and linked supplier specifications
+- [x] Owners/admins delete unused stock lines with confirmation and server-side sale/listing/accounting protections; database rule checks passed
+- [ ] Browser checks for desktop, phone, supplier details, mechanic price privacy and failed deletion
+
 Historical sold-parts archive
 - [x] Separate archive table and role/dealership-checked read and atomic import operations
 - [x] Parts archive tab, Shopify CSV preview and duplicate-safe import; two parser tests and five isolated browser checks with the actual file passed; independent review clean
