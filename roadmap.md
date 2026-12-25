@@ -92,3 +92,14 @@ Dealership connection isolation
 
 - [ ] Remove the two temporary "Price Check Test" dealerships and profiles (emails `price-check-test-…` and `price-check-ui-…@velodealer.example`; business `bf5b3c75-abd7-49e9-a1b3-817245ee1593` was set to approved for a check). Waits on the database answering again (unreachable from 00:46 UTC 25 Dec).
 - [ ] Click through "Check eBay prices" on a bike page, a submission and the part form in the running app (server lookup already confirmed live).
+
+## Components clean-up, supplier parts, duplicate prevention (plan: .lovable/plan/components-clean-up-duplicates-add-supplier-parts-stop-dupli-2026-12-25.md)
+- [x] 1. Per-bike wording fields (`bike_components.description`, `weight_g`, `spec_frozen`) and reader; swap clears held wording
+- [x] 2. Backup in `app_private.component_merge_*`, approved 137→77 list in `component_merge_map`, wording saved on 263 fitted parts (checks passed)
+- [ ] 3. Merge — waits on the owner publishing the app (browser reader must be live first)
+- [ ] 4. Owner checks Rear Derailleur and a few bikes
+- [ ] 5. Stage C: brand + part-number matching in `link_bike_components` and hand-added components
+- [ ] 6. Stage B set-up: supplier links, matcher, category rule, server search and paging
+- [ ] 7. Show category counts and samples; wait for go-ahead
+- [ ] 8. First supplier fill for Broximo, then after each upload
+- [ ] Applied data migration 20261225020614 names live IDs and fails on a fresh database (same class as 20261225012342)
