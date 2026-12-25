@@ -1,3 +1,4 @@
+import { liveEbayEnvironment } from './ebay-environment.ts';
 import { isInvalidGrant } from './ebay-oauth-origin.ts';
 // Shared eBay helpers for edge functions.
 import { createClient } from 'npm:@supabase/supabase-js@2';
@@ -167,8 +168,8 @@ function view(env: EbayEnvironment, tokens: Partial<Record<EbayEnvironment, Slot
 /** Settings for the dealership's active mode, with that mode's tokens on top. */
 export async function loadSettings(supabase: Client, businessId: string, mode?: EbayEnvironment): Promise<EbaySettings> {
   const row = await loadIntegration(supabase, businessId);
-  const { env, tokens, shared } = normalise(((row?.settings ?? {}) as StoredSettings) || {});
-  return view(mode ?? env, tokens, shared);
+  const { tokens, shared } = normalise(((row?.settings ?? {}) as StoredSettings) || {});
+  return view(liveEbayEnvironment(mode), tokens, shared);
 }
 
 /** Connection status of each mode. */
@@ -183,8 +184,7 @@ export function modeStatus(settings: EbaySettings) {
 }
 
 /**
- * Saves settings. Account fields go into the slot of `patch.environment` (or the active mode);
- * dealership-wide fields are shared. Passing `environment` alone switches the active mode.
+ * Saves live account settings; legacy sandbox slots stay stored but cannot be reactivated.
  */
 export async function saveSettings(
   supabase: Client,
@@ -195,10 +195,8 @@ export async function saveSettings(
 ): Promise<EbaySettings> {
   const existing = await loadIntegration(supabase, businessId);
   const cur = normalise(((existing?.settings as StoredSettings) ?? {}) as StoredSettings);
-  const active: EbayEnvironment = settings.environment === 'production'
-    ? 'production'
-    : settings.environment === 'sandbox' ? 'sandbox' : cur.env;
-  const env: EbayEnvironment = slotMode ?? active;
+  const active = liveEbayEnvironment(settings.environment);
+  const env = liveEbayEnvironment(slotMode ?? active);
   const tokens = { ...cur.tokens, [env]: { ...(cur.tokens[env] ?? {}), ...pickSlot(settings as Record<string, unknown>) } };
   const shared = { ...cur.shared, ...withoutSlot(settings as Record<string, unknown>), environment: active };
   const stored = { ...shared, tokens };

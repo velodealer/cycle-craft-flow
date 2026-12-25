@@ -1,3 +1,4 @@
+import { liveEbayEnvironment } from '../_shared/ebay-environment.ts';
 // eBay OAuth + configuration endpoint.
 // GET  with ?code=     → OAuth callback from eBay (browser redirect, no JWT)
 // POST { action }      → authenticated JSON API
@@ -216,7 +217,7 @@ Deno.serve(async (req) => {
         throw new Error('This eBay connection link has expired — please try connecting again.');
       }
       const businessId = record.business_id;
-      const environment: EbayEnvironment = record.environment === 'production' ? 'production' : 'sandbox';
+      const environment = liveEbayEnvironment(record.environment);
       if (record.origin) origin = allowedOrigin(record.origin);
 
       const tokens = await exchangeCode(environment, url.searchParams.get('code')!);
@@ -277,7 +278,7 @@ Deno.serve(async (req) => {
       const { data: biz } = await supabase.from('businesses').select('name').eq('id', businessId).maybeSingle();
       return json({
         connected: Boolean(row?.is_active && s.refresh_token),
-        environment: s.environment ?? 'sandbox',
+        environment: s.environment ?? 'production',
         modes: modeStatus(s),
         seller_name: s.seller_name ?? null,
         connected_at: s.connected_at ?? null,
@@ -313,7 +314,7 @@ Deno.serve(async (req) => {
     }
 
     if (action === 'auth_url') {
-      const environment: EbayEnvironment = body.environment === 'production' ? 'production' : 'sandbox';
+      const environment = liveEbayEnvironment(body.environment);
       const creds = ebayCredentials(environment);
       const clientId = creds.id;
       const ruName = creds.ruName;
@@ -528,14 +529,12 @@ Deno.serve(async (req) => {
     }
 
     if (action === 'switch_mode') {
-      if (body.environment !== 'production' && body.environment !== 'sandbox') {
-        return json({ error: 'Choose test or live.' }, 400);
-      }
+      const environment = liveEbayEnvironment(body.environment);
       const current = await loadSettings(supabase, businessId);
       const modes = modeStatus(current);
-      await saveSettings(supabase, businessId, { environment: body.environment }, modes.sandbox.connected || modes.production.connected);
+      await saveSettings(supabase, businessId, { environment }, modes.production.connected);
       console.log(`eBay mode switched to ${body.environment} by ${userId}`);
-      return json({ ok: true, environment: body.environment, connected: modes[body.environment as EbayEnvironment].connected });
+      return json({ ok: true, environment: body.environment, connected: modes[environment].connected });
     }
 
     if (action === 'disconnect') {

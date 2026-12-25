@@ -13,7 +13,6 @@ import {
   getEbayStatus,
   getEbayAuthUrl,
   disconnectEbay,
-  switchEbayMode,
   saveEbaySettings,
   getEbayHeldLocation,
   getEbayPolicies,
@@ -43,7 +42,6 @@ export default function EbayIntegration() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const [environment, setEnvironment] = useState<'sandbox' | 'production'>('sandbox');
   const [autoList, setAutoList] = useState(true);
   const [categoryId, setCategoryId] = useState('');
   const [condition, setCondition] = useState('USED_EXCELLENT');
@@ -66,7 +64,6 @@ export default function EbayIntegration() {
     try {
       const result = await getEbayStatus();
       setStatus(result);
-      setEnvironment(result.environment);
       setAutoList(result.auto_list);
       setCategoryId(result.category_id || '');
       setCondition(result.condition || 'USED_EXCELLENT');
@@ -110,7 +107,7 @@ export default function EbayIntegration() {
   const handleConnect = async () => {
     setConnecting(true);
     try {
-      const { url } = await getEbayAuthUrl(environment);
+      const { url } = await getEbayAuthUrl('production');
       window.location.href = url;
     } catch (e) {
       toast.error((e as Error).message);
@@ -118,21 +115,8 @@ export default function EbayIntegration() {
     }
   };
 
-  const handleSwitchMode = async (mode: 'sandbox' | 'production') => {
-    if (mode === status?.environment) return;
-    if (mode === 'production' && !window.confirm('Switch this dealership to LIVE eBay? New listings will go on the real eBay site. Existing test listings stay on the test site.')) return;
-    try {
-      const r = await switchEbayMode(mode);
-      toast.success(`eBay switched to ${mode === 'production' ? 'live' : 'test'}${r.connected ? '' : ' — connect your account below'}`);
-      setLoading(true);
-      load();
-    } catch (e) {
-      toast.error((e as Error).message);
-    }
-  };
-
   const handleDisconnect = async () => {
-    if (!window.confirm(`Disconnect the ${status?.environment === 'production' ? 'live' : 'test'} eBay account? The other mode stays connected.`)) return;
+    if (!window.confirm('Disconnect your live eBay account?')) return;
     try {
       await disconnectEbay(status?.environment);
       toast.success('eBay disconnected from VeloDealer', {
@@ -176,9 +160,7 @@ export default function EbayIntegration() {
     }
   };
 
-  const policiesUrl = status?.environment === 'production'
-    ? 'https://www.ebay.co.uk/bp/manage'
-    : 'https://www.sandbox.ebay.co.uk/bp/manage';
+  const policiesUrl = 'https://www.ebay.co.uk/bp/manage';
 
   const handleRefreshPolicies = async () => {
     setRefreshingPolicies(true);
@@ -274,8 +256,8 @@ export default function EbayIntegration() {
           </div>
           {!loading && status && (
             <div className="flex items-center gap-2">
-              <Badge className={status.environment === 'production' ? 'bg-success text-success-foreground hover:bg-success' : 'bg-warning text-warning-foreground hover:bg-warning'}>
-                eBay: {status.environment === 'production' ? 'Live' : 'Test'}
+              <Badge className="bg-success text-success-foreground hover:bg-success">
+                eBay: Live
               </Badge>
               <Badge variant={status.connected ? 'default' : 'secondary'}>
                 {status.connected ? 'Connected' : 'Not connected'}
@@ -288,34 +270,6 @@ export default function EbayIntegration() {
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
-        {!loading && status?.can_manage && (
-          <div className="rounded-lg border p-3 space-y-2">
-            <div className="text-sm font-medium">eBay site</div>
-            <div className="grid grid-cols-2 gap-2">
-              {(['sandbox', 'production'] as const).map((m) => {
-                const info = status.modes?.[m];
-                const active = status.environment === m;
-                return (
-                  <Button
-                    key={m}
-                    type="button"
-                    variant={active ? 'default' : 'outline'}
-                    className="h-auto flex-col items-start py-2 text-left"
-                    onClick={() => handleSwitchMode(m)}
-                  >
-                    <span>{m === 'production' ? 'Live eBay' : 'Test (sandbox)'}</span>
-                    <span className="text-xs font-normal opacity-80">
-                      {info?.connected ? `Connected${info.seller_name ? ` · ${info.seller_name}` : ''}` : 'Not connected'}
-                    </span>
-                  </Button>
-                );
-              })}
-            </div>
-            <p className="text-xs text-muted-foreground">
-              Each site has its own eBay sign-in. Switching doesn't disconnect the other one.
-            </p>
-          </div>
-        )}
         {loading ? (
           <div className="flex items-center gap-2 text-sm text-muted-foreground">
             <Loader2 className="h-4 w-4 animate-spin" /> Loading…
@@ -330,7 +284,7 @@ export default function EbayIntegration() {
             <div className="text-sm">
               <div className="font-medium">{status.seller_name || 'eBay seller account'}</div>
               <div className="text-muted-foreground">
-                {status.environment === 'production' ? 'Live marketplace' : 'Sandbox (test) marketplace'}
+                Live marketplace
               </div>
             </div>
 
@@ -504,7 +458,7 @@ export default function EbayIntegration() {
           <>
             <Button onClick={handleConnect} disabled={connecting}>
               {connecting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Link2 className="mr-2 h-4 w-4" />}
-              Connect {environment === 'production' ? 'live' : 'test'} eBay
+              Connect live eBay
             </Button>
             <p className="text-xs text-muted-foreground">
               Disconnecting here removes the link from VeloDealer. eBay remembers that you allowed this app,
@@ -512,11 +466,7 @@ export default function EbayIntegration() {
               visit{' '}
               <a
                 className="underline"
-                href={
-                  environment === 'production'
-                    ? 'https://accounts.ebay.co.uk/acctsec/security-center/third-party-app-access'
-                    : 'https://accounts.sandbox.ebay.co.uk/acctsec/security-center/third-party-app-access'
-                }
+                href="https://accounts.ebay.co.uk/acctsec/security-center/third-party-app-access"
                 target="_blank"
                 rel="noreferrer"
               >
