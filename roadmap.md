@@ -73,3 +73,6 @@ Dealership connection isolation
 - [x] Signed connection states, one-time Shopify handover and required integration business ID
 - [x] Deployed 22 affected functions; live new-account endpoint checks, rollback permission checks, ten Deno tests and three isolated Settings checks; independent review clean
 - [ ] Real second-account provider approval requires that provider's sign-in; current-user browser sign-in unavailable for external Supabase
+
+- [ ] Remove the two temporary "Price Check Test" dealerships and profiles (emails `price-check-test-…` and `price-check-ui-…@velodealer.example`; business `bf5b3c75-abd7-49e9-a1b3-817245ee1593` was set to approved for a check). Waits on the database answering again (unreachable from 00:46 UTC 25 Dec).
+- [ ] Click through "Check eBay prices" on a bike page, a submission and the part form in the running app (server lookup already confirmed live).
