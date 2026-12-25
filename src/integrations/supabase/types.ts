@@ -1799,6 +1799,66 @@ export type Database = {
           },
         ]
       }
+      historical_parts: {
+        Row: {
+          barcode: string | null
+          brand: string | null
+          business_id: string
+          catalogue_price: number | null
+          category: string | null
+          created_at: string
+          id: string
+          photos: string[]
+          sku: string | null
+          source_file: string
+          source_handle: string
+          title: string
+          updated_at: string
+          variant_key: string
+        }
+        ComputedFields: never
+        Insert: {
+          barcode?: string | null
+          brand?: string | null
+          business_id?: string
+          catalogue_price?: number | null
+          category?: string | null
+          created_at?: string
+          id?: string
+          photos?: string[]
+          sku?: string | null
+          source_file: string
+          source_handle: string
+          title: string
+          updated_at?: string
+          variant_key?: string
+        }
+        Update: {
+          barcode?: string | null
+          brand?: string | null
+          business_id?: string
+          catalogue_price?: number | null
+          category?: string | null
+          created_at?: string
+          id?: string
+          photos?: string[]
+          sku?: string | null
+          source_file?: string
+          source_handle?: string
+          title?: string
+          updated_at?: string
+          variant_key?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "historical_parts_business_id_fkey"
+            columns: ["business_id"]
+            isOneToOne: false
+            referencedRelation: "businesses"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       inspectabike_connections: {
         Row: {
           access_token: string | null
