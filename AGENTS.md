@@ -3,7 +3,7 @@
 - Delivery overrides: see `supabase/functions/_shared/AGENTS.md`.
 
 - Keep eBay notification public-key normalization and raw-body signature verification in the shared notification helper so endpoint behavior and regression tests use the same cryptographic path.
-- Browsers never read provider credentials: `integrations` exposes only non-secret columns to signed-in users, settings come through `get_integration_settings` (secrets stripped), and token-bearing connection tables are service-role only — so one dealership can never see another's sign-ins. Provider helpers require a business ID on every read, save and refresh; Typeform/QuickBooks signed OAuth state carries it, and Shopify installs use a one-time claim to the signed-in dealership.
+- Provider reads, saves and refreshes require a dealership ID. Browsers read only non-secret `integrations` columns and stripped `get_integration_settings`; token-bearing tables are service-role only, so one dealership cannot see another's sign-ins.
 - Workshop flow is bike-gated: Repairs is the admin/owner decision queue; every approved fault creates one idempotently linked workshop job (including zero-cost work), and Jobs becomes visible to admin/mechanics only after every inspection fault on that bike is decided.
 - Marketplace images use ordered `bikes.listing_photos` only; intake/workshop `bikes.photos` are never sent to any marketplace, so a bike with no listing photos fails photo checks instead of falling back.
 - eBay payloads keep Brand only in item specifics and never send product.brand, product.mpn, or an MPN item specific: eBay treats product.brand as an incomplete BrandMPN catalogue pair, while MPN is only recommended for category 177831; bikes.mpn stays internal-only.
