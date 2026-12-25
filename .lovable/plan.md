@@ -326,6 +326,6 @@ Before the first fill I will show you the final counts per type with samples, an
 
 ## Not checked
 
-- The merge list comes from a script plus my reading of every drivetrain and brake group. I corrected six groups by hand. Please read the list; anything you strike is removed before it runs.
+- The merge list comes from a script plus my reading of every drivetrain and brake group. I corrected eight groups by hand. Please read the list; anything you strike is removed before it runs.
 - I have not confirmed whether Chicken Cycle Kit or ZyroFisher files carry a manufacturer part number column; MDI's does not.
 - The database stopped answering for about five minutes while I was reading (01:44 to 01:50 UTC), then recovered. The merge will be run at a quiet moment.
