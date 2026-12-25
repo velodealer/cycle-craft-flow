@@ -34,6 +34,8 @@ import HandoverButton from './HandoverButton';
 import ShopifyListingCard from './ShopifyListingCard';
 import SquarespaceListingCard from './SquarespaceListingCard';
 import EbayListingCard from './EbayListingCard';
+import EbayPriceCheck from '@/components/EbayPriceCheck';
+import { defaultSearch } from '../../../supabase/functions/_shared/ebay-price-check';
 import FixListingProblemsDialog from './FixListingProblemsDialog';
 import { missingListingFields } from '@/lib/listingReadiness';
 
@@ -744,12 +746,16 @@ export default function BikeDetailView({
             <Card>
               <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0">
                 <CardTitle className="text-xl">Pricing &amp; finance</CardTitle>
+                <div className="flex flex-wrap justify-end gap-2">
+                {/* The demo bike must never reach eBay; the server refuses it too. */}
+                {!bike.is_demo && <EbayPriceCheck query={defaultSearch([bike.year, bike.make, bike.model])} bikeId={bike.id} condition="used" />}
                 {!editingPrices && (
                   <Button variant="outline" size="sm" onClick={startEditPrices}>
                     <Edit className="h-4 w-4 mr-2" />
                     Edit
                   </Button>
                 )}
+                </div>
               </CardHeader>
               <CardContent>
                 {canSeeCosts && (

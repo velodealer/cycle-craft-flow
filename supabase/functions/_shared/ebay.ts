@@ -245,6 +245,23 @@ export function ebayCredentials(env: EbayEnvironment) {
   return { id, secret, ruName, basic: btoa(`${id}:${secret}`) };
 }
 
+const appTokens = new Map<EbayEnvironment, { token: string; expires: number }>();
+
+/** Application token (no dealer account involved) for public eBay data such as Browse searches and notification keys. */
+export async function ebayAppToken(env: EbayEnvironment): Promise<string> {
+  const cached = appTokens.get(env);
+  if (cached && cached.expires > Date.now()) return cached.token;
+  const res = await fetch(`${apiBase(env)}/identity/v1/oauth2/token`, {
+    method: 'POST',
+    headers: { Authorization: `Basic ${ebayCredentials(env).basic}`, 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: 'grant_type=client_credentials&scope=https%3A%2F%2Fapi.ebay.com%2Foauth%2Fapi_scope',
+  });
+  if (!res.ok) throw new Error(`eBay app token ${res.status}: ${(await res.text()).slice(0, 300)}`);
+  const body = await res.json();
+  appTokens.set(env, { token: body.access_token, expires: Date.now() + (Number(body.expires_in) || 3600) * 1000 - 60_000 });
+  return body.access_token as string;
+}
+
 /** Swaps an authorisation code for refresh + access tokens. */
 export async function exchangeCode(env: EbayEnvironment, code: string) {
   const creds = ebayCredentials(env);

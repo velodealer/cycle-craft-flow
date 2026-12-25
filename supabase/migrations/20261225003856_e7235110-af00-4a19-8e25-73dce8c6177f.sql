@@ -1,0 +1,1 @@
+REVOKE ALL ON public.ebay_price_lookups FROM anon, authenticated, PUBLIC;

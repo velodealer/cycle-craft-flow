@@ -15,6 +15,8 @@ import { partFormValues } from '@/lib/partFormValues';
 import PurchaseVatFields from './PurchaseVatFields';
 import { useAuth } from '@/hooks/useAuth';
 import { hidesFinancials } from '@/lib/staffRoles';
+import EbayPriceCheck from '@/components/EbayPriceCheck';
+import { defaultSearch } from '../../../supabase/functions/_shared/ebay-price-check';
 
 
 const partSchema = z.object({
@@ -350,6 +352,7 @@ export default function PartForm({ part, onSuccess, onCancel }: PartFormProps) {
                   )}
                 />}
               </div>
+              <EbayPriceCheck query={defaultSearch([form.watch('brand'), form.watch('part_number') || form.watch('description')])} />
 
               {selectedType === 'secondhand_stripped' && (
                 <FormField

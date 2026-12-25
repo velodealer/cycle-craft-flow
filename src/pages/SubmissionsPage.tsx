@@ -20,6 +20,8 @@ import { useAuth } from '@/hooks/useAuth';
 import { hidesFinancials } from '@/lib/staffRoles';
 import { toast } from 'sonner';
 import BikeThumbnail from '@/components/bike/BikeThumbnail';
+import EbayPriceCheck from '@/components/EbayPriceCheck';
+import { defaultSearch } from '../../supabase/functions/_shared/ebay-price-check';
 import {
   listSubmissions,
   updateSubmissionStatus,
@@ -507,6 +509,10 @@ export default function SubmissionsPage() {
               </DialogHeader>
 
               <div className="space-y-4">
+                <EbayPriceCheck
+                  query={defaultSearch([detail.bike_year, detail.bike_make, detail.bike_model]) || defaultSearch([detailCard?.item?.title])}
+                  condition="used"
+                />
                 {detail.photo_urls?.length > 0 && (
                   <div className="flex flex-wrap gap-2">
                     {detail.photo_urls.map((url, i) => <SubmissionPhoto key={url + i} url={url} index={i} />)}

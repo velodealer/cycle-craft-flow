@@ -2,7 +2,7 @@
 // GET  ?challenge_code=... → hash response required by eBay before it accepts the endpoint
 // POST                     → marketplace account deletion notifications (signature verified)
 import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
-import { apiBase, type EbayEnvironment } from '../_shared/ebay.ts';
+import { apiBase, ebayAppToken, type EbayEnvironment } from '../_shared/ebay.ts';
 import { normalizeEbayPublicKey, verifyEbayBody } from '../_shared/ebay-notification-signature.ts';
 
 // Must match, character for character, the endpoint typed into the eBay developer portal.
@@ -16,26 +16,13 @@ async function sha256Hex(input: string) {
 
 const keyCache = new Map<string, string>();
 
-async function appToken(env: EbayEnvironment) {
-  const id = (env === 'production' ? Deno.env.get('EBAY_PROD_CLIENT_ID') : undefined) ?? Deno.env.get('EBAY_CLIENT_ID');
-  const secret = (env === 'production' ? Deno.env.get('EBAY_PROD_CLIENT_SECRET') : undefined) ?? Deno.env.get('EBAY_CLIENT_SECRET');
-  if (!id || !secret) throw new Error('eBay app credentials missing');
-  const res = await fetch(`${apiBase(env)}/identity/v1/oauth2/token`, {
-    method: 'POST',
-    headers: { Authorization: `Basic ${btoa(`${id}:${secret}`)}`, 'Content-Type': 'application/x-www-form-urlencoded' },
-    body: 'grant_type=client_credentials&scope=https%3A%2F%2Fapi.ebay.com%2Foauth%2Fapi_scope',
-  });
-  if (!res.ok) throw new Error(`token ${res.status}: ${await res.text()}`);
-  return (await res.json()).access_token as string;
-}
-
 async function publicKey(kid: string): Promise<string> {
   const cached = keyCache.get(kid);
   if (cached) return cached;
   const errs: string[] = [];
   for (const env of ['production', 'sandbox'] as EbayEnvironment[]) {
     try {
-      const token = await appToken(env);
+      const token = await ebayAppToken(env);
       const res = await fetch(`${apiBase(env)}/commerce/notification/v1/public_key/${encodeURIComponent(kid)}`, {
         headers: { Authorization: `Bearer ${token}` },
       });
